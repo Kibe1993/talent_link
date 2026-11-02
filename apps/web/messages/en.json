@@ -1,0 +1,53 @@
+{
+  "meta": {
+    "title": "HRAssistant",
+    "description": "A Kenya-focused talent marketplace for candidates and employers."
+  },
+  "nav": {
+    "home": "Home",
+    "counties": "Counties",
+    "dashboard": "Dashboard",
+    "signIn": "Sign in",
+    "signUp": "Create account",
+    "label": "Primary"
+  },
+  "home": {
+    "eyebrow": "Kenya talent marketplace",
+    "title": "A searchable record of people who can do the work.",
+    "lead": "HRAssistant connects employers with candidates across informal work, entry-level roles, and professional careers. Candidates keep a profile. Employers search it. Contact details stay hidden until an employer is allowed to reveal them.",
+    "primary": "Sign in",
+    "secondary": "Browse counties",
+    "audiencesTitle": "Who it is for",
+    "audiences": "Artisans, house managers, drivers, interns, certificate and diploma holders, graduates, experienced professionals, and freelancers.",
+    "statusTitle": "What works today",
+    "status": "You can create an account, open a protected dashboard, and load Kenya's 47 counties from the API. Profiles, listing fees, M-Pesa, and candidate search are not built yet."
+  },
+  "counties": {
+    "title": "Counties",
+    "lead": "These names come from the database, not from a list typed into the page.",
+    "loading": "Loading counties.",
+    "error": "The API did not return counties. Start the Go API and check DATABASE_URL.",
+    "empty": "No counties are stored yet. Run the database migrations."
+  },
+  "dashboard": {
+    "title": "Your account",
+    "lead": "This page calls the Go API with your Clerk session token. The browser does not choose your role.",
+    "setup": "Add the Clerk keys to apps/web/.env.local and the JWKS settings to apps/api/.env before this page can load your account.",
+    "missingToken": "Clerk did not provide a session token.",
+    "unreachable": "The API could not be reached. Start it with go run ./cmd/api from apps/api.",
+    "email": "Email",
+    "emailEmpty": "No email is stored yet. It appears after the session token includes one, or after the Clerk webhook runs.",
+    "rolesLabel": "Roles",
+    "rolesEmpty": "No HRAssistant role is stored yet. New accounts do not become staff or admin on their own.",
+    "adminTitle": "Admin check",
+    "adminAllowed": "This account has the admin role.",
+    "clerkId": "Clerk user id",
+    "status": "Account status"
+  },
+  "auth": {
+    "setup": "Clerk is not configured yet. Add NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY to apps/web/.env.local."
+  },
+  "footer": {
+    "note": "Listing fees will be charged in Kenyan shillings. English is the only interface language in this phase."
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "hrassistant",
+  "private": true,
+  "description": "Kenya-focused talent discovery and recruitment marketplace.",
+  "scripts": {
+    "dev:web": "npm run dev --prefix apps/web",
+    "lint:web": "npm run lint --prefix apps/web",
+    "test:web": "npm run test --prefix apps/web",
+    "dev:api": "go run -C apps/api ./cmd/api",
+    "test:api": "go test -C apps/api ./...",
+    "sqlc": "go run -C apps/api github.com/sqlc-dev/sqlc/cmd/sqlc@v1.30.0 generate"
+  }
+}
