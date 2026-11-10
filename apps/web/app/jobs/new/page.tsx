@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AuthLink } from "@/components/AuthLink";
 import { JobForm } from "@/components/JobForm";
 import shell from "@/components/shell.module.css";
@@ -20,7 +21,12 @@ export default async function NewJobPage() {
           </AuthLink>
         </p>
       ) : viewer.role !== "employer" ? (
-        <p className={shell.panel}>{t("jobs.candidate")}</p>
+        <p className={shell.panel}>
+          {t("jobs.candidate")}{" "}
+          <Link href={viewer.memberships.includes("employer") ? "/sign-in/employer" : "/get-started/employer"}>
+            {viewer.memberships.includes("employer") ? t("nav.switchEmployer") : t("auth.activateEmployer")}
+          </Link>
+        </p>
       ) : (
         <div className={shell.panel}>
           <JobForm />

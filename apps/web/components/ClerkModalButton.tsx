@@ -24,7 +24,8 @@ export function ClerkModalButton({
           clerk.openSignIn();
           return;
         }
-        clerk.openSignUp(role ? { unsafeMetadata: { role } } : {});
+        void role;
+        clerk.openSignUp();
       }}
     >
       {children}

@@ -19,18 +19,8 @@ export function RegisterForm({ role }: { role?: string }) {
           {state.error}
         </p>
       ) : null}
-      <div className={styles.roles}>
-        <label className={styles.role}>
-          <input type="radio" name="role" value="candidate" defaultChecked={!employer} />
-          <strong>{t("auth.candidate")}</strong>
-          <span className={styles.hint}>{t("auth.candidateHelp")}</span>
-        </label>
-        <label className={styles.role}>
-          <input type="radio" name="role" value="employer" defaultChecked={employer} />
-          <strong>{t("auth.employer")}</strong>
-          <span className={styles.hint}>{t("auth.employerHelp")}</span>
-        </label>
-      </div>
+      <input type="hidden" name="role" value={employer ? "employer" : "candidate"} />
+      <p>{employer ? t("auth.employerHelp") : t("auth.candidateHelp")}</p>
       <label>
         {t("auth.name")}
         <input name="name" autoComplete="name" required />
@@ -46,7 +36,7 @@ export function RegisterForm({ role }: { role?: string }) {
       <button className={styles.submit} type="submit" disabled={pending}>
         {pending ? t("auth.working") : t("auth.createAccount")}
       </button>
-      <Link className={styles.link} href="/sign-in">
+      <Link className={styles.link} href={employer ? "/sign-in/employer" : "/sign-in/candidate"}>
         {t("auth.haveAccount")}
       </Link>
     </form>

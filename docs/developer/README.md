@@ -17,6 +17,7 @@ Read these in order the first time. After that, use them as a reference.
 | [07-database-architecture.md](07-database-architecture.md) | PostgreSQL tables and the JSON store |
 | [08-data-models-and-relationships.md](08-data-models-and-relationships.md) | Fields, keys, and who writes them |
 | [09-authentication-and-authorization.md](09-authentication-and-authorization.md) | Clerk, roles, and what each role may do |
+| [27-account-memberships.md](27-account-memberships.md) | Candidate and employer memberships, dashboards, and migration |
 | [10-candidate-registration-pipeline.md](10-candidate-registration-pipeline.md) | From Join as Candidate to a searchable profile |
 | [11-employer-registration-pipeline.md](11-employer-registration-pipeline.md) | From Get Started to a paid employer |
 | [12-talent-search-and-contact-access.md](12-talent-search-and-contact-access.md) | Search filters and the privacy gate |
@@ -37,4 +38,4 @@ Read these in order the first time. After that, use them as a reference.
 
 An implementation report for the subscription and documentation pass is in [26-implementation-report.md](26-implementation-report.md).
 
-A printable copy of this whole manual is `HR-Assistant-Developer-Manual.pdf` in this folder. It is not linked from the website.
+A printable copy of this whole manual, including account memberships, is `HR-Assistant-Developer-Manual.pdf` in this folder. It is not linked from the website.

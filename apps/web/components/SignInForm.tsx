@@ -8,11 +8,12 @@ import styles from "./forms.module.css";
 
 const initial: ActionState = { error: "" };
 
-export function SignInForm() {
+export function SignInForm({ account }: { account: "candidate" | "employer" }) {
   const [state, action, pending] = useActionState(signIn, initial);
 
   return (
     <form className={styles.form} action={action}>
+      <input type="hidden" name="account" value={account} />
       {state.error ? (
         <p className={styles.error} role="alert">
           {state.error}
@@ -39,7 +40,7 @@ export function SignInForm() {
           <code>{t("auth.demoMember")}</code>
         </p>
       </div>
-      <Link className={styles.link} href="/get-started">
+      <Link className={styles.link} href={`/get-started/${account}`}>
         {t("auth.create")}
       </Link>
     </form>

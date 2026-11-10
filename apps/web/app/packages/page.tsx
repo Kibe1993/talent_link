@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AuthLink } from "@/components/AuthLink";
 import shell from "@/components/shell.module.css";
 import { beginPayment } from "@/lib/marketplace/actions";
@@ -41,7 +42,14 @@ export default async function PackagesPage({
           </AuthLink>
         </p>
       ) : null}
-      {viewer?.role === "candidate" ? <p className={shell.panel}>{t("packages.employersOnly")}</p> : null}
+      {viewer && viewer.role !== "employer" ? (
+        <p className={shell.panel}>
+          {t("packages.employersOnly")}{" "}
+          <Link href={viewer.memberships.includes("employer") ? "/sign-in/employer" : "/get-started/employer"}>
+            {viewer.memberships.includes("employer") ? t("nav.switchEmployer") : t("nav.joinEmployer")}
+          </Link>
+        </p>
+      ) : null}
       <div className={styles.grid}>
         {plans.map((plan) => (
           <article key={plan.id} className={styles.plan}>

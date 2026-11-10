@@ -30,4 +30,4 @@ sqlc parameters, not string-built SQL. CORS is one origin. Authenticated and web
 
 - The M-Pesa callback does not verify the amount inside the JSON body.
 - The JSON store lock is per process only.
-- Clerk `unsafeMetadata` can be edited by a user in Clerk's own APIs. A candidate who can set `role` to `employer` on their Clerk user would be stored as an employer on the next `ensureClerk`. They still cannot see contacts until a payment activates a subscription. If that metadata trust is too weak, move the role to a server-only update after a second step. That step is not built.
+- Clerk `unsafeMetadata` is not read. Memberships are created only by `activateMembership` on the website store. A metadata value of `employer` does not grant employer access. Contacts still require an active employer membership and a verified, unexpired subscription.

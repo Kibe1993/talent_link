@@ -1,4 +1,6 @@
 .bar {
+  position: relative;
+  z-index: 30;
   background: var(--header);
   border-bottom: 1px solid var(--line);
 }
@@ -110,6 +112,66 @@
   cursor: pointer;
 }
 
+.menu {
+  position: relative;
+}
+
+.menu summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 0.95rem;
+  border-radius: 8px;
+  border: 1.5px solid var(--blue);
+  color: var(--blue);
+  background: transparent;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.menuPanel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.45rem);
+  z-index: 20;
+  min-width: 250px;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 16px 40px rgba(20, 40, 80, 0.12);
+}
+
+.menuGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.35rem 0;
+}
+
+.menuGroup strong {
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.menuPanel a,
+.menuPanel button {
+  padding: 0.35rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--navy);
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
 @media (max-width: 900px) {
   .inner {
     grid-template-columns: 1fr;
@@ -119,5 +181,10 @@
   .nav,
   .actions {
     justify-content: flex-start;
+  }
+
+  .menuPanel {
+    position: static;
+    margin-top: 0.45rem;
   }
 }

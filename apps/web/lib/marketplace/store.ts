@@ -5,6 +5,7 @@ import { counties, fieldBelongs, isCategory, qualifications, rateLabels } from "
 import { hashPassword, verifyPassword } from "./passwords";
 import { filterProfiles } from "./search";
 import { buildSeed } from "./seed";
+import { migrateUser, sessionFrom } from "./accounts";
 import type {
   Database,
   Job,
@@ -64,12 +65,18 @@ async function persist(root: string, db: Database) {
 }
 
 function sessionUser(user: Database["users"][number]): SessionUser {
-  return { id: user.id, email: user.email, name: user.name, role: user.role };
+  return sessionFrom(user);
 }
 
 function normalize(db: Database): Database {
   if (!Array.isArray(db.payments)) {
     db.payments = [];
+  }
+  if (!Array.isArray(db.employerProfiles)) {
+    db.employerProfiles = [];
+  }
+  for (const user of db.users) {
+    migrateUser(user);
   }
   for (const subscription of db.subscriptions) {
     if (!subscription.id) {
@@ -175,13 +182,17 @@ export function openMarketplace(root: string) {
         if (db.users.some((user) => user.email === email)) {
           return { ok: false as const, code: "email" as const };
         }
+        const createdAt = new Date().toISOString();
         const user = {
           id: randomUUID(),
           email,
           name: input.name.trim(),
           passwordHash: await hashPassword(input.password),
           role: input.role,
-          createdAt: new Date().toISOString(),
+          createdAt,
+          memberships: [{ id: randomUUID(), accountType: input.role, status: "active" as const, createdAt }],
+          activeAccount: input.role,
+          accountReview: false,
         };
         db.users.push(user);
         await persist(root, db);
@@ -200,7 +211,7 @@ export function openMarketplace(root: string) {
       });
     },
 
-    async ensureClerk(input: { clerkId: string; email: string; name: string; role: Role }): Promise<Viewer | null> {
+    async syncClerk(input: { clerkId: string; email: string; name: string }): Promise<Viewer | null> {
       return withLock(root, async () => {
         const db = await load(root);
         const email = input.email.trim().toLowerCase();
@@ -217,24 +228,61 @@ export function openMarketplace(root: string) {
             email,
             name: input.name.trim() || email,
             passwordHash: "clerk",
-            role: input.role,
+            role: "candidate",
             clerkId: input.clerkId,
             createdAt: new Date().toISOString(),
+            memberships: [],
+            activeAccount: null,
+            accountReview: false,
           };
           db.users.push(user);
           await persist(root, db);
-        } else if (user.clerkId !== input.clerkId || (user.role === "candidate" && input.role === "employer")) {
+        } else if (user.clerkId !== input.clerkId || user.email !== email || (input.name.trim() && user.name !== input.name.trim())) {
           user.clerkId = input.clerkId;
           user.email = email;
           if (input.name.trim()) {
             user.name = input.name.trim();
           }
-          if (user.role === "candidate" && input.role === "employer") {
-            user.role = "employer";
-          }
           await persist(root, db);
         }
         return toViewer(user, db);
+      });
+    },
+
+    async activateMembership(userId: string, account: Role) {
+      return withLock(root, async () => {
+        const db = await load(root);
+        const user = db.users.find((item) => item.id === userId);
+        if (!user || (account !== "candidate" && account !== "employer")) {
+          return { ok: false as const, code: "forbidden" as const };
+        }
+        const when = new Date().toISOString();
+        const existing = user.memberships.find((item) => item.accountType === account);
+        if (existing) {
+          existing.status = "active";
+        } else {
+          user.memberships.push({ id: randomUUID(), accountType: account, status: "active", createdAt: when });
+        }
+        user.activeAccount = account;
+        user.role = account;
+        user.accountReview = false;
+        await persist(root, db);
+        return { ok: true as const, user: toViewer(user, db) };
+      });
+    },
+
+    async resolveAccount(userId: string, account: Role) {
+      return withLock(root, async () => {
+        const db = await load(root);
+        const user = db.users.find((item) => item.id === userId);
+        const membership = user?.memberships.find((item) => item.accountType === account && item.status === "active");
+        if (!user || !membership) {
+          return { ok: false as const, code: "missing" as const };
+        }
+        user.activeAccount = account;
+        user.role = account;
+        await persist(root, db);
+        return { ok: true as const, user: toViewer(user, db) };
       });
     },
 
@@ -261,7 +309,9 @@ export function openMarketplace(root: string) {
 
     async saveProfile(user: SessionUser, input: ProfileInput) {
       return withLock(root, async () => {
-        if (user.role !== "candidate") {
+        const db = await load(root);
+        const account = db.users.find((item) => item.id === user.id);
+        if (!account || account.activeAccount !== "candidate" || !account.memberships.some((item) => item.accountType === "candidate" && item.status === "active")) {
           return { ok: false as const, code: "forbidden" as const };
         }
         const invalid = validateProfile(input);
@@ -285,7 +335,6 @@ export function openMarketplace(root: string) {
           resume = { bytes: input.resume.bytes, filename: input.resume.filename };
         }
 
-        const db = await load(root);
         const current = db.profiles.find((item) => item.userId === user.id);
         const id = current?.id ?? randomUUID();
         const uploads = path.join(root, "uploads");
@@ -340,10 +389,7 @@ export function openMarketplace(root: string) {
         } else {
           db.profiles.push(next);
         }
-        const account = db.users.find((item) => item.id === user.id);
-        if (account) {
-          account.name = next.name;
-        }
+        account.name = next.name;
         await persist(root, db);
         return { ok: true as const, id };
       });
@@ -356,7 +402,9 @@ export function openMarketplace(root: string) {
       origin: string,
     ) {
       return withLock(root, async () => {
-        if (user.role !== "employer") {
+        const db = await load(root);
+        const account = db.users.find((item) => item.id === user.id);
+        if (!account || account.activeAccount !== "employer" || !account.memberships.some((item) => item.accountType === "employer" && item.status === "active")) {
           return { ok: false as const, code: "forbidden" as const };
         }
         const phone = input.provider === "mpesa" ? input.phone : null;
@@ -391,7 +439,6 @@ export function openMarketplace(root: string) {
           createdAt: new Date().toISOString(),
           paidAt: null,
         };
-        const db = await load(root);
         db.payments.push(payment);
         await persist(root, db);
         return { ok: true as const, payment };
@@ -487,10 +534,11 @@ export function openMarketplace(root: string) {
 
     async addJob(user: SessionUser, input: Omit<Job, "id" | "employerId" | "employerName" | "createdAt">) {
       return withLock(root, async () => {
-        if (user.role !== "employer") {
+        const db = await load(root);
+        const account = db.users.find((item) => item.id === user.id);
+        if (!account || account.activeAccount !== "employer" || !account.memberships.some((item) => item.accountType === "employer" && item.status === "active")) {
           return { ok: false as const, code: "forbidden" as const };
         }
-        const db = await load(root);
         db.jobs.push({
           ...input,
           id: randomUUID(),
@@ -498,6 +546,45 @@ export function openMarketplace(root: string) {
           employerName: user.name,
           createdAt: new Date().toISOString(),
         });
+        await persist(root, db);
+        return { ok: true as const };
+      });
+    },
+
+    async paymentsFor(userId: string) {
+      return withLock(root, async () => {
+        const db = await load(root);
+        return db.payments.filter((item) => item.userId === userId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      });
+    },
+
+    async employerProfile(userId: string) {
+      return withLock(root, async () => {
+        const db = await load(root);
+        return db.employerProfiles.find((item) => item.userId === userId) ?? null;
+      });
+    },
+
+    async saveEmployerProfile(user: SessionUser, input: { organization: string; county: string; about: string }) {
+      return withLock(root, async () => {
+        const db = await load(root);
+        const account = db.users.find((item) => item.id === user.id);
+        if (!account || account.activeAccount !== "employer" || !account.memberships.some((item) => item.accountType === "employer" && item.status === "active")) {
+          return { ok: false as const, code: "forbidden" as const };
+        }
+        const organization = input.organization.trim();
+        const about = input.about.trim();
+        if (organization.length < 2 || organization.length > 120 || about.length > 1000 || !counties.includes(input.county)) {
+          return { ok: false as const, code: "invalid" as const };
+        }
+        const current = db.employerProfiles.find((item) => item.userId === user.id);
+        if (current) {
+          current.organization = organization;
+          current.county = input.county;
+          current.about = about;
+        } else {
+          db.employerProfiles.push({ userId: user.id, organization, county: input.county, about });
+        }
         await persist(root, db);
         return { ok: true as const };
       });

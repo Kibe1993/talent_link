@@ -21,6 +21,8 @@ function viewer(partial: Partial<Viewer> & Pick<Viewer, "role" | "subscribed">):
     email: "person@example.co.ke",
     name: "Person",
     role: partial.role,
+    memberships: partial.memberships ?? (partial.role ? [partial.role] : []),
+    accountReview: partial.accountReview ?? false,
     subscribed: partial.subscribed,
     plan: partial.plan ?? null,
     subscriptionExpiresAt: partial.subscriptionExpiresAt ?? null,

@@ -4,6 +4,15 @@ export type CategoryId = "artisans" | "professionals" | "informal" | "side";
 
 export type PlanId = "monthly" | "annual";
 
+export type MembershipStatus = "active" | "inactive";
+
+export type Membership = {
+  id: string;
+  accountType: Role;
+  status: MembershipStatus;
+  createdAt: string;
+};
+
 export type User = {
   id: string;
   email: string;
@@ -12,19 +21,31 @@ export type User = {
   role: Role;
   createdAt: string;
   clerkId?: string;
+  memberships: Membership[];
+  activeAccount: Role | null;
+  accountReview: boolean;
 };
 
 export type SessionUser = {
   id: string;
   email: string;
   name: string;
-  role: Role;
+  role: Role | null;
+  memberships: Role[];
+  accountReview: boolean;
 };
 
 export type Viewer = SessionUser & {
   subscribed: boolean;
   plan: PlanId | null;
   subscriptionExpiresAt: string | null;
+};
+
+export type EmployerProfile = {
+  userId: string;
+  organization: string;
+  county: string;
+  about: string;
 };
 
 export type Profile = {
@@ -113,6 +134,7 @@ export type Job = {
 export type Database = {
   users: User[];
   profiles: Profile[];
+  employerProfiles: EmployerProfile[];
   subscriptions: Subscription[];
   payments: Payment[];
   testimonies: Testimony[];

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Fraunces, Source_Sans_3 } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
+import { AuthQueryModal } from "@/components/AuthQueryModal";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { clerkConfigured } from "@/lib/config";
@@ -37,6 +39,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {clerkConfigured ? (
           <ClerkProvider
             publishableKey={process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
+            signInFallbackRedirectUrl="/"
+            signUpFallbackRedirectUrl="/"
             appearance={{
               variables: {
                 colorPrimary: "#1e4d42",
@@ -45,6 +49,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               },
             }}
           >
+            <Suspense fallback={null}>
+              <AuthQueryModal />
+            </Suspense>
             {shell}
           </ClerkProvider>
         ) : (

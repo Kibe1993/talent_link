@@ -26,7 +26,11 @@ export default async function AccountPage() {
         </div>
         <div>
           <dt>{t("account.role")}</dt>
-          <dd>{viewer.role}</dd>
+          <dd>{viewer.role ?? t("account.none")}</dd>
+        </div>
+        <div>
+          <dt>{t("nav.accounts")}</dt>
+          <dd>{viewer.memberships.join(", ") || t("account.none")}</dd>
         </div>
         <div>
           <dt>{t("account.package")}</dt>
@@ -37,9 +41,9 @@ export default async function AccountPage() {
         </div>
       </dl>
       <p>
-        {viewer.role === "candidate" ? <Link href="/get-hired">{t("account.profile")}</Link> : null}{" "}
-        {viewer.role === "employer" ? <Link href="/hire">{t("account.hire")}</Link> : null}{" "}
-        {viewer.role === "employer" ? <Link href="/packages">{t("account.packages")}</Link> : null}
+        {viewer.memberships.includes("candidate") ? <Link href="/candidate/dashboard">{t("nav.candidateDashboard")}</Link> : null}{" "}
+        {viewer.memberships.includes("employer") ? <Link href="/employer/dashboard">{t("nav.employerDashboard")}</Link> : null}
+        {viewer.accountReview ? <span>{t("auth.missingCandidate")}</span> : null}
       </p>
     </div>
   );

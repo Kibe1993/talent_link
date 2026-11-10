@@ -6,6 +6,7 @@ import { counties, fieldBelongs, isCategory, qualifications } from "./catalog";
 import { t } from "@/lib/messages";
 import { isPlan, isProvider, normalizeKenyaPhone, providerMode } from "./payments";
 import { clearSession, setSession } from "./session";
+import { dashboardPath, isAccount } from "./accounts";
 import { marketplace } from "./store";
 import type { ProfileInput, Role } from "./types";
 
@@ -23,12 +24,20 @@ function filePart(value: FormDataEntryValue | null) {
 }
 
 export async function signIn(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const accountValue = text(formData, "account");
+  if (!isAccount(accountValue)) {
+    return { error: t("auth.invalid") };
+  }
   const user = await marketplace.login(text(formData, "email"), text(formData, "password"));
   if (!user) {
     return { error: t("auth.badCredentials") };
   }
   await setSession(user.id);
-  redirect(user.role === "employer" ? "/hire" : "/get-hired");
+  const resolved = await marketplace.resolveAccount(user.id, accountValue);
+  if (!resolved.ok) {
+    redirect(`/sign-in/${accountValue}?missing=1`);
+  }
+  redirect(dashboardPath(accountValue));
 }
 
 export async function register(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -45,7 +54,41 @@ export async function register(_prev: ActionState, formData: FormData): Promise<
     return { error: t("auth.emailTaken") };
   }
   await setSession(created.user.id);
-  redirect(role === "employer" ? "/packages" : "/get-hired");
+  redirect(dashboardPath(role));
+}
+
+export async function activateAccount(formData: FormData) {
+  const accountValue = text(formData, "account");
+  if (!isAccount(accountValue)) {
+    redirect("/");
+  }
+  const { getViewer } = await import("./queries");
+  const viewer = await getViewer();
+  if (!viewer) {
+    redirect(`/sign-in/${accountValue}`);
+  }
+  const activated = await marketplace.activateMembership(viewer.id, accountValue);
+  if (!activated.ok) {
+    redirect(`/get-started/${accountValue}?error=1`);
+  }
+  redirect(dashboardPath(accountValue));
+}
+
+export async function resolveAccount(formData: FormData) {
+  const accountValue = text(formData, "account");
+  if (!isAccount(accountValue)) {
+    redirect("/");
+  }
+  const { getViewer } = await import("./queries");
+  const viewer = await getViewer();
+  if (!viewer) {
+    redirect(`/sign-in/${accountValue}`);
+  }
+  const resolved = await marketplace.resolveAccount(viewer.id, accountValue);
+  if (!resolved.ok) {
+    redirect(`/sign-in/${accountValue}?missing=1`);
+  }
+  redirect(dashboardPath(accountValue));
 }
 
 export async function signOut() {
@@ -107,7 +150,7 @@ export async function beginPayment(formData: FormData) {
   const { getViewer } = await import("./queries");
   const viewer = await getViewer();
   if (!viewer) {
-    redirect("/get-started?role=employer");
+    redirect("/sign-in/employer");
   }
   const planValue = text(formData, "plan");
   const providerValue = text(formData, "provider");
@@ -177,6 +220,23 @@ export async function sendContact(_prev: ActionState, formData: FormData): Promi
   }
   await marketplace.addMessage({ name, email, message });
   redirect("/contact?sent=1");
+}
+
+export async function saveEmployerProfile(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { getViewer } = await import("./queries");
+  const viewer = await getViewer();
+  if (!viewer) {
+    return { error: t("auth.signInTitle") };
+  }
+  const saved = await marketplace.saveEmployerProfile(viewer, {
+    organization: text(formData, "organization"),
+    county: text(formData, "county"),
+    about: text(formData, "about"),
+  });
+  if (!saved.ok) {
+    return { error: saved.code === "forbidden" ? t("jobs.employersOnly") : t("jobs.invalid") };
+  }
+  redirect("/employer/dashboard?saved=1");
 }
 
 export async function postJob(_prev: ActionState, formData: FormData): Promise<ActionState> {

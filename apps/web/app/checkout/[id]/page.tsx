@@ -21,7 +21,7 @@ export default async function CheckoutPage({
   const query = await searchParams;
   const viewer = await getViewer();
   if (!viewer) {
-    redirect("/sign-in");
+    redirect("/sign-in/employer");
   }
   const payment = await marketplace.payment(id);
   if (!payment || payment.userId !== viewer.id) {

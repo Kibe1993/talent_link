@@ -4,7 +4,13 @@ Authentication answers who the caller is. Authorization answers what that person
 
 ## Website identity
 
-When Clerk keys exist, `getViewer` in `queries.ts` calls `auth()` and `currentUser()`. No user id means a visitor. Otherwise `ensureClerk` finds a marketplace user by `clerkId`, or by email, or inserts one. The role comes from Clerk `unsafeMetadata.role`. The value `employer` is stored only when signup was started with that metadata (`AuthLink` and `OpenClerkModal` pass it from Packages and Post a Job). Every other signup is `candidate`. A later employer signup upgrades a candidate. It does not downgrade an employer.
+When Clerk keys exist, `getViewer` in `queries.ts` calls `auth()` and `currentUser()`. No user id means a visitor. Otherwise `syncClerk` finds a marketplace user by `clerkId`, or by email, or inserts one with no memberships. Clerk `unsafeMetadata` is not read. A new Clerk identity does not become a candidate or an employer until `activateMembership` runs from the registration form.
+
+Sign-in and registration are different routes. `/sign-in/candidate` and `/sign-in/employer` only select an active membership that already exists. `/get-started/candidate` and `/get-started/employer` ask the person to activate that membership. Activation is a server action. Opening the other audience's link does not change the memberships by itself.
+
+The active membership is `activeAccount` on the marketplace user. It chooses the dashboard. It does not grant a membership the user does not have. A person can hold both memberships. Switching calls `resolveAccount`, which refuses a missing or inactive membership.
+
+The earlier single-role behavior, which upgraded a candidate to an employer from browser metadata, is gone. Details and diagrams are in [27-account-memberships.md](27-account-memberships.md).
 
 Sign-out is Clerk's `UserButton`. The old cookie session remains only for the fallback forms used when Clerk keys are absent. That cookie is HMAC `hra_session`, secret `SESSION_SECRET` or a dev default. Do not use the dev default in production.
 
@@ -19,9 +25,10 @@ Sign-out is Clerk's `UserButton`. The old cookie session remains only for the fa
 | Actor | How they are recognized | What they may do |
 | --- | --- | --- |
 | Visitor | No Clerk user and no cookie | Search, public profile, contact form |
-| Candidate | Marketplace role `candidate` | Edit own profile, see own private fields, write a testimony |
-| Employer | Marketplace role `employer` | Search, pay, post jobs. Private fields only while `subscribed` |
-| Admin | Postgres `user_roles.role = admin` | `GET /v1/admin/ping` only |
+| Candidate | Active marketplace membership `candidate` | Candidate dashboard, edit own profile, see own private fields |
+| Employer | Active marketplace membership `employer` | Employer dashboard, search, pay, post jobs. Private fields only while `subscribed` |
+| Both | Two active memberships, one `activeAccount` | The selected account only. The other dashboard stays closed until `resolveAccount` |
+| Admin | Postgres `user_roles.role = admin` | `GET /v1/admin/ping` only. Marketplace activation cannot create this row |
 
 An employer is not an admin. Nothing in the signup UI inserts `admin`. The dashboard copy tells the operator to insert that row in SQL.
 
@@ -33,10 +40,18 @@ sequenceDiagram
   participant Clerk
   participant Web as Next.js
   participant Store as store.json
-  Browser->>Clerk: openSignUp with role metadata
+  Browser->>Clerk: sign in or sign up
   Clerk-->>Browser: session
-  Browser->>Web: next request
+  Browser->>Web: continue route for one account type
   Web->>Clerk: currentUser
-  Web->>Store: ensureClerk
-  Note over Store: role candidate or employer
+  Web->>Store: syncClerk, no membership change
+  alt membership already active
+    Web->>Store: resolveAccount
+    Web-->>Browser: that account's dashboard
+  else registration was confirmed
+    Web->>Store: activateMembership
+    Web-->>Browser: that account's dashboard
+  else sign-in without that membership
+    Web-->>Browser: explanation and an activate button
+  end
 ```

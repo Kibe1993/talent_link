@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AuthLink } from "@/components/AuthLink";
 import { ProfileForm } from "@/components/ProfileForm";
 import shell from "@/components/shell.module.css";
@@ -20,7 +21,12 @@ export default async function GetHiredPage() {
           </AuthLink>
         </p>
       ) : viewer.role !== "candidate" ? (
-        <p className={shell.panel}>{t("profile.employer")}</p>
+        <p className={shell.panel}>
+          {t("profile.employer")}{" "}
+          <Link href={viewer.memberships.includes("candidate") ? "/sign-in/candidate" : "/get-started/candidate"}>
+            {viewer.memberships.includes("candidate") ? t("nav.switchCandidate") : t("auth.activateCandidate")}
+          </Link>
+        </p>
       ) : (
         <div className={shell.panel}>
           <ProfileForm profile={await ownProfile(viewer)} name={viewer.name} email={viewer.email} />

@@ -23,6 +23,10 @@ This pass inspected the repository and documented the running design. It also ch
 - This developer manual was added under `docs/developer` and is not linked from the site.
 - The footer PDF is a client guide only. It does not describe source layout, schemas, or secrets.
 
+## Account memberships
+
+Clerk still authenticates. The website store now keeps candidate and employer memberships separately. Sign-in selects one that already exists. Registration activates one only after the continue form is submitted. A candidate is not turned into an employer by opening an employer link. Admin remains a Neon `user_roles` row and is not granted here. The public footer guide was not changed.
+
 ## Still incomplete
 
 - Marketplace data is still JSON, not PostgreSQL. The two user ids are not the same.

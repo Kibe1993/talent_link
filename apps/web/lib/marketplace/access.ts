@@ -7,7 +7,7 @@ export function canRevealPrivate(viewer: Viewer | null, ownerId: string) {
   if (viewer.id === ownerId) {
     return true;
   }
-  return viewer.role === "employer" && viewer.subscribed;
+  return viewer.role === "employer" && viewer.memberships.includes("employer") && viewer.subscribed;
 }
 
 export function toCard(profile: Profile): TalentCardData {

@@ -2,7 +2,7 @@ import { clerkConfigured } from "@/lib/config";
 import { presentProfile, toCard } from "./access";
 import { marketplace } from "./store";
 import { readSessionUserId } from "./session";
-import type { Role, TalentQuery, Viewer } from "./types";
+import type { TalentQuery, Viewer } from "./types";
 
 export async function getViewer(): Promise<Viewer | null> {
   if (clerkConfigured) {
@@ -14,9 +14,7 @@ export async function getViewer(): Promise<Viewer | null> {
     const clerkUser = await currentUser();
     const email = clerkUser?.primaryEmailAddress?.emailAddress ?? clerkUser?.emailAddresses[0]?.emailAddress ?? "";
     const name = clerkUser?.fullName || clerkUser?.firstName || email;
-    const metadataRole = clerkUser?.unsafeMetadata?.role;
-    const role: Role = metadataRole === "employer" ? "employer" : "candidate";
-    return marketplace.ensureClerk({ clerkId: userId, email, name, role });
+    return marketplace.syncClerk({ clerkId: userId, email, name });
   }
 
   const userId = await readSessionUserId();

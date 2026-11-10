@@ -68,7 +68,7 @@ export default async function TalentPage({
               {viewer?.role === "candidate" ? <p>{t("talent.candidateNote")}</p> : null}
               <div className={styles.actions}>
                 {!viewer ? (
-                  <AuthLink mode="sign-in" href="/sign-in" className={styles.primary}>
+                  <AuthLink mode="sign-in" role="employer" href="/sign-in/employer" className={styles.primary}>
                     {t("talent.signIn")}
                   </AuthLink>
                 ) : null}
