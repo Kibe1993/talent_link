@@ -326,12 +326,18 @@ export async function buildSeed(root: string): Promise<Database> {
     profiles,
     subscriptions: [
       {
+        id: "sub-member",
+        id: "sub-member",
         userId: "user-member",
         plan: "annual",
         status: "active",
         provider: "seed",
         paymentId: null,
         startedAt: now,
+        expiresAt: "2099-01-01T00:00:00.000Z",
+        cancelledAt: null,
+        expiresAt: "2099-01-01T00:00:00.000Z",
+        cancelledAt: null,
       },
     ],
     payments: [],

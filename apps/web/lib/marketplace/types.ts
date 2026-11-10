@@ -24,6 +24,7 @@ export type SessionUser = {
 export type Viewer = SessionUser & {
   subscribed: boolean;
   plan: PlanId | null;
+  subscriptionExpiresAt: string | null;
 };
 
 export type Profile = {
@@ -65,13 +66,18 @@ export type Payment = {
   paidAt: string | null;
 };
 
+export type SubscriptionStatus = "active" | "expired" | "cancelled";
+
 export type Subscription = {
+  id: string;
   userId: string;
   plan: PlanId;
-  status: "active";
+  status: SubscriptionStatus;
   provider: PaymentProvider | "seed";
   paymentId: string | null;
   startedAt: string;
+  expiresAt: string | null;
+  cancelledAt: string | null;
 };
 
 export type Testimony = {

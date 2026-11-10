@@ -23,6 +23,7 @@ function viewer(partial: Partial<Viewer> & Pick<Viewer, "role" | "subscribed">):
     role: partial.role,
     subscribed: partial.subscribed,
     plan: partial.plan ?? null,
+    subscriptionExpiresAt: partial.subscriptionExpiresAt ?? null,
   };
 }
 
@@ -69,6 +70,11 @@ describe("profile privacy", () => {
     expect(canRevealPrivate(owner, "seed-amina")).toBe(true);
     expect(canRevealPrivate(browsing, "seed-amina")).toBe(false);
     expect(presentProfile(sample(), employer).phone).toBe("+254712000101");
+    expect(canRevealPrivate(null, "seed-amina")).toBe(false);
+    expect(canRevealPrivate(viewer({ id: "other", role: "candidate", subscribed: false }), "seed-amina")).toBe(false);
+    expect(canRevealPrivate(viewer({ role: "employer", subscribed: false }), "seed-amina")).toBe(false);
+    expect(presentProfile(sample(), viewer({ role: "employer", subscribed: false })).email).toBeNull();
+    expect(presentProfile(sample(), viewer({ role: "candidate", subscribed: true })).phone).toBeNull();
     expect(presentProfile(sample(), employer).resumeUrl).toBe("/media/resumes/amina-hassan");
   });
 });
@@ -159,6 +165,20 @@ describe("marketplace store", () => {
     const paid = await market.completeSandbox(employer!, started.payment.id);
     expect(paid.ok).toBe(true);
     expect((await market.viewer(employer!.id))?.subscribed).toBe(true);
+    const firstExpiry = (await market.viewer(employer!.id))?.subscriptionExpiresAt;
+    const again = await market.startPayment(
+      employer!,
+      { plan: "monthly", provider: "paypal", phone: "" },
+      "sandbox",
+      "http://localhost:3000",
+    );
+    expect(again.ok).toBe(true);
+    if (again.ok) {
+      expect((await market.completeSandbox(employer!, again.payment.id)).ok).toBe(true);
+      const renewed = await market.viewer(employer!.id);
+      expect(renewed?.subscribed).toBe(true);
+      expect(renewed?.subscriptionExpiresAt && firstExpiry && renewed.subscriptionExpiresAt > firstExpiry).toBe(true);
+    }
 
     const resume = await market.resume("amina-hassan");
     expect(resume?.bytes.subarray(0, 4).toString()).toBe("%PDF");

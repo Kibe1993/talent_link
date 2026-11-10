@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeKenyaPhone, planAmounts, settle } from "./payments";
+import { normalizeKenyaPhone, planAmounts, settle, subscriptionExpiry, subscriptionIsActive } from "./payments";
 import type { Payment } from "./types";
 
 describe("payment pipeline", () => {
@@ -30,5 +30,17 @@ describe("payment pipeline", () => {
     const paid = settle(pending, "approved", "2026-11-10T00:01:00.000Z");
     expect(paid.status).toBe("paid");
     expect(settle(paid, "declined", "2026-11-10T00:02:00.000Z").status).toBe("paid");
+  });
+
+  it("grants contact access only while an active subscription is inside its paid period", () => {
+    const start = "2026-01-01T00:00:00.000Z";
+    expect(subscriptionExpiry(start, "monthly")).toBe("2026-01-31T00:00:00.000Z");
+    expect(subscriptionExpiry(start, "annual")).toBe("2027-01-01T00:00:00.000Z");
+    const active = { status: "active" as const, expiresAt: "2026-02-01T00:00:00.000Z" };
+    expect(subscriptionIsActive(active, Date.parse("2026-01-15T00:00:00.000Z"))).toBe(true);
+    expect(subscriptionIsActive(active, Date.parse("2026-02-01T00:00:00.000Z"))).toBe(false);
+    expect(subscriptionIsActive({ status: "cancelled", expiresAt: "2026-02-01T00:00:00.000Z" })).toBe(false);
+    expect(subscriptionIsActive({ status: "expired", expiresAt: "2026-02-01T00:00:00.000Z" })).toBe(false);
+    expect(subscriptionIsActive({ status: "active", expiresAt: null })).toBe(false);
   });
 });

@@ -30,7 +30,10 @@ export default async function AccountPage() {
         </div>
         <div>
           <dt>{t("account.package")}</dt>
-          <dd>{viewer.plan ?? t("account.none")}</dd>
+          <dd>
+            {viewer.plan ?? t("account.none")}
+            {viewer.subscriptionExpiresAt ? ` until ${viewer.subscriptionExpiresAt.slice(0, 10)}` : ""}
+          </dd>
         </div>
       </dl>
       <p>

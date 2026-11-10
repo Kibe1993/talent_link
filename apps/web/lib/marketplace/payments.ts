@@ -1,9 +1,24 @@
-import type { Payment, PaymentProvider, PaymentStatus, PlanId } from "./types";
+import type { Payment, PaymentProvider, PaymentStatus, PlanId, Subscription } from "./types";
 
 export const planAmounts: Record<PlanId, number> = {
   monthly: 4999,
   annual: 39999,
 };
+
+const dayMs = 24 * 60 * 60 * 1000;
+
+export function subscriptionExpiry(fromIso: string, plan: PlanId): string {
+  const start = new Date(fromIso).getTime();
+  const days = plan === "annual" ? 365 : 30;
+  return new Date(start + days * dayMs).toISOString();
+}
+
+export function subscriptionIsActive(subscription: Pick<Subscription, "status" | "expiresAt">, now = Date.now()) {
+  if (subscription.status !== "active" || !subscription.expiresAt) {
+    return false;
+  }
+  return new Date(subscription.expiresAt).getTime() > now;
+}
 
 export function normalizeKenyaPhone(input: string) {
   const digits = input.replace(/\D/g, "");

@@ -20,7 +20,7 @@ import type {
   Payment,
   PaymentProvider,
 } from "./types";
-import { planAmounts, settle } from "./payments";
+import { planAmounts, settle, subscriptionExpiry, subscriptionIsActive } from "./payments";
 import { createLiveCheckout } from "./providers";
 import { inspectUpload } from "./uploads";
 
@@ -71,27 +71,53 @@ function normalize(db: Database): Database {
   if (!Array.isArray(db.payments)) {
     db.payments = [];
   }
+  for (const subscription of db.subscriptions) {
+    if (!subscription.id) {
+      subscription.id = randomUUID();
+    }
+    if (!subscription.expiresAt && subscription.startedAt) {
+      subscription.expiresAt = subscriptionExpiry(subscription.startedAt, subscription.plan);
+    }
+    if (subscription.cancelledAt === undefined) {
+      subscription.cancelledAt = null;
+    }
+  }
   return db;
 }
 
+function toViewer(user: Database["users"][number], db: Database, now = Date.now()): Viewer {
+  const mine = db.subscriptions.filter((item) => item.userId === user.id);
+  const live = mine.find((item) => subscriptionIsActive(item, now)) ?? null;
+  return {
+    ...sessionUser(user),
+    subscribed: Boolean(live),
+    plan: live?.plan ?? null,
+    subscriptionExpiresAt: live?.expiresAt ?? null,
+  };
+}
+
 function activate(db: Database, payment: Database["payments"][number], when: string) {
-  const existing = db.subscriptions.find((item) => item.userId === payment.userId);
-  if (existing) {
-    existing.plan = payment.plan;
-    existing.status = "active";
-    existing.provider = payment.provider;
-    existing.paymentId = payment.id;
-    existing.startedAt = when;
-  } else {
-    db.subscriptions.push({
-      userId: payment.userId,
-      plan: payment.plan,
-      status: "active",
-      provider: payment.provider,
-      paymentId: payment.id,
-      startedAt: when,
-    });
+  if (db.subscriptions.some((item) => item.paymentId === payment.id)) {
+    return;
   }
+  const nowMs = new Date(when).getTime();
+  const current = db.subscriptions.find((item) => item.userId === payment.userId && subscriptionIsActive(item, nowMs));
+  const base = current?.expiresAt && new Date(current.expiresAt).getTime() > nowMs ? current.expiresAt : when;
+  if (current) {
+    current.status = "cancelled";
+    current.cancelledAt = when;
+  }
+  db.subscriptions.push({
+    id: randomUUID(),
+    userId: payment.userId,
+    plan: payment.plan,
+    status: "active",
+    provider: payment.provider,
+    paymentId: payment.id,
+    startedAt: when,
+    expiresAt: subscriptionExpiry(base, payment.plan),
+    cancelledAt: null,
+  });
 }
 
 function emailOk(email: string) {
@@ -138,8 +164,7 @@ export function openMarketplace(root: string) {
         if (!user) {
           return null;
         }
-        const subscription = db.subscriptions.find((item) => item.userId === userId && item.status === "active");
-        return { ...sessionUser(user), subscribed: Boolean(subscription), plan: subscription?.plan ?? null };
+        return toViewer(user, db);
       });
     },
 
@@ -209,8 +234,7 @@ export function openMarketplace(root: string) {
           }
           await persist(root, db);
         }
-        const subscription = db.subscriptions.find((item) => item.userId === user.id && item.status === "active");
-        return { ...sessionUser(user), subscribed: Boolean(subscription), plan: subscription?.plan ?? null };
+        return toViewer(user, db);
       });
     },
 
