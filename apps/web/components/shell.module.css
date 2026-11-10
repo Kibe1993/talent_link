@@ -1,0 +1,51 @@
+.page {
+  width: min(1100px, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: 2.5rem 0 4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.title {
+  margin: 0;
+  color: var(--navy);
+  font-size: clamp(2rem, 4vw, 2.8rem);
+}
+
+.lead {
+  max-width: 70ch;
+  color: var(--ink-soft);
+}
+
+.panel {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 1.25rem;
+  box-shadow: 0 10px 30px rgba(20, 40, 80, 0.05);
+}
+
+.status {
+  padding: 0.8rem 1rem;
+  border-radius: 12px;
+  background: #e8f7ef;
+  color: #14643d;
+}
+
+.note {
+  color: var(--ink-soft);
+}
+
+.panel h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.35rem;
+}
+
+.panel dt {
+  font-weight: 750;
+}
+
+.panel dd {
+  margin: 0 0 0.75rem;
+}

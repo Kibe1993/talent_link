@@ -4,7 +4,7 @@ import { t } from "./messages";
 
 describe("messages", () => {
   it("reads a nested English string", () => {
-    expect(t("meta.title")).toBe("HRAssistant");
+    expect(t("meta.title")).toBe("HR Assistant");
   });
 
   it("returns the key when the string is missing", () => {

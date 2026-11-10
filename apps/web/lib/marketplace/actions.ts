@@ -1,0 +1,212 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { counties, fieldBelongs, isCategory, qualifications } from "./catalog";
+import { t } from "@/lib/messages";
+import { isPlan, isProvider, normalizeKenyaPhone, providerMode } from "./payments";
+import { clearSession, setSession } from "./session";
+import { marketplace } from "./store";
+import type { ProfileInput, Role } from "./types";
+
+export type ActionState = { error: string };
+
+function text(formData: FormData, key: string) {
+  return String(formData.get(key) ?? "");
+}
+
+function filePart(value: FormDataEntryValue | null) {
+  if (!value || typeof value === "string" || value.size === 0) {
+    return null;
+  }
+  return value;
+}
+
+export async function signIn(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await marketplace.login(text(formData, "email"), text(formData, "password"));
+  if (!user) {
+    return { error: t("auth.badCredentials") };
+  }
+  await setSession(user.id);
+  redirect(user.role === "employer" ? "/hire" : "/get-hired");
+}
+
+export async function register(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const roleValue = text(formData, "role");
+  const role: Role | null = roleValue === "employer" || roleValue === "candidate" ? roleValue : null;
+  const name = text(formData, "name").trim();
+  const email = text(formData, "email").trim();
+  const password = text(formData, "password");
+  if (!role || name.length < 2 || password.length < 8 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { error: t("auth.invalid") };
+  }
+  const created = await marketplace.register({ name, email, password, role });
+  if (!created.ok) {
+    return { error: t("auth.emailTaken") };
+  }
+  await setSession(created.user.id);
+  redirect(role === "employer" ? "/packages" : "/get-hired");
+}
+
+export async function signOut() {
+  await clearSession();
+  redirect("/");
+}
+
+export async function saveProfile(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { getViewer } = await import("./queries");
+  const viewer = await getViewer();
+  if (!viewer) {
+    return { error: t("profile.signIn") };
+  }
+  const photoFile = filePart(formData.get("photo"));
+  const resumeFile = filePart(formData.get("resume"));
+  const input: ProfileInput = {
+    name: text(formData, "name"),
+    headline: text(formData, "headline"),
+    category: text(formData, "category"),
+    field: text(formData, "field"),
+    qualification: text(formData, "qualification"),
+    county: text(formData, "county"),
+    years: text(formData, "years"),
+    rateLabel: text(formData, "rateLabel"),
+    bio: text(formData, "bio"),
+    skills: text(formData, "skills"),
+    phone: text(formData, "phone"),
+    email: text(formData, "email"),
+    photo: photoFile ? { bytes: Buffer.from(await photoFile.arrayBuffer()), mime: photoFile.type } : null,
+    resume: resumeFile
+      ? { bytes: Buffer.from(await resumeFile.arrayBuffer()), mime: resumeFile.type, filename: resumeFile.name }
+      : null,
+  };
+  const saved = await marketplace.saveProfile(viewer, input);
+  if (!saved.ok) {
+    const messages: Record<string, string> = {
+      forbidden: t("profile.candidatesOnly"),
+      required: t("profile.required"),
+      invalid: t("profile.invalid"),
+      photo: t("profile.photoType"),
+      resume: t("profile.resumeType"),
+    };
+    return { error: messages[saved.code] ?? t("profile.invalid") };
+  }
+  redirect(`/talent/${saved.id}?saved=1`);
+}
+
+async function requestOrigin() {
+  if (process.env.APP_URL) {
+    return process.env.APP_URL.replace(/\/$/, "");
+  }
+  const headerList = await headers();
+  const host = headerList.get("x-forwarded-host") ?? headerList.get("host") ?? "localhost:3000";
+  const proto = headerList.get("x-forwarded-proto") ?? "http";
+  return `${proto}://${host}`;
+}
+
+export async function beginPayment(formData: FormData) {
+  const { getViewer } = await import("./queries");
+  const viewer = await getViewer();
+  if (!viewer) {
+    redirect("/get-started?role=employer");
+  }
+  const planValue = text(formData, "plan");
+  const providerValue = text(formData, "provider");
+  if (!isPlan(planValue) || !isProvider(providerValue)) {
+    redirect("/packages?error=plan");
+  }
+  const phone = providerValue === "mpesa" ? normalizeKenyaPhone(text(formData, "phone")) : "";
+  if (providerValue === "mpesa" && !phone) {
+    redirect("/packages?error=phone");
+  }
+  const started = await marketplace.startPayment(
+    viewer,
+    { plan: planValue, provider: providerValue, phone: phone || "" },
+    providerMode(providerValue),
+    await requestOrigin(),
+  );
+  if (!started.ok) {
+    redirect(`/packages?error=${started.code}`);
+  }
+  redirect(started.payment.checkoutUrl ?? `/checkout/${started.payment.id}`);
+}
+
+export async function completeSandbox(formData: FormData) {
+  const { getViewer } = await import("./queries");
+  const viewer = await getViewer();
+  const paymentId = text(formData, "paymentId");
+  if (!viewer) {
+    redirect("/sign-in");
+  }
+  const result = await marketplace.completeSandbox(viewer, paymentId);
+  if (!result.ok) {
+    redirect(`/checkout/${paymentId}?error=1`);
+  }
+  redirect("/packages?subscribed=1");
+}
+
+export async function sendTestimony(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { getViewer } = await import("./queries");
+  const viewer = await getViewer();
+  if (!viewer) {
+    return { error: t("testimony.signIn") };
+  }
+  const quote = text(formData, "quote").trim();
+  const roleLine = text(formData, "roleLine").trim();
+  const rating = Number(text(formData, "rating"));
+  if (quote.length < 20 || quote.length > 600 || roleLine.length < 2 || roleLine.length > 80) {
+    return { error: t("testimony.invalid") };
+  }
+  if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
+    return { error: t("testimony.invalid") };
+  }
+  await marketplace.addTestimony({
+    name: viewer.name,
+    roleLine,
+    quote,
+    rating,
+  });
+  redirect("/?testimony=1");
+}
+
+export async function sendContact(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const name = text(formData, "name").trim();
+  const email = text(formData, "email").trim();
+  const message = text(formData, "message").trim();
+  if (name.length < 2 || message.length < 10 || message.length > 2000 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { error: t("contact.invalid") };
+  }
+  await marketplace.addMessage({ name, email, message });
+  redirect("/contact?sent=1");
+}
+
+export async function postJob(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { getViewer } = await import("./queries");
+  const viewer = await getViewer();
+  if (!viewer) {
+    return { error: t("jobs.signIn") };
+  }
+  const title = text(formData, "title").trim();
+  const description = text(formData, "description").trim();
+  const category = text(formData, "category");
+  const field = text(formData, "field");
+  const qualification = text(formData, "qualification");
+  const county = text(formData, "county");
+  if (!isCategory(category) || !fieldBelongs(category, field) || title.length < 4 || description.length < 20) {
+    return { error: t("jobs.invalid") };
+  }
+  if (!qualifications.includes(qualification as (typeof qualifications)[number]) || !counties.includes(county)) {
+    return { error: t("jobs.invalid") };
+  }
+  const saved = await marketplace.addJob(viewer, {
+    title,
+    description,
+    category,
+    field,
+    qualification,
+    county,
+  });
+  if (!saved.ok) {
+    return { error: t("jobs.employersOnly") };
+  }
+  redirect("/jobs?posted=1");
+}

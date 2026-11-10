@@ -1,0 +1,37 @@
+import { presentProfile, toCard } from "./access";
+import { marketplace } from "./store";
+import { readSessionUserId } from "./session";
+import type { TalentQuery, Viewer } from "./types";
+
+export async function getViewer(): Promise<Viewer | null> {
+  const userId = await readSessionUserId();
+  if (!userId) {
+    return null;
+  }
+  return marketplace.viewer(userId);
+}
+
+export async function searchTalent(query: TalentQuery) {
+  const profiles = await marketplace.search(query);
+  return profiles.map(toCard);
+}
+
+export async function talentProfile(id: string, viewer: Viewer | null) {
+  const profile = await marketplace.profile(id);
+  if (!profile) {
+    return null;
+  }
+  return presentProfile(profile, viewer);
+}
+
+export async function ownProfile(viewer: Viewer) {
+  return marketplace.profileForUser(viewer.id);
+}
+
+export async function listTestimonies() {
+  return marketplace.testimonies();
+}
+
+export async function listJobs() {
+  return marketplace.jobs();
+}

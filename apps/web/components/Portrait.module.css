@@ -1,0 +1,24 @@
+.card,
+.profile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-weight: 750;
+  object-fit: cover;
+  background: #1e4b93;
+}
+
+.card {
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  font-size: 1.2rem;
+}
+
+.profile {
+  width: 148px;
+  height: 148px;
+  border-radius: 22px;
+  font-size: 2.4rem;
+}

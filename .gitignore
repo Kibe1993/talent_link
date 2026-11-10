@@ -18,6 +18,10 @@ bin/
 *.exe
 *.test
 
+# Local marketplace records and uploads
+apps/web/data/store.json
+apps/web/data/uploads/
+
 # OS and editors
 .DS_Store
 Thumbs.db

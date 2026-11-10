@@ -36,6 +36,9 @@ func Load() (Config, error) {
 	if cfg.DatabaseURL == "" {
 		return Config{}, fmt.Errorf("DATABASE_URL is required")
 	}
+	if err := validateDatabaseURL(cfg.DatabaseURL); err != nil {
+		return Config{}, fmt.Errorf("DATABASE_URL: %w", err)
+	}
 	if err := validateOrigin(cfg.WebOrigin); err != nil {
 		return Config{}, fmt.Errorf("WEB_ORIGIN: %w", err)
 	}
@@ -71,6 +74,39 @@ func splitCSV(value string) []string {
 		}
 	}
 	return out
+}
+
+func validateDatabaseURL(raw string) error {
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return err
+	}
+	if parsed.Scheme != "postgres" && parsed.Scheme != "postgresql" {
+		return fmt.Errorf("scheme must be postgres or postgresql")
+	}
+	host := parsed.Hostname()
+	if host == "" {
+		return fmt.Errorf("host is required")
+	}
+	// Neon offers a pooled host whose name contains "-pooler".
+	// That pooler is PgBouncer in transaction mode. Goose migrations and
+	// pgx prepared statements fail there, so Phase 0 uses the direct host.
+	if strings.Contains(host, "-pooler") {
+		return fmt.Errorf("use the direct Neon host, not the pooled host that contains -pooler")
+	}
+	if isLocalDatabaseHost(host) {
+		return nil
+	}
+	switch parsed.Query().Get("sslmode") {
+	case "require", "verify-ca", "verify-full":
+		return nil
+	default:
+		return fmt.Errorf("a remote database must set sslmode=require")
+	}
+}
+
+func isLocalDatabaseHost(host string) bool {
+	return host == "localhost" || host == "127.0.0.1" || host == "::1"
 }
 
 func validateOrigin(origin string) error {

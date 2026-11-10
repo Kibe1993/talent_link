@@ -28,7 +28,7 @@ The browser never decides a person's role. Clerk proves identity. PostgreSQL sto
 
 **Go API** validates input, checks the JWT, applies business rules, and reads or writes PostgreSQL. HTTP handlers do not contain those rules. A handler parses the request, calls a service, and writes a response.
 
-**PostgreSQL** stores users, roles, webhook receipts, and reference data such as counties.
+**PostgreSQL** stores users, roles, webhook receipts, and reference data such as counties. In development that database is a Neon project. The API reaches it with the direct connection string in `DATABASE_URL`.
 
 ## Request path for a protected call
 

@@ -4,8 +4,8 @@ Phase 0 operations. Payment and upload incidents do not apply yet because those 
 
 ## Local start
 
-1. Confirm the PostgreSQL service is running. On this Windows machine the service name is `postgresql-x64-18`.
-2. Confirm `apps/api/.env` has `DATABASE_URL`, and Clerk values when you are testing sign-in.
+1. Confirm `apps/api/.env` has the direct Neon `DATABASE_URL` (`sslmode=require`, host does not contain `-pooler`).
+2. Confirm Clerk values are set when you are testing sign-in.
 3. Apply migrations (see README).
 4. Start `go run ./cmd/api` from `apps/api`.
 5. Start `npm run dev --prefix apps/web` from the repository root.
@@ -14,7 +14,7 @@ Phase 0 operations. Payment and upload incidents do not apply yet because those 
 
 - `GET /health` returns 200 when the process is up. It does not prove the database is reachable.
 - `GET /ready` returns 200 only when PostgreSQL answers `SELECT 1`.
-- A `503` from `/ready` means the process is up and the database ping failed. Check `DATABASE_URL`, the password, and that the `hrassistant` database exists.
+- A `503` from `/ready` means the process is up and Neon did not answer. Check the password, `sslmode=require`, and that you used the direct host.
 
 ## Rollback of a migration
 
@@ -28,20 +28,20 @@ That runs one down migration. Read the down SQL before you do it. Down drops Pha
 
 ## Database backup
 
-Phase 0 local backup:
+Phase 0 backup, after `DATABASE_URL` is loaded from `apps/api/.env`:
 
 ```powershell
-pg_dump -U postgres -h localhost -d hrassistant -F c -f hrassistant.dump
+pg_dump --dbname="$env:DATABASE_URL" -F c -f hrassistant.dump
 ```
 
-Keep the dump outside the Git repository. Do not commit it.
+Keep the dump outside the Git repository. Do not commit it. Neon also keeps its own point-in-time history in the Neon dashboard. That history is not a substitute for a dump you have restored yourself.
 
 ## Database restore
 
-Restore into an empty database you are willing to replace:
+Restore into a Neon database you are willing to replace:
 
 ```powershell
-pg_restore -U postgres -h localhost -d hrassistant --clean --if-exists hrassistant.dump
+pg_restore --dbname="$env:DATABASE_URL" --clean --if-exists hrassistant.dump
 ```
 
 Practice this on a disposable local database before relying on it. A backup that has never been restored is an untested backup.

@@ -1,0 +1,129 @@
+.form,
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.form label,
+.stack label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.form input,
+.form select,
+.form textarea,
+.stack input,
+.stack select,
+.stack textarea {
+  width: 100%;
+  min-height: 46px;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+  color: var(--navy);
+}
+
+.form textarea,
+.stack textarea {
+  min-height: 140px;
+  resize: vertical;
+}
+
+.hint {
+  color: var(--ink-soft);
+  font-weight: 500;
+  font-size: 0.92rem;
+}
+
+.roles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.role {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.9rem;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: white;
+  font-weight: 500;
+}
+
+.role:has(input:checked) {
+  border-color: var(--blue);
+  background: #eef3ef;
+}
+
+.role input {
+  width: 1rem;
+  min-height: 1rem;
+  margin: 0;
+  padding: 0;
+}
+
+.role strong {
+  font-size: 1.02rem;
+}
+
+.submit {
+  min-height: 48px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--blue);
+  color: white;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.submit:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.error {
+  padding: 0.75rem 0.85rem;
+  border-radius: 10px;
+  background: #fdecec;
+  color: var(--danger);
+}
+
+.demo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.9rem 1rem;
+  border-radius: 12px;
+  background: #f6f1e8;
+  color: var(--navy);
+}
+
+.demo code {
+  font-size: 0.95rem;
+}
+
+.link {
+  color: var(--blue);
+  font-weight: 700;
+}
+
+@media (max-width: 720px) {
+  .grid,
+  .roles {
+    grid-template-columns: 1fr;
+  }
+}

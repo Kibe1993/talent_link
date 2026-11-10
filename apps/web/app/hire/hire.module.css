@@ -1,0 +1,60 @@
+.filters {
+  display: grid;
+  grid-template-columns: 1.4fr repeat(4, 1fr) auto;
+  gap: 0.7rem;
+  align-items: end;
+}
+
+.filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.filters input,
+.filters select {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0 0.6rem;
+  background: white;
+  color: var(--navy);
+}
+
+.filters button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  padding: 0 1rem;
+  background: var(--blue);
+  color: white;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+
+.count {
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+
+@media (max-width: 1000px) {
+  .filters,
+  .grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .filters,
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}

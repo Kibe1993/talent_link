@@ -1,0 +1,11 @@
+.confirm {
+  margin-top: 1rem;
+  min-height: 46px;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 10px;
+  background: var(--blue);
+  color: white;
+  font-weight: 750;
+  cursor: pointer;
+}

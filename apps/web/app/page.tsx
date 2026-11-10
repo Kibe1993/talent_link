@@ -1,28 +1,156 @@
+import Image from "next/image";
 import Link from "next/link";
+import { BadgeCheck, GraduationCap, House, Shield, Truck, UserRound, Users, Wrench, Zap } from "lucide-react";
+import { categories } from "@/lib/marketplace/catalog";
+import { listTestimonies } from "@/lib/marketplace/queries";
 import { t } from "@/lib/messages";
+import { Stars } from "@/components/Stars";
 import styles from "./page.module.css";
 
-export default function HomePage() {
+const icons = {
+  artisans: Wrench,
+  professionals: GraduationCap,
+  informal: House,
+  side: Truck,
+} as const;
+
+const reasons = [
+  { icon: BadgeCheck, title: t("home.verifiedTitle"), body: t("home.verifiedBody") },
+  { icon: Shield, title: t("home.secureTitle"), body: t("home.secureBody") },
+  { icon: Users, title: t("home.diverseTitle"), body: t("home.diverseBody") },
+  { icon: Zap, title: t("home.instantTitle"), body: t("home.instantBody") },
+];
+
+export const dynamic = "force-dynamic";
+
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ testimony?: string }>;
+}) {
+  const params = await searchParams;
+  const testimonies = await listTestimonies();
+
   return (
-    <div className={styles.page}>
-      <p className={styles.eyebrow}>{t("home.eyebrow")}</p>
-      <h1 className={styles.title}>{t("home.title")}</h1>
-      <p className={styles.lead}>{t("home.lead")}</p>
-      <div className={styles.actions}>
-        <Link className={styles.primary} href="/sign-in">
-          {t("home.primary")}
-        </Link>
-        <Link className={styles.secondary} href="/counties">
-          {t("home.secondary")}
-        </Link>
-      </div>
-      <section className={styles.panel}>
-        <h2>{t("home.audiencesTitle")}</h2>
-        <p>{t("home.audiences")}</p>
+    <div>
+      <section className={styles.hero}>
+        <div className={styles.copy}>
+          <h1 className={styles.title}>
+            {t("home.heroTitle")} <span className={styles.accent}>{t("home.heroAccent")}</span>
+          </h1>
+          <p className={styles.lead}>{t("home.lead")}</p>
+          <div className={styles.actions}>
+            <Link className={styles.find} href="/hire">
+              {t("home.findTalent")}
+            </Link>
+            <Link className={styles.join} href="/get-started?role=candidate">
+              {t("home.joinCandidate")}
+            </Link>
+          </div>
+        </div>
+        <div className={styles.visual}>
+          <Image src="/hero-handshake.jpg" alt={t("home.heroAlt")} width={1600} height={1067} priority />
+          <div className={styles.stats}>
+            <p className={styles.stat}>
+              <strong>{t("home.candidates")}</strong>
+              <span>{t("home.candidatesLabel")}</span>
+            </p>
+            <p className={styles.stat}>
+              <strong>{t("home.employers")}</strong>
+              <span>{t("home.employersLabel")}</span>
+            </p>
+            <p className={styles.stat}>
+              <strong>{t("home.success")}</strong>
+              <span>{t("home.successLabel")}</span>
+            </p>
+          </div>
+        </div>
       </section>
-      <section className={styles.panel}>
-        <h2>{t("home.statusTitle")}</h2>
-        <p>{t("home.status")}</p>
+
+      <section className={styles.section}>
+        <h2 className={styles.heading}>{t("home.exploreTitle")}</h2>
+        <p className={styles.subhead}>{t("home.exploreLead")}</p>
+        <div className={styles.categories}>
+          {categories.map((category) => {
+            const Icon = icons[category.id];
+            return (
+              <article key={category.id} className={styles.category}>
+                <div className={styles.categoryHead}>
+                  <Icon size={18} aria-hidden="true" />
+                  <h3>{category.title}</h3>
+                </div>
+                <p className={styles.blurb}>{category.blurb}</p>
+                {category.fields.map((field) => (
+                  <Link
+                    key={field.name}
+                    className={styles.row}
+                    href={`/hire?category=${category.id}&field=${encodeURIComponent(field.name)}`}
+                  >
+                    <span>{field.name}</span>
+                    <span className={styles.pill}>{field.rate}</span>
+                  </Link>
+                ))}
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className={`${styles.section} ${styles.band}`}>
+        <h2 className={styles.heading}>{t("home.whyTitle")}</h2>
+        <p className={styles.subhead}>{t("home.whyLead")}</p>
+        <div className={styles.reasons}>
+          {reasons.map((reason) => (
+            <article key={reason.title} className={styles.reason}>
+              <div className={styles.icon}>
+                <reason.icon size={22} aria-hidden="true" />
+              </div>
+              <h3>{reason.title}</h3>
+              <p>{reason.body}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className={`${styles.section} ${styles.band}`}>
+        <h2 className={styles.heading}>{t("home.reviewsTitle")}</h2>
+        <p className={styles.subhead}>{t("home.reviewsLead")}</p>
+        {params.testimony === "1" ? <p className={styles.subhead}>{t("home.testimonySaved")}</p> : null}
+        <div className={styles.reviews}>
+          {testimonies.map((item) => (
+            <article key={item.id} className={styles.review}>
+              <div className={styles.person}>
+                <span className={styles.avatar}>
+                  <UserRound size={20} aria-hidden="true" />
+                </span>
+                <p>
+                  <strong>{item.name}</strong>
+                  <span>{item.roleLine}</span>
+                </p>
+              </div>
+              <Stars rating={item.rating} />
+              <p className={styles.quote}>&ldquo;{item.quote}&rdquo;</p>
+            </article>
+          ))}
+        </div>
+        <div className={styles.center}>
+          <Link className={styles.testimony} href="/testimony">
+            {t("home.addTestimony")}
+          </Link>
+        </div>
+      </section>
+
+      <section className={styles.cta}>
+        <h2 className={styles.heading}>{t("home.ctaTitle")}</h2>
+        <p className={styles.subhead}>{t("home.ctaLead")}</p>
+        <div className={styles.ctaActions}>
+          <Link className={styles.register} href="/get-started?role=candidate">
+            {t("home.register")}
+          </Link>
+          <Link className={styles.post} href="/jobs/new">
+            {t("home.postJob")}
+          </Link>
+        </div>
       </section>
     </div>
   );

@@ -42,6 +42,36 @@ func TestLoadAcceptsLocalDefaults(t *testing.T) {
 	}
 }
 
+func TestLoadAcceptsDirectNeonURL(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgresql://owner:secret@ep-example.us-east-2.aws.neon.tech/neondb?sslmode=require")
+	t.Setenv("WEB_ORIGIN", "http://localhost:3000")
+	t.Setenv("CLERK_JWKS_URL", "")
+	t.Setenv("CLERK_ISSUER", "")
+	if _, err := Load(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLoadRejectsNeonPooler(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgresql://owner:secret@ep-example-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require")
+	t.Setenv("WEB_ORIGIN", "http://localhost:3000")
+	t.Setenv("CLERK_JWKS_URL", "")
+	t.Setenv("CLERK_ISSUER", "")
+	if _, err := Load(); err == nil {
+		t.Fatal("expected the Neon pooled host to be rejected")
+	}
+}
+
+func TestLoadRejectsRemoteDatabaseWithoutSSL(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgresql://owner:secret@ep-example.us-east-2.aws.neon.tech/neondb?sslmode=disable")
+	t.Setenv("WEB_ORIGIN", "http://localhost:3000")
+	t.Setenv("CLERK_JWKS_URL", "")
+	t.Setenv("CLERK_ISSUER", "")
+	if _, err := Load(); err == nil {
+		t.Fatal("expected a remote database without SSL to be rejected")
+	}
+}
+
 func TestLoadRejectsPartialClerkConfig(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://localhost/hrassistant")
 	t.Setenv("WEB_ORIGIN", "http://localhost:3000")

@@ -12,17 +12,17 @@
 
 **Consequences:** This repository starts empty of product features and follows the HRAssistant phase plan.
 
-## D2. Local PostgreSQL 18 instead of Docker
+## D2. Neon for the development database
 
-**Problem:** The spec suggests Docker Compose for local PostgreSQL. Docker is not installed. PostgreSQL 18 is installed and running.
+**Problem:** The API needs PostgreSQL. A local Windows install requires a password and a running service. The product owner chose Neon instead.
 
-**Selected solution:** Use the local PostgreSQL server. Require `DATABASE_URL`.
+**Selected solution:** Put a Neon direct connection string in `DATABASE_URL`. The Go code stays normal PostgreSQL through pgx. Remote URLs must use `sslmode=require`. Hosts containing `-pooler` are rejected.
 
-**Alternatives considered:** Install Docker before writing any application code, or use an embedded database.
+**Alternatives considered:** Local PostgreSQL 18, Docker, or Neon's pooled connection for the API and migrations.
 
-**Why:** PostgreSQL 18 satisfies "PostgreSQL 16 or compatible". Installing Docker is optional tooling, not a product requirement.
+**Why:** Neon is managed PostgreSQL, so the schema, Goose, and sqlc do not change. The pooled host is PgBouncer in transaction mode. Goose advisory locks and pgx prepared statements fail on it. One direct connection is enough for this single API process.
 
-**Consequences:** Each developer needs a local password in `DATABASE_URL`. A Compose file can be added later without changing the schema.
+**Consequences:** The machine needs internet access to reach Neon. The connection string is a secret and stays in `apps/api/.env`. A later deployment with many API instances can revisit pooling.
 
 ## D3. Go module path `hrassistant/api`
 
