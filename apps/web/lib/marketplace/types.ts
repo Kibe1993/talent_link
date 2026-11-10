@@ -11,6 +11,7 @@ export type User = {
   passwordHash: string;
   role: Role;
   createdAt: string;
+  clerkId?: string;
 };
 
 export type SessionUser = {

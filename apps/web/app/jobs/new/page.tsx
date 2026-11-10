@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AuthLink } from "@/components/AuthLink";
 import { JobForm } from "@/components/JobForm";
 import shell from "@/components/shell.module.css";
 import { getViewer } from "@/lib/marketplace/queries";
@@ -15,7 +15,9 @@ export default async function NewJobPage() {
       <p className={shell.lead}>{t("jobs.newLead")}</p>
       {!viewer ? (
         <p className={shell.panel}>
-          <Link href="/get-started?role=employer">{t("jobs.signIn")}</Link>
+          <AuthLink mode="sign-up" role="employer" href="/get-started?role=employer" className={shell.textLink}>
+            {t("jobs.signIn")}
+          </AuthLink>
         </p>
       ) : viewer.role !== "employer" ? (
         <p className={shell.panel}>{t("jobs.candidate")}</p>

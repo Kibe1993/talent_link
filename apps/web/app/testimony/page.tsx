@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AuthLink } from "@/components/AuthLink";
 import { TestimonyForm } from "@/components/TestimonyForm";
 import shell from "@/components/shell.module.css";
 import { getViewer } from "@/lib/marketplace/queries";
@@ -19,7 +19,9 @@ export default async function TestimonyPage() {
         </div>
       ) : (
         <p className={shell.panel}>
-          <Link href="/sign-in">{t("testimony.signIn")}</Link>
+          <AuthLink mode="sign-in" href="/sign-in" className={shell.textLink}>
+            {t("testimony.signIn")}
+          </AuthLink>
         </p>
       )}
     </div>

@@ -4,7 +4,7 @@
 }
 
 .inner {
-  width: min(1180px, calc(100% - 2rem));
+  width: 80%;
   margin: 0 auto;
   padding: 1.5rem 0 2rem;
   display: flex;

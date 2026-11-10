@@ -1,7 +1,10 @@
 import Link from "next/link";
+import { Show, UserButton } from "@clerk/nextjs";
+import { clerkConfigured } from "@/lib/config";
 import { signOut } from "@/lib/marketplace/actions";
 import { getViewer } from "@/lib/marketplace/queries";
 import { t } from "@/lib/messages";
+import { ClerkModalButton } from "./ClerkModalButton";
 import { NavLinks } from "./NavLinks";
 import styles from "./SiteHeader.module.css";
 
@@ -29,7 +32,24 @@ export async function SiteHeader() {
           ]}
         />
         <div className={styles.actions}>
-          {viewer ? (
+          {clerkConfigured ? (
+            <>
+              <Show when="signed-out">
+                <ClerkModalButton mode="sign-in" className={styles.signIn}>
+                  {t("nav.signIn")}
+                </ClerkModalButton>
+                <ClerkModalButton mode="sign-up" className={styles.getStarted}>
+                  {t("nav.getStarted")}
+                </ClerkModalButton>
+              </Show>
+              <Show when="signed-in">
+                <Link className={styles.account} href="/account">
+                  {t("nav.account")}
+                </Link>
+                <UserButton />
+              </Show>
+            </>
+          ) : viewer ? (
             <>
               <Link className={styles.account} href="/account">
                 {viewer.name}

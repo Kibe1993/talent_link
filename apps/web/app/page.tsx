@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { AuthLink } from "@/components/AuthLink";
 import { BadgeCheck, GraduationCap, House, Shield, Truck, UserRound, Users, Wrench, Zap } from "lucide-react";
 import { categories } from "@/lib/marketplace/catalog";
 import { listTestimonies } from "@/lib/marketplace/queries";
@@ -43,9 +44,9 @@ export default async function HomePage({
             <Link className={styles.find} href="/hire">
               {t("home.findTalent")}
             </Link>
-            <Link className={styles.join} href="/get-started?role=candidate">
+            <AuthLink mode="sign-up" role="candidate" href="/get-started?role=candidate" className={styles.join}>
               {t("home.joinCandidate")}
-            </Link>
+            </AuthLink>
           </div>
         </div>
         <div className={styles.visual}>
@@ -141,15 +142,17 @@ export default async function HomePage({
       </section>
 
       <section className={styles.cta}>
-        <h2 className={styles.heading}>{t("home.ctaTitle")}</h2>
-        <p className={styles.subhead}>{t("home.ctaLead")}</p>
-        <div className={styles.ctaActions}>
-          <Link className={styles.register} href="/get-started?role=candidate">
-            {t("home.register")}
-          </Link>
-          <Link className={styles.post} href="/jobs/new">
-            {t("home.postJob")}
-          </Link>
+        <div className={styles.ctaInner}>
+          <h2 className={styles.heading}>{t("home.ctaTitle")}</h2>
+          <p className={styles.subhead}>{t("home.ctaLead")}</p>
+          <div className={styles.ctaActions}>
+            <AuthLink mode="sign-up" role="candidate" href="/get-started?role=candidate" className={styles.register}>
+              {t("home.register")}
+            </AuthLink>
+            <Link className={styles.post} href="/jobs/new">
+              {t("home.postJob")}
+            </Link>
+          </div>
         </div>
       </section>
     </div>

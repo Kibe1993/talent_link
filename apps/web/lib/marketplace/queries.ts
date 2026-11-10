@@ -1,9 +1,24 @@
+import { clerkConfigured } from "@/lib/config";
 import { presentProfile, toCard } from "./access";
 import { marketplace } from "./store";
 import { readSessionUserId } from "./session";
-import type { TalentQuery, Viewer } from "./types";
+import type { Role, TalentQuery, Viewer } from "./types";
 
 export async function getViewer(): Promise<Viewer | null> {
+  if (clerkConfigured) {
+    const { auth, currentUser } = await import("@clerk/nextjs/server");
+    const { userId } = await auth();
+    if (!userId) {
+      return null;
+    }
+    const clerkUser = await currentUser();
+    const email = clerkUser?.primaryEmailAddress?.emailAddress ?? clerkUser?.emailAddresses[0]?.emailAddress ?? "";
+    const name = clerkUser?.fullName || clerkUser?.firstName || email;
+    const metadataRole = clerkUser?.unsafeMetadata?.role;
+    const role: Role = metadataRole === "employer" ? "employer" : "candidate";
+    return marketplace.ensureClerk({ clerkId: userId, email, name, role });
+  }
+
   const userId = await readSessionUserId();
   if (!userId) {
     return null;

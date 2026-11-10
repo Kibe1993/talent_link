@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AuthLink } from "@/components/AuthLink";
 import shell from "@/components/shell.module.css";
 import { beginPayment } from "@/lib/marketplace/actions";
 import { one } from "@/lib/marketplace/params";
@@ -36,7 +36,9 @@ export default async function PackagesPage({
       {error === "cancelled" ? <p className={shell.panel}>{t("packages.cancelled")}</p> : null}
       {!viewer ? (
         <p className={shell.panel}>
-          <Link href="/get-started?role=employer">{t("packages.needAccount")}</Link>
+          <AuthLink mode="sign-up" role="employer" href="/get-started?role=employer" className={shell.textLink}>
+            {t("packages.needAccount")}
+          </AuthLink>
         </p>
       ) : null}
       {viewer?.role === "candidate" ? <p className={shell.panel}>{t("packages.employersOnly")}</p> : null}

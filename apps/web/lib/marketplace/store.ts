@@ -175,6 +175,45 @@ export function openMarketplace(root: string) {
       });
     },
 
+    async ensureClerk(input: { clerkId: string; email: string; name: string; role: Role }): Promise<Viewer | null> {
+      return withLock(root, async () => {
+        const db = await load(root);
+        const email = input.email.trim().toLowerCase();
+        if (!emailOk(email) || !input.clerkId) {
+          return null;
+        }
+        let user = db.users.find((item) => item.clerkId === input.clerkId);
+        if (!user) {
+          user = db.users.find((item) => item.email === email);
+        }
+        if (!user) {
+          user = {
+            id: randomUUID(),
+            email,
+            name: input.name.trim() || email,
+            passwordHash: "clerk",
+            role: input.role,
+            clerkId: input.clerkId,
+            createdAt: new Date().toISOString(),
+          };
+          db.users.push(user);
+          await persist(root, db);
+        } else if (user.clerkId !== input.clerkId || (user.role === "candidate" && input.role === "employer")) {
+          user.clerkId = input.clerkId;
+          user.email = email;
+          if (input.name.trim()) {
+            user.name = input.name.trim();
+          }
+          if (user.role === "candidate" && input.role === "employer") {
+            user.role = "employer";
+          }
+          await persist(root, db);
+        }
+        const subscription = db.subscriptions.find((item) => item.userId === user.id && item.status === "active");
+        return { ...sessionUser(user), subscribed: Boolean(subscription), plan: subscription?.plan ?? null };
+      });
+    },
+
     async search(query: TalentQuery) {
       return withLock(root, async () => {
         const db = await load(root);

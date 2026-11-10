@@ -14,6 +14,9 @@ export function SiteFooter() {
           <Link href="/jobs">{t("nav.jobs")}</Link>
           <Link href="/contact">{t("nav.contact")}</Link>
           <Link href="/counties">{t("nav.counties")}</Link>
+          <a href="/how-hr-assistant-works.pdf" download>
+            {t("footer.guide")}
+          </a>
         </nav>
       </div>
     </footer>

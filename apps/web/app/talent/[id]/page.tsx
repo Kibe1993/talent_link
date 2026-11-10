@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AuthLink } from "@/components/AuthLink";
 import { notFound } from "next/navigation";
 import { Portrait } from "@/components/Portrait";
 import shell from "@/components/shell.module.css";
@@ -67,9 +68,9 @@ export default async function TalentPage({
               {viewer?.role === "candidate" ? <p>{t("talent.candidateNote")}</p> : null}
               <div className={styles.actions}>
                 {!viewer ? (
-                  <Link className={styles.primary} href="/sign-in">
+                  <AuthLink mode="sign-in" href="/sign-in" className={styles.primary}>
                     {t("talent.signIn")}
-                  </Link>
+                  </AuthLink>
                 ) : null}
                 {viewer?.role === "employer" || !viewer ? (
                   <Link className={viewer ? styles.primary : styles.secondary} href="/packages">

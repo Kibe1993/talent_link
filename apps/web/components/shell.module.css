@@ -1,5 +1,5 @@
 .page {
-  width: min(1100px, calc(100% - 2rem));
+  width: 80%;
   margin: 0 auto;
   padding: 2.5rem 0 4rem;
   display: flex;
@@ -35,6 +35,17 @@
 
 .note {
   color: var(--ink-soft);
+}
+
+.textLink {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--blue);
+  font-weight: 750;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .panel h2 {

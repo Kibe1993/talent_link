@@ -1,5 +1,5 @@
 .hero {
-  width: min(1180px, calc(100% - 2rem));
+  width: 80%;
   margin: 0 auto;
   padding: 3.2rem 0 3.5rem;
   display: grid;
@@ -53,14 +53,17 @@
 
 .find,
 .register {
+  border: 0;
   background: var(--blue);
   color: white;
+  cursor: pointer;
 }
 
 .join {
   background: transparent;
   color: var(--blue);
   border: 1.5px solid var(--blue);
+  cursor: pointer;
 }
 
 .post {
@@ -111,7 +114,7 @@
 }
 
 .section {
-  width: min(1180px, calc(100% - 2rem));
+  width: 80%;
   margin: 0 auto;
   padding: 3.2rem 0;
 }
@@ -293,10 +296,16 @@
 }
 
 .cta {
+  width: 100%;
   margin-top: 2rem;
-  padding: 3.5rem 1rem 4rem;
+  padding: 3.5rem 0 4rem;
   text-align: center;
   background: linear-gradient(#f7f4ee, #efe8dc);
+}
+
+.ctaInner {
+  width: 80%;
+  margin: 0 auto;
 }
 
 .cta .heading {

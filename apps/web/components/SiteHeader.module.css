@@ -4,7 +4,7 @@
 }
 
 .inner {
-  width: min(1180px, calc(100% - 2rem));
+  width: 80%;
   margin: 0 auto;
   display: grid;
   grid-template-columns: auto 1fr auto;
@@ -83,9 +83,11 @@
   padding: 0 0.95rem;
   border-radius: 8px;
   font-weight: 700;
+  cursor: pointer;
 }
 
 .signIn {
+  border: 0;
   background: var(--blue-bright);
   color: white;
 }
