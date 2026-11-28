@@ -73,7 +73,7 @@ export default async function TalentPage({
                   </AuthLink>
                 ) : null}
                 {viewer?.role === "employer" || !viewer ? (
-                  <Link className={viewer ? styles.primary : styles.secondary} href="/packages">
+                  <Link className={viewer ? styles.primary : styles.secondary} href="/pricing">
                     {t("talent.subscribe")}
                   </Link>
                 ) : null}

@@ -54,7 +54,7 @@ async function createPayPalOrder(amountKes: number, origin: string): Promise<Liv
       purchase_units: [{ amount: { currency_code: "USD", value: usd }, description: "Talent Link employer package" }],
       application_context: {
         return_url: `${origin}/checkout/paypal/return`,
-        cancel_url: `${origin}/packages?error=cancelled`,
+        cancel_url: `${origin}/pricing?error=cancelled`,
         user_action: "PAY_NOW",
       },
     }),

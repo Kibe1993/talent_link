@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+script="$(git rev-parse --show-toplevel)/apps/web/scripts/no-placeholder-links.sh"
+if [ -x "$script" ]; then
+  "$script"
+fi

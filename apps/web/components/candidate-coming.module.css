@@ -1,0 +1,55 @@
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--color-sage);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  font-size: var(--font-size-sm);
+  width: fit-content;
+}
+
+.backLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.notice {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.notice svg {
+  color: var(--color-sage);
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+}
+
+.noticeTitle {
+  margin: 0 0 0.25rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-forest);
+}
+
+.noticeBody {
+  margin: 0 0 0.75rem;
+  color: var(--color-text-soft);
+  font-size: var(--font-size-sm);
+  line-height: 1.55;
+}
+
+.profileLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--color-sage);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  font-size: var(--font-size-sm);
+}
+
+.profileLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

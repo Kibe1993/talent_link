@@ -28,7 +28,7 @@ export async function SiteHeader() {
             { href: "/find-work", label: "Find Work" },
             { href: "/how-it-works", label: "How It Works" },
             { href: "/about", label: "About Us" },
-            { href: "/packages", label: "Pricing" },
+            { href: "/pricing", label: "Pricing" },
           ]}
         />
         <div className={styles.actions}>

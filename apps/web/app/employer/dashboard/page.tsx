@@ -1,15 +1,46 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { EmployerProfileForm } from "@/components/EmployerProfileForm";
+import {
+  LayoutDashboard,
+  Search,
+  Bookmark,
+  KeyRound,
+  Briefcase,
+  CreditCard,
+  Building2,
+  Bell,
+  Settings,
+  LogOut,
+  ArrowUpRight,
+  Package,
+  Clock,
+} from "lucide-react";
 import shell from "@/components/shell.module.css";
+import styles from "./page.module.css";
 import { requireEmployer } from "@/lib/marketplace/accounts";
 import { employerReadiness } from "@/lib/marketplace/onboarding";
 import { one } from "@/lib/marketplace/params";
 import { getViewer, listJobs } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
-import { t } from "@/lib/messages";
+import { Sidebar, type SidebarItem } from "@/components/ui/sidebar";
+import { StatTile } from "@/components/ui/stat-tile";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 
 export const dynamic = "force-dynamic";
+
+const SIDEBAR_ITEMS: SidebarItem[] = [
+  { href: "/employer/dashboard", label: "Overview", icon: LayoutDashboard },
+  { href: "/find-talent", label: "Find Talent", icon: Search },
+  { href: "/employer/saved", label: "Saved Candidates", icon: Bookmark },
+  { href: "/employer/unlocked", label: "Unlocked Contacts", icon: KeyRound },
+  { href: "/jobs", label: "Job Listings", icon: Briefcase },
+  { href: "/employer/payments", label: "Payments and Access", icon: CreditCard },
+  { href: "/employer/profile", label: "Company Profile", icon: Building2 },
+  { href: "/employer/notifications", label: "Notifications", icon: Bell },
+  { href: "/account", label: "Settings", icon: Settings },
+  { href: "/account", label: "Logout", icon: LogOut },
+];
 
 export default async function EmployerDashboardPage({
   searchParams,
@@ -22,64 +53,149 @@ export default async function EmployerDashboardPage({
     redirect(access.reason === "other-account" ? "/sign-in/employer" : "/get-started/employer");
   }
 
-  const saved = one((await searchParams).saved) === "1";
+  const params = await searchParams;
   const profile = await marketplace.employerProfile(viewer!.id);
   const payments = await marketplace.paymentsFor(viewer!.id);
   const jobs = (await listJobs()).filter((job) => job.employerId === viewer!.id);
+  const savedIds = await marketplace.savedCandidateIdsFor(viewer!.id);
+  const readiness = employerReadiness(profile ?? { organization: "", county: "", about: "" });
 
   return (
-    <div className={shell.page}>
-      <h1 className={shell.title}>{t("dash.employerTitle")}</h1>
-      <p className={shell.lead}>{t("dash.employerLead")}</p>
-      {saved ? <p className={shell.status}>{t("employer.saved")}</p> : null}
-      <div className={shell.panel}>
-        <h2>{t("dash.employerProfile")}</h2>
-        <p>Company profile {employerReadiness(profile ?? { organization: "", county: "", about: "" }).percent}% complete. This is separate from your subscription.</p>
-        <p>
-          <Link href="/employer/profile">{t("dash.editProfile")}</Link>
-        </p>
-        <h2>{t("dash.subscription")}</h2>
-        <p>
-          {viewer!.subscribed
-            ? `${viewer!.plan} until ${viewer!.subscriptionExpiresAt?.slice(0, 10) ?? ""}`
-            : t("dash.noSubscription")}
-        </p>
-        <p>{t("dash.contactRule")}</p>
-        <p>
-          <Link href="/packages">{t("account.packages")}</Link>
-        </p>
-      </div>
-      <div className={shell.panel}>
-        <h2>{t("dash.findTalent")}</h2>
-        <p>
-          <Link href="/hire">{t("nav.hire")}</Link>
-        </p>
-        <p><Link href="/employer/saved">{t("dash.savedCandidates")}</Link></p>
-      </div>
-      <div className={shell.panel}>
-        <h2>{t("dash.jobs")}</h2>
-        {jobs.length === 0 ? <p>{t("dash.noJobs")}</p> : jobs.map((job) => <p key={job.id}>{job.title} · <Link href={`/employer/jobs/${job.id}/applications`}>Review applications</Link></p>)}
-        <p>
-          <Link href="/jobs/new">{t("home.postJob")}</Link>
-        </p>
-      </div>
-      <div className={shell.panel}>
-        <h2>{t("dash.payments")}</h2>
-        {payments.length === 0 ? <p>{t("dash.noPayments")}</p> : null}
-        {payments.map((payment) => (
-          <p key={payment.id}>
-            {payment.createdAt.slice(0, 10)} · {payment.plan} · {payment.status} · KES {payment.amount}
+    <div className={styles.layout}>
+      <Sidebar items={SIDEBAR_ITEMS} title="Employer" />
+      <div className={styles.main}>
+        <div className={styles.header}>
+          <h1 className={shell.title}>Dashboard</h1>
+          <p className={shell.lead}>
+            Welcome back, {viewer!.name}. Manage your hiring activity and access.
           </p>
-        ))}
-        <p><Link href="/employer/payments">View payment history</Link></p>
+        </div>
+
+        {one(params.saved) === "1" ? (
+          <p role="status" className={shell.status}>Company profile saved.</p>
+        ) : null}
+
+        <div className={styles.statsRow}>
+          <StatTile label="Saved candidates" value={savedIds.length} />
+          <StatTile label="Unlocked contacts" value={0} />
+          <StatTile label="Job listings" value={jobs.length} />
+          <StatTile label="Payments" value={payments.length} />
+        </div>
+
+        <div className={styles.contentGrid}>
+          <Card className={styles.accessCard}>
+            <h2 className={styles.cardTitle}>Access package</h2>
+            {viewer!.subscribed ? (
+              <div className={styles.packageInfo}>
+                <Package size={20} aria-hidden="true" />
+                <div>
+                  <p className={styles.packageName}>{viewer!.plan}</p>
+                  <p className={styles.packageExpiry}>
+                    <Clock size={14} aria-hidden="true" />
+                    Valid until {viewer!.subscriptionExpiresAt?.slice(0, 10) ?? ""}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className={styles.noPackage}>
+                <p className={styles.noPackageText}>No active package</p>
+                <Link href="/pricing" className={styles.pricingLink}>
+                  View pricing
+                  <ArrowUpRight size={14} aria-hidden="true" />
+                </Link>
+              </div>
+            )}
+            <p className={styles.accessNote}>
+              One-time payment. No automatic recurring fees. Contact unlocks are tied to your active package.
+            </p>
+          </Card>
+
+          <Card className={styles.profileCard}>
+            <h2 className={styles.cardTitle}>Company profile</h2>
+            <p className={styles.completionText}>
+              Profile {readiness.percent}% complete
+            </p>
+            <div className={styles.completionBar}>
+              <div className={styles.completionFill} style={{ width: `${readiness.percent}%` }} />
+            </div>
+            <Link href="/employer/profile" className={styles.updateButton}>
+              Edit Company Profile
+              <ArrowUpRight size={16} aria-hidden="true" />
+            </Link>
+          </Card>
+
+          <Card className={styles.actionsCard}>
+            <h2 className={styles.cardTitle}>Quick actions</h2>
+            <div className={styles.actionsList}>
+              <Link href="/find-talent" className={styles.actionLink}>
+                <Search size={18} aria-hidden="true" />
+                <span>Find Talent</span>
+              </Link>
+              <Link href="/employer/saved" className={styles.actionLink}>
+                <Bookmark size={18} aria-hidden="true" />
+                <span>Saved Candidates</span>
+              </Link>
+              <Link href="/jobs/new" className={styles.actionLink}>
+                <Briefcase size={18} aria-hidden="true" />
+                <span>Post a Job</span>
+              </Link>
+              <Link href="/pricing" className={styles.actionLink}>
+                <CreditCard size={18} aria-hidden="true" />
+                <span>View Pricing</span>
+              </Link>
+            </div>
+          </Card>
+
+          <Card className={styles.jobsCard}>
+            <h2 className={styles.cardTitle}>Recent job listings</h2>
+            {jobs.length ? (
+              <ul className={styles.jobsList}>
+                {jobs.slice(0, 5).map((job) => (
+                  <li key={job.id} className={styles.jobItem}>
+                    <Link href={`/employer/jobs/${job.id}/applications`} className={styles.jobLink}>
+                      {job.title}
+                    </Link>
+                    <span className={styles.jobDate}>{job.createdAt.slice(0, 10)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState
+                title="No job listings yet"
+                description="Post a job to start receiving applications from candidates."
+                action={{ label: "Post a job", href: "/jobs/new" }}
+              />
+            )}
+          </Card>
+
+          <Card className={styles.paymentsCard}>
+            <h2 className={styles.cardTitle}>Recent payments</h2>
+            {payments.length ? (
+              <ul className={styles.paymentsList}>
+                {payments.slice(0, 5).map((payment) => (
+                  <li key={payment.id} className={styles.paymentItem}>
+                    <span className={styles.paymentPlan}>{payment.plan}</span>
+                    <span className={styles.paymentStatus}>{payment.status}</span>
+                    <span className={styles.paymentAmount}>KES {payment.amount}</span>
+                    <span className={styles.paymentDate}>{payment.createdAt.slice(0, 10)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState
+                title="No payments yet"
+                description="Purchase an access package to unlock candidate contacts."
+                action={{ label: "View pricing", href: "/pricing" }}
+              />
+            )}
+            {payments.length > 0 ? (
+              <Link href="/employer/payments" className={styles.textLink}>
+                View payment history
+              </Link>
+            ) : null}
+          </Card>
+        </div>
       </div>
-      <div className={shell.panel}>
-        <h2>{t("dash.employerProfile")}</h2>
-        <EmployerProfileForm organization={profile?.organization ?? ""} county={profile?.county ?? ""} about={profile?.about ?? ""} />
-      </div>
-      <p>
-        <Link href="/account">{t("nav.account")}</Link>
-      </p>
     </div>
   );
 }

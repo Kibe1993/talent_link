@@ -3,12 +3,22 @@
 import { useState } from "react";
 import { useActionState } from "react";
 import { completeEmployerOnboarding, type ActionState } from "@/lib/marketplace/actions";
-import { counties } from "@/lib/marketplace/catalog";
+import { counties, categories } from "@/lib/marketplace/catalog";
 import { emptyEmployerDetails } from "@/lib/marketplace/onboarding";
 import type { EmployerDetails } from "@/lib/marketplace/types";
-import styles from "./CandidateOnboarding.module.css";
+import { Stepper, type Step, type StepStatus } from "@/components/ui/stepper";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import styles from "./EmployerOnboarding.module.css";
 
-const steps = ["Company", "Contact", "Hiring"];
+const stepLabels = [
+  "Company details",
+  "Contact & description",
+  "Hiring preferences",
+];
+
 const initial: ActionState = { error: "" };
 
 export function EmployerOnboarding({
@@ -25,136 +35,192 @@ export function EmployerOnboarding({
   const [state, action, pending] = useActionState(completeEmployerOnboarding, initial);
   const [step, setStep] = useState(0);
   const [company, setCompany] = useState(details ?? emptyEmployerDetails());
+  const [orgName, setOrgName] = useState(organization);
+  const [countyValue, setCountyValue] = useState(county || "Nairobi");
+  const [aboutValue, setAboutValue] = useState(about);
 
   function patch(partial: Partial<EmployerDetails>) {
     setCompany((current) => ({ ...current, ...partial }));
   }
 
+  const steps: Step[] = stepLabels.map((label, index) => ({
+    label,
+    status: (index < step ? "complete" : index === step ? "current" : "upcoming") as StepStatus,
+  }));
+
   return (
     <form className={styles.wrap} action={action}>
       <input type="hidden" name="details" value={JSON.stringify(company)} />
-      <ol className={styles.progress}>
-        {steps.map((label, index) => (
-          <li key={label}>
-            <button className={index === step ? styles.current : undefined} type="button" onClick={() => setStep(index)}>
-              {index + 1}. {label}
-            </button>
-          </li>
-        ))}
-      </ol>
-      {state.error ? <p className={styles.error}>{state.error}</p> : null}
-      <div className={styles.panel}>
-        {step === 0 ? (
-          <div className={styles.grid}>
-            <label>
-              Organization name
-              <input name="organization" defaultValue={organization} required />
-            </label>
-            <label>
-              Trading name
-              <input value={company.tradingName} onChange={(event) => patch({ tradingName: event.target.value })} />
-            </label>
-            <label>
-              Website
-              <input value={company.website} placeholder="https://" onChange={(event) => patch({ website: event.target.value })} />
-            </label>
-            <label>
-              Industry
-              <input value={company.industry} onChange={(event) => patch({ industry: event.target.value })} />
-            </label>
-            <label>
-              Company size
-              <input value={company.companySize} onChange={(event) => patch({ companySize: event.target.value })} />
-            </label>
-            <label>
-              Year established
-              <input value={company.yearEstablished} onChange={(event) => patch({ yearEstablished: event.target.value })} />
-            </label>
-            <label>
-              County
-              <select name="county" defaultValue={county || "Nairobi"}>
-                {counties.map((item) => (
-                  <option key={item}>{item}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Town or city
-              <input value={company.town} onChange={(event) => patch({ town: event.target.value })} />
-            </label>
-            <label>
-              About the company
-              <textarea name="about" defaultValue={about} />
-            </label>
-            <label>
-              Logo
-              <input name="logo" type="file" accept="image/jpeg,image/png,image/webp" />
+      <input type="hidden" name="organization" value={orgName} />
+      <input type="hidden" name="county" value={countyValue} />
+      <input type="hidden" name="about" value={aboutValue} />
+
+      <Stepper steps={steps} current={step} />
+
+      {state.error ? <p className={styles.error} role="alert">{state.error}</p> : null}
+
+      {step === 0 ? (
+        <div className={styles.stepContent}>
+          <h2 className={styles.stepTitle}>Company details</h2>
+          <p className={styles.stepLead}>Tell us about your organisation.</p>
+          <div className={styles.fieldGrid}>
+            <Input
+              label="Organisation name"
+              required
+              value={orgName}
+              onChange={(e) => setOrgName(e.target.value)}
+            />
+            <Input
+              label="Trading name"
+              value={company.tradingName}
+              onChange={(e) => patch({ tradingName: e.target.value })}
+            />
+            <Select
+              label="Industry"
+              required
+              value={company.industry}
+              onChange={(e) => patch({ industry: e.target.value })}
+              options={[{ value: "", label: "Select industry" }, ...categories.map((item) => ({ value: item.title, label: item.title }))]}
+            />
+            <Select
+              label="County"
+              required
+              value={countyValue}
+              onChange={(e) => setCountyValue(e.target.value)}
+              options={counties.map((item) => ({ value: item, label: item }))}
+            />
+            <Input
+              label="Town or city"
+              required
+              value={company.town}
+              onChange={(e) => patch({ town: e.target.value })}
+            />
+            <Input
+              label="Website"
+              placeholder="https://"
+              value={company.website}
+              onChange={(e) => patch({ website: e.target.value })}
+            />
+            <Input
+              label="Year established"
+              value={company.yearEstablished}
+              onChange={(e) => patch({ yearEstablished: e.target.value })}
+            />
+            <Input
+              label="Company size"
+              value={company.companySize}
+              onChange={(e) => patch({ companySize: e.target.value })}
+            />
+          </div>
+          <div className={styles.fieldRow}>
+            <label className={styles.fileLabel}>
+              Logo (JPEG, PNG, or WebP, max 2 MB)
+              <input name="logo" type="file" accept="image/jpeg,image/png,image/webp" className={styles.fileInput} />
             </label>
           </div>
-        ) : null}
-        {step === 1 ? (
-          <div className={styles.grid}>
-            <label>
-              Contact name
-              <input value={company.contactName} onChange={(event) => patch({ contactName: event.target.value })} />
-            </label>
-            <label>
-              Job title
-              <input value={company.contactTitle} onChange={(event) => patch({ contactTitle: event.target.value })} />
-            </label>
-            <label>
-              Business email
-              <input value={company.contactEmail} onChange={(event) => patch({ contactEmail: event.target.value })} />
-            </label>
-            <label>
-              Business phone
-              <input value={company.contactPhone} onChange={(event) => patch({ contactPhone: event.target.value })} />
-            </label>
-            <label>
-              Address
-              <input value={company.address} onChange={(event) => patch({ address: event.target.value })} />
-            </label>
-            <label>
-              Services or products
-              <textarea value={company.services} onChange={(event) => patch({ services: event.target.value })} />
-            </label>
+        </div>
+      ) : null}
+
+      {step === 1 ? (
+        <div className={styles.stepContent}>
+          <h2 className={styles.stepTitle}>Contact & description</h2>
+          <p className={styles.stepLead}>How candidates and the platform reach you.</p>
+          <div className={styles.fieldGrid}>
+            <Input
+              label="Contact name"
+              required
+              value={company.contactName}
+              onChange={(e) => patch({ contactName: e.target.value })}
+            />
+            <Input
+              label="Contact job title"
+              value={company.contactTitle}
+              onChange={(e) => patch({ contactTitle: e.target.value })}
+            />
+            <Input
+              label="Business email"
+              required
+              type="email"
+              value={company.contactEmail}
+              onChange={(e) => patch({ contactEmail: e.target.value })}
+            />
+            <Input
+              label="Business phone"
+              required
+              value={company.contactPhone}
+              onChange={(e) => patch({ contactPhone: e.target.value })}
+            />
+            <Input
+              label="Address"
+              value={company.address}
+              onChange={(e) => patch({ address: e.target.value })}
+            />
           </div>
-        ) : null}
-        {step === 2 ? (
-          <div className={styles.grid}>
-            <label>
-              Job titles you hire
-              <input value={company.jobTitles.join(", ")} onChange={(event) => patch({ jobTitles: split(event.target.value) })} />
-            </label>
-            <label>
-              Skills you often need
-              <input value={company.skills.join(", ")} onChange={(event) => patch({ skills: split(event.target.value) })} />
-            </label>
-            <label>
-              Qualifications
-              <input value={company.qualifications.join(", ")} onChange={(event) => patch({ qualifications: split(event.target.value) })} />
-            </label>
-            <label>
-              Hiring locations
-              <input value={company.hiringLocations.join(", ")} onChange={(event) => patch({ hiringLocations: split(event.target.value) })} />
-            </label>
+          <Textarea
+            label="About the company"
+            required
+            rows={4}
+            value={aboutValue}
+            onChange={(e) => setAboutValue(e.target.value)}
+          />
+          <Textarea
+            label="Services or products"
+            rows={3}
+            value={company.services}
+            onChange={(e) => patch({ services: e.target.value })}
+          />
+        </div>
+      ) : null}
+
+      {step === 2 ? (
+        <div className={styles.stepContent}>
+          <h2 className={styles.stepTitle}>Hiring preferences</h2>
+          <p className={styles.stepLead}>What roles and skills do you typically hire for?</p>
+          <div className={styles.fieldGrid}>
+            <Input
+              label="Job titles you hire (comma-separated)"
+              value={company.jobTitles.join(", ")}
+              onChange={(e) => patch({ jobTitles: split(e.target.value) })}
+            />
+            <Input
+              label="Skills you often need (comma-separated)"
+              value={company.skills.join(", ")}
+              onChange={(e) => patch({ skills: split(e.target.value) })}
+            />
+            <Input
+              label="Qualifications (comma-separated)"
+              value={company.qualifications.join(", ")}
+              onChange={(e) => patch({ qualifications: split(e.target.value) })}
+            />
+            <Input
+              label="Hiring locations (comma-separated)"
+              value={company.hiringLocations.join(", ")}
+              onChange={(e) => patch({ hiringLocations: split(e.target.value) })}
+            />
           </div>
-        ) : null}
-      </div>
+          <div className={styles.reviewSection}>
+            <h3 className={styles.reviewTitle}>Review and save</h3>
+            <p className={styles.reviewText}>
+              Confirm your details and save your company profile. You can edit it later from the dashboard.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       <div className={styles.actions}>
         {step > 0 ? (
-          <button className={styles.secondary} type="button" onClick={() => setStep(step - 1)}>
+          <Button type="button" variant="secondary" onClick={() => setStep(step - 1)}>
             Back
-          </button>
+          </Button>
         ) : null}
-        {step < steps.length - 1 ? (
-          <button type="button" onClick={() => setStep(step + 1)}>
+        {step < stepLabels.length - 1 ? (
+          <Button type="button" onClick={() => setStep(step + 1)}>
             Continue
-          </button>
+          </Button>
         ) : (
-          <button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending}>
             {pending ? "Saving" : "Save company profile"}
-          </button>
+          </Button>
         )}
       </div>
     </form>

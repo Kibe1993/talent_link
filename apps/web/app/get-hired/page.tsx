@@ -1,14 +1,16 @@
 import Link from "next/link";
 import { AuthLink } from "@/components/AuthLink";
-import { ProfileForm } from "@/components/ProfileForm";
+import { CandidateOnboarding } from "@/components/CandidateOnboarding";
 import shell from "@/components/shell.module.css";
 import { getViewer, ownProfile } from "@/lib/marketplace/queries";
+import { marketplace } from "@/lib/marketplace/store";
 import { t } from "@/lib/messages";
 
 export const dynamic = "force-dynamic";
 
 export default async function GetHiredPage() {
   const viewer = await getViewer();
+  const profile = viewer && viewer.role === "candidate" ? await ownProfile(viewer) : null;
 
   return (
     <div className={shell.page}>
@@ -29,7 +31,15 @@ export default async function GetHiredPage() {
         </p>
       ) : (
         <div className={shell.panel}>
-          <ProfileForm profile={await ownProfile(viewer)} name={viewer.name} email={viewer.email} />
+          <CandidateOnboarding
+            name={viewer.name}
+            email={viewer.email}
+            headline={profile?.headline ?? ""}
+            phone={profile?.phone ?? ""}
+            bio={profile?.bio ?? ""}
+            years={profile?.years ?? 1}
+            draft={profile?.details ?? (await marketplace.candidateDraft(viewer.id))}
+          />
         </div>
       )}
     </div>

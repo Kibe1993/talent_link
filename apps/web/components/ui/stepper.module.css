@@ -1,0 +1,93 @@
+.stepper {
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--space-6);
+  flex-wrap: wrap;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 120px;
+  position: relative;
+}
+
+.indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  flex-shrink: 0;
+  border: 2px solid var(--color-border);
+  background-color: var(--color-white);
+  color: var(--color-charcoal-soft);
+}
+
+.label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-charcoal-soft);
+  white-space: nowrap;
+}
+
+.connector {
+  flex: 1;
+  height: 2px;
+  background-color: var(--color-border);
+  margin-left: var(--space-2);
+  min-width: 16px;
+}
+
+.complete .indicator {
+  background-color: var(--color-sage);
+  border-color: var(--color-sage);
+  color: var(--color-white);
+}
+
+.complete .label {
+  color: var(--color-charcoal);
+}
+
+.current .indicator {
+  background-color: var(--color-forest);
+  border-color: var(--color-forest);
+  color: var(--color-white);
+}
+
+.current .label {
+  color: var(--color-forest);
+  font-weight: var(--font-weight-semibold);
+}
+
+.check {
+  font-size: var(--font-size-sm);
+}
+
+@media (max-width: 768px) {
+  .stepper {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    position: sticky;
+    top: 0;
+    background-color: var(--color-ivory);
+    padding: var(--space-3) 0;
+    z-index: 10;
+  }
+
+  .step {
+    min-width: 100px;
+  }
+
+  .label {
+    font-size: var(--font-size-xs);
+  }
+}

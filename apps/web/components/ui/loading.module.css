@@ -1,0 +1,38 @@
+.block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-10) var(--space-4);
+}
+
+.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.spinner {
+  width: 1em;
+  height: 1em;
+  animation: spin 0.6s linear infinite;
+}
+
+.spinnerLarge {
+  width: 32px;
+  height: 32px;
+  color: var(--color-sage);
+  animation: spin 0.6s linear infinite;
+}
+
+.label {
+  font-size: var(--font-size-sm);
+  color: var(--color-charcoal-soft);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -35,7 +35,7 @@ export default async function EmployerPaymentsPage() {
           </table>
         </div>
       )}
-      <p className={styles.actions}><Link href="/packages">View packages</Link><Link href="/employer/dashboard">Back to dashboard</Link></p>
+      <p className={styles.actions}><Link href="/pricing">View packages</Link><Link href="/employer/dashboard">Back to dashboard</Link></p>
     </div>
   );
 }

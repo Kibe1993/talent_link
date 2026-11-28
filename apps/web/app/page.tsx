@@ -3,11 +3,11 @@ import Link from "next/link";
 import { AuthLink } from "@/components/AuthLink";
 import { GraduationCap, House, Shield, Truck, UserRound, Users, Wrench, Zap } from "lucide-react";
 import { categories, counties } from "@/lib/marketplace/catalog";
-import { listTestimonies } from "@/lib/marketplace/queries";
+import { listTestimonies, searchTalent } from "@/lib/marketplace/queries";
 import { t } from "@/lib/messages";
 import { Stars } from "@/components/Stars";
-import { TalentCard } from "@/components/TalentCard";
-import { searchTalent } from "@/lib/marketplace/queries";
+import { CandidateCard } from "@/components/ui/candidate-card";
+import { EmptyState } from "@/components/ui/empty-state";
 import styles from "./page.module.css";
 
 const icons = {
@@ -105,10 +105,16 @@ export default async function HomePage({
         <p className={styles.subhead}>Explore profiles currently available in the Talent Link marketplace.</p>
         {featuredTalent.length ? (
           <div className={styles.featuredGrid}>
-            {featuredTalent.map((person) => <TalentCard key={person.id} person={person} />)}
+            {featuredTalent.map((person) => <CandidateCard key={person.id} person={person} />)}
           </div>
         ) : (
-          <p className={styles.emptyTalent}>Candidate profiles will appear here as people publish them.</p>
+          <div className={styles.emptyTalent}>
+            <EmptyState
+              title="No published profiles yet"
+              description="Candidate profiles will appear here as people publish them."
+              action={{ label: "Browse all talent", href: "/find-talent" }}
+            />
+          </div>
         )}
         <div className={styles.center}><Link className={styles.testimony} href="/find-talent">Browse all talent</Link></div>
       </section>
@@ -162,10 +168,10 @@ export default async function HomePage({
           <h2 className={styles.heading}>{t("home.ctaTitle")}</h2>
           <p className={styles.subhead}>{t("home.ctaLead")}</p>
           <div className={styles.ctaActions}>
-            <AuthLink mode="sign-up" role="candidate" href="/get-started?role=candidate" className={styles.register}>
+            <AuthLink mode="sign-up" role="candidate" href="/register/candidate" className={styles.register}>
               {t("home.register")}
             </AuthLink>
-            <Link className={styles.post} href="/get-started/employer">
+            <Link className={styles.post} href="/register/employer">
               {t("home.postJob")}
             </Link>
           </div>

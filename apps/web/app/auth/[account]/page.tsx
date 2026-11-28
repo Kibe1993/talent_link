@@ -41,7 +41,7 @@ export default async function AuthAccountPage({ params }: { params: Promise<{ ac
         </div>
       ) : (
         <div className={styles.fallback}>
-          <SignInForm account={account} />
+          <SignInForm account={account} showDemo={!clerkConfigured} />
           <RegisterForm role={account} />
         </div>
       )}

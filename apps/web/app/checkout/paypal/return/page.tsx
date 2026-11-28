@@ -13,9 +13,9 @@ export default async function PayPalReturnPage({
   const params = await searchParams;
   const orderId = one(params.token);
   if (!orderId) {
-    redirect("/packages?error=provider");
+    redirect("/pricing?error=provider");
   }
   const result = await capturePayPalOrder(orderId);
   await marketplace.applyProviderResult(orderId, result);
-  redirect(result === "approved" ? "/packages?subscribed=1" : "/packages?error=provider");
+  redirect(result === "approved" ? "/pricing?subscribed=1" : "/pricing?error=provider");
 }

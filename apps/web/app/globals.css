@@ -1,4 +1,5 @@
 :root {
+  /* Legacy palette (kept for backward compat) */
   --bg: #f5f1e8;
   --bg-raised: #ffffff;
   --ink: #242b30;
@@ -17,6 +18,86 @@
   --danger: #8f3d3d;
   --font-sans: "Inter Variable";
   --font-serif: "Newsreader Variable";
+
+  /* Semantic color tokens */
+  --color-forest: #142d2b;
+  --color-forest-dark: #0f2523;
+  --color-ivory: #f5f1e8;
+  --color-copper: #c58b54;
+  --color-sage: #547c72;
+  --color-charcoal: #242b30;
+  --color-charcoal-soft: #626a6d;
+  --color-white: #ffffff;
+  --color-surface-muted: #e6eee8;
+  --color-border: #e5e0d6;
+  --color-success: #14643d;
+  --color-warning: #b5651d;
+  --color-info: #2c5f8a;
+  --color-danger: #8f3d3d;
+
+  /* Semantic aliases (map to tokens) */
+  --color-primary: var(--color-forest);
+  --color-primary-hover: var(--color-forest-dark);
+  --color-secondary: var(--color-copper);
+  --color-accent: var(--color-sage);
+  --color-text: var(--color-charcoal);
+  --color-text-soft: var(--color-charcoal-soft);
+  --color-surface: var(--color-ivory);
+  --color-surface-raised: var(--color-white);
+
+  /* Typography scale */
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-md: 1.125rem;
+  --font-size-lg: 1.25rem;
+  --font-size-xl: 1.5rem;
+  --font-size-2xl: 1.875rem;
+  --font-size-3xl: 2.25rem;
+  --font-size-display: 3rem;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --line-height-tight: 1.15;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.7;
+
+  /* Spacing scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-7: 1.75rem;
+  --space-8: 2rem;
+  --space-9: 2.5rem;
+  --space-10: 3rem;
+  --space-11: 4rem;
+  --space-12: 5rem;
+
+  /* Radius */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-pill: 9999px;
+
+  /* Shadow */
+  --shadow-sm: 0 1px 2px rgba(20, 45, 43, 0.06);
+  --shadow-md: 0 2px 8px rgba(20, 45, 43, 0.08);
+  --shadow-lg: 0 8px 24px rgba(20, 45, 43, 0.12);
+
+  /* Border */
+  --border-1: 1px solid var(--color-border);
+
+  /* Breakpoints (for reference / media queries) */
+  --bp-sm: 640px;
+  --bp-md: 768px;
+  --bp-lg: 1024px;
+  --bp-xl: 1280px;
+
   color-scheme: light;
 }
 

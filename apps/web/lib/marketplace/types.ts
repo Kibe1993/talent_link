@@ -46,11 +46,110 @@ export type Viewer = SessionUser & {
   subscriptionExpiresAt: string | null;
 };
 
+export type SkillLevel = "" | "beginner" | "intermediate" | "advanced" | "expert";
+
+export type SkillRecord = {
+  label: string;
+  normalized: string;
+  category: string;
+  level: SkillLevel;
+  years: number | null;
+  taxonomyId: string | null;
+};
+
+export type ExperienceRecord = {
+  title: string;
+  employer: string;
+  employmentType: string;
+  start: string;
+  end: string;
+  current: boolean;
+  responsibilities: string;
+  achievements: string;
+};
+
+export type EducationRecord = {
+  institution: string;
+  qualification: string;
+  field: string;
+  startYear: string;
+  endYear: string;
+  current: boolean;
+};
+
+export type CertificationRecord = {
+  name: string;
+  issuer: string;
+  issued: string;
+  expires: string;
+  url: string;
+};
+
+export type WorkPreferences = {
+  employmentTypes: string[];
+  arrangement: "" | "remote" | "hybrid" | "onsite";
+  preferredLocation: string;
+  availability: string;
+  salaryAmount: string;
+  currency: "KES" | "USD";
+  salaryMode: "" | "negotiable" | "fixed";
+};
+
+export type SocialProfiles = {
+  linkedin: string;
+  github: string;
+  portfolio: string;
+  twitter: string;
+  other: string;
+};
+
+export type CandidateDetails = {
+  town: string;
+  preferredLocations: string[];
+  jobTitle: string;
+  industry: string;
+  specialization: string;
+  skillRecords: SkillRecord[];
+  experience: ExperienceRecord[];
+  education: EducationRecord[];
+  certifications: CertificationRecord[];
+  preferences: WorkPreferences;
+  socialProfiles: SocialProfiles;
+  visibility: "public" | "private";
+};
+
+export type EmployerDetails = {
+  tradingName: string;
+  website: string;
+  industry: string;
+  companySize: string;
+  yearEstablished: string;
+  country: string;
+  town: string;
+  address: string;
+  operatingLocations: string[];
+  contactName: string;
+  contactTitle: string;
+  contactEmail: string;
+  contactPhone: string;
+  services: string;
+  departments: string[];
+  jobTitles: string[];
+  fields: string[];
+  skills: string[];
+  experienceLevels: string[];
+  qualifications: string[];
+  employmentTypes: string[];
+  hiringLocations: string[];
+  logoFile: string | null;
+};
+
 export type EmployerProfile = {
   userId: string;
   organization: string;
   county: string;
   about: string;
+  details?: EmployerDetails | null;
 };
 
 export type SavedCandidate = {
@@ -58,6 +157,10 @@ export type SavedCandidate = {
   candidateId: string;
   createdAt: string;
 };
+
+export type VerificationStatus = "unverified" | "pending" | "verified" | "rejected";
+export type PremiumCategory = "none" | "bronze" | "silver" | "gold";
+export type ProfileStatus = "draft" | "published" | "pending-verification" | "verified" | "requires-attention" | "hidden-inactivity";
 
 export type Profile = {
   id: string;
@@ -79,6 +182,12 @@ export type Profile = {
   photoFile: string | null;
   resumeFile: string | null;
   resumeName: string | null;
+  details?: CandidateDetails | null;
+  lastUpdatedAt?: string | null;
+  verificationStatus?: VerificationStatus;
+  premiumCategory?: PremiumCategory;
+  profileStatus?: ProfileStatus;
+  profileCompletion?: number;
 };
 
 export type PaymentProvider = "paypal" | "mpesa";
@@ -228,4 +337,30 @@ export type ProfileInput = {
   removeResume?: boolean;
 };
 
-export type StoreCode = "forbidden" | "required" | "invalid" | "photo" | "resume" | "email";
+export type StoreCode = "forbidden" | "required" | "invalid" | "photo" | "resume" | "email" | "provider" | "live" | "missing" | "closed" | "duplicate";
+
+export type CandidatePublishInput = {
+  name: string;
+  headline: string;
+  category: string;
+  field: string;
+  qualification: string;
+  county: string;
+  years: string;
+  rateLabel: string;
+  bio: string;
+  skills: string;
+  phone: string;
+  email: string;
+  photo: { bytes: Buffer; mime: string } | null;
+  resume: { bytes: Buffer; mime: string; filename: string } | null;
+  details: CandidateDetails;
+};
+
+export type EmployerPublishInput = {
+  organization: string;
+  county: string;
+  about: string;
+  details: EmployerDetails;
+  logo: { bytes: Buffer; mime: string } | null;
+};

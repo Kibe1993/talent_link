@@ -1,0 +1,37 @@
+.card {
+  background-color: var(--color-white);
+  border: var(--border-1);
+  border-radius: var(--radius-lg);
+}
+
+.elevation-flat {
+  box-shadow: none;
+}
+
+.elevation-sm {
+  box-shadow: var(--shadow-sm);
+}
+
+.elevation-md {
+  box-shadow: var(--shadow-md);
+}
+
+.elevation-lg {
+  box-shadow: var(--shadow-lg);
+}
+
+.padding-none {
+  padding: 0;
+}
+
+.padding-sm {
+  padding: var(--space-3);
+}
+
+.padding-md {
+  padding: var(--space-5);
+}
+
+.padding-lg {
+  padding: var(--space-7);
+}

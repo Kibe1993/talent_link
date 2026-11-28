@@ -43,6 +43,7 @@ export function emptyCandidateDetails(): CandidateDetails {
     education: [],
     certifications: [],
     preferences: emptyPreferences(),
+    socialProfiles: { linkedin: "", github: "", portfolio: "", twitter: "", other: "" },
     visibility: "public",
   };
 }
@@ -239,6 +240,17 @@ export function parseCandidateDetails(value: unknown): { ok: true; details: Cand
   const currency = text(prefs.currency, 3) === "USD" ? "USD" : "KES";
   const selectedTypes = stringList(prefs.employmentTypes, 5, 20).filter((item) => employmentTypes.has(item));
 
+  const socialRaw = typeof raw.socialProfiles === "object" && raw.socialProfiles !== null ? (raw.socialProfiles as Record<string, unknown>) : {};
+  const socialFields = ["linkedin", "github", "portfolio", "twitter", "other"] as const;
+  const socialProfiles: Record<string, string> = {};
+  for (const key of socialFields) {
+    const url = text(socialRaw[key], 300);
+    if (url && !/^https:\/\//.test(url)) {
+      return { ok: false, error: `Social profile link for ${key} must start with https://.` };
+    }
+    socialProfiles[key] = url;
+  }
+
   return {
     ok: true,
     details: {
@@ -259,6 +271,13 @@ export function parseCandidateDetails(value: unknown): { ok: true; details: Cand
         salaryAmount,
         currency,
         salaryMode: salaryMode as WorkPreferences["salaryMode"],
+      },
+      socialProfiles: {
+        linkedin: socialProfiles.linkedin ?? "",
+        github: socialProfiles.github ?? "",
+        portfolio: socialProfiles.portfolio ?? "",
+        twitter: socialProfiles.twitter ?? "",
+        other: socialProfiles.other ?? "",
       },
       visibility: "public",
     },
@@ -343,7 +362,7 @@ export function parseEmployerDetails(value: unknown, previousLogo: string | null
   };
 }
 
-export function employerReadiness(profile: { organization: string; county: string; about: string; details?: EmployerDetails }) {
+export function employerReadiness(profile: { organization: string; county: string; about: string; details?: EmployerDetails | null }) {
   const details = profile.details ?? emptyEmployerDetails();
   const sections = [
     { id: "identity", done: profile.organization.trim().length >= 2 && Boolean(details.industry) },

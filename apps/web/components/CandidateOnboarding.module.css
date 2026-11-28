@@ -4,32 +4,6 @@
   gap: 1.25rem;
 }
 
-.progress {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.progress button {
-  min-height: 40px;
-  padding: 0 0.85rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: white;
-  color: var(--ink-soft);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.current {
-  border-color: var(--green);
-  color: var(--green);
-  background: #f3f7f5;
-}
-
 .panel {
   display: flex;
   flex-direction: column;
@@ -44,6 +18,10 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.85rem;
+}
+
+.full {
+  grid-column: 1 / -1;
 }
 
 .panel label,
@@ -134,9 +112,110 @@
   cursor: pointer;
 }
 
+.stepTitle {
+  margin: 0.5rem 0 0;
+  font-family: var(--font-sans), "Segoe UI", sans-serif;
+  font-size: 1.1rem;
+  font-weight: 750;
+  color: var(--navy);
+  letter-spacing: 0;
+}
+
+.subTitle {
+  margin: 0.75rem 0 0;
+  font-family: var(--font-sans), "Segoe UI", sans-serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+  letter-spacing: 0;
+}
+
+.questionList {
+  margin: 0.5rem 0 0;
+  padding-left: 1.5rem;
+  color: var(--ink-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.reviewGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0.85rem;
+}
+
+.reviewCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease;
+}
+
+.reviewCard:hover {
+  border-color: var(--green);
+}
+
+.reviewCard h4 {
+  margin: 0;
+  font-family: var(--font-sans), "Segoe UI", sans-serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--navy);
+  letter-spacing: 0;
+}
+
+.reviewCard p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+}
+
+.editLink {
+  color: var(--blue);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.publishSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin-top: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.publishButton {
+  min-height: 48px;
+  padding: 0 1.5rem;
+  border-radius: 10px;
+  border: 0;
+  background: var(--green);
+  color: white;
+  font-weight: 750;
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+
+.publishButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 @media (max-width: 720px) {
   .grid,
   .row {
+    grid-template-columns: 1fr;
+  }
+
+  .reviewGrid {
     grid-template-columns: 1fr;
   }
 }

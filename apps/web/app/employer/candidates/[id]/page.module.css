@@ -1,0 +1,277 @@
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--color-sage);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  font-size: var(--font-size-sm);
+  width: fit-content;
+  margin-bottom: 0.5rem;
+}
+
+.backLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 1.5rem;
+  align-items: flex-start;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  position: sticky;
+  top: 1rem;
+}
+
+.profileCard {
+  padding: 1.5rem;
+}
+
+.identity {
+  display: flex;
+  gap: 1.25rem;
+  align-items: flex-start;
+}
+
+.identityInfo {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  margin: 0 0 0.25rem;
+  font-size: var(--font-size-2xl);
+  color: var(--color-forest);
+}
+
+.headline {
+  margin: 0 0 0.5rem;
+  color: var(--color-charcoal);
+  font-size: var(--font-size-md);
+}
+
+.meta {
+  margin: 0 0 0.25rem;
+  color: var(--color-text-soft);
+  font-size: var(--font-size-sm);
+}
+
+.badgeRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.ratePill {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-sage);
+  background: var(--color-surface-muted);
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+}
+
+.sectionTitle {
+  margin: 0 0 0.75rem;
+  font-size: var(--font-size-lg);
+  color: var(--color-forest);
+}
+
+.aboutCard,
+.skillsCard {
+  padding: 1.5rem;
+}
+
+.bio {
+  margin: 0;
+  line-height: 1.6;
+  color: var(--color-charcoal);
+}
+
+.noBio {
+  margin: 0;
+  color: var(--color-text-soft);
+  font-style: italic;
+}
+
+.skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.skill {
+  font-size: var(--font-size-sm);
+  color: var(--color-charcoal);
+  background: var(--color-surface-muted);
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+}
+
+.contactCard {
+  padding: 1.25rem;
+}
+
+.lockedSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.lockedHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.lockedHeader svg {
+  color: var(--color-copper);
+}
+
+.lockedHeader .sectionTitle {
+  margin: 0;
+}
+
+.lockedBody {
+  margin: 0;
+  color: var(--color-text-soft);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
+.noRecurring {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: var(--color-surface-muted);
+  color: var(--color-forest);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.unlockActions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.unlockNote {
+  margin: 0;
+  color: var(--color-text-soft);
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+}
+
+.pricingLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.6rem 1rem;
+  border-radius: 10px;
+  background: var(--color-forest);
+  color: var(--color-white);
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+  text-align: center;
+  margin-top: 0.25rem;
+}
+
+.pricingLink:hover {
+  background: var(--color-forest-dark);
+}
+
+.unlockedSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.contactLink {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-charcoal);
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.contactLink:hover {
+  background: var(--color-surface-muted);
+  border-color: var(--color-sage);
+}
+
+.contactLink svg {
+  color: var(--color-sage);
+  flex-shrink: 0;
+}
+
+.noResume {
+  margin: 0;
+  color: var(--color-text-soft);
+  font-size: var(--font-size-sm);
+}
+
+.saveCard {
+  padding: 1.25rem;
+}
+
+.saveNote {
+  margin: 0.5rem 0 0;
+  color: var(--color-text-soft);
+  font-size: var(--font-size-xs);
+  text-align: center;
+}
+
+.privacyCard {
+  padding: 1rem 1.25rem;
+}
+
+.privacyHeader {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.privacyHeader svg {
+  color: var(--color-sage);
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+}
+
+.privacyText {
+  margin: 0;
+  color: var(--color-text-soft);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+}
+
+@media (max-width: 768px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .side {
+    position: static;
+  }
+}

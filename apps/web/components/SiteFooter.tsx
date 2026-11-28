@@ -10,7 +10,7 @@ export function SiteFooter() {
         <nav className={styles.links} aria-label={t("footer.browse")}>
           <Link href="/hire">{t("nav.hire")}</Link>
           <Link href="/get-hired">{t("nav.getHired")}</Link>
-          <Link href="/packages">{t("nav.packages")}</Link>
+          <Link href="/pricing">{t("nav.packages")}</Link>
           <Link href="/jobs">{t("nav.jobs")}</Link>
           <Link href="/contact">{t("nav.contact")}</Link>
           <Link href="/faq">FAQ</Link>
