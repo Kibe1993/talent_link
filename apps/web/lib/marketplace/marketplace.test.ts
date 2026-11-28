@@ -40,6 +40,8 @@ function sample(overrides: Partial<Profile> = {}): Profile {
     qualification: "Trade test",
     county: "Nairobi",
     years: 8,
+    availability: "full-time",
+    visible: true,
     rateLabel: "Ksh 20+",
     bio: "Private background that mentions a referee.",
     skills: ["Domestic wiring"],
@@ -102,6 +104,8 @@ describe("search", () => {
     expect(filterProfiles(profiles, { field: "Electricians", county: "Nairobi" })).toHaveLength(1);
     expect(filterProfiles(profiles, { q: "712000101" })).toHaveLength(0);
     expect(filterProfiles(profiles, { q: "electrician nairobi" })).toHaveLength(1);
+    expect(filterProfiles(profiles, { availability: "part-time" })).toHaveLength(0);
+    expect(filterProfiles([sample({ visible: false })], {})).toHaveLength(0);
   });
 });
 
@@ -128,6 +132,97 @@ describe("uploads", () => {
 });
 
 describe("marketplace store", () => {
+  it("starts production stores empty instead of loading demo marketplace records", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "hra-prod-"));
+    roots.push(root);
+    const previous = process.env.NODE_ENV;
+    Reflect.set(process.env, "NODE_ENV", "production");
+    try {
+      const market = openMarketplace(root);
+      expect(await market.search({})).toEqual([]);
+      expect(await market.jobs()).toEqual([]);
+    } finally {
+      if (previous === undefined) Reflect.deleteProperty(process.env, "NODE_ENV");
+      else Reflect.set(process.env, "NODE_ENV", previous);
+    }
+  });
+
+  it("persists employer saved candidates and prevents candidate accounts from saving", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "hra-saved-"));
+    roots.push(root);
+    const market = openMarketplace(root);
+    const employer = await market.register({ name: "Hiring Team", email: "hire@example.co.ke", password: "talent-link", role: "employer" });
+    const candidate = await market.register({ name: "Skilled Worker", email: "worker@example.co.ke", password: "talent-link", role: "candidate" });
+    expect(employer.ok && candidate.ok).toBe(true);
+    if (!employer.ok || !candidate.ok) return;
+
+    const profile = await market.saveProfile(candidate.user, {
+      name: "Skilled Worker", headline: "Electrician for residential sites", category: "artisans", field: "Electricians",
+      qualification: "Trade test", county: "Nairobi", years: "4", rateLabel: "Ksh 20+", bio: "Qualified electrician with residential installation experience.",
+      availability: "full-time", visible: true, skills: "Wiring", phone: "+254712000100", email: "worker@example.co.ke", photo: null, resume: null,
+    });
+    expect(profile.ok).toBe(true);
+    if (!profile.ok) return;
+
+    expect((await market.setSavedCandidate(candidate.user, profile.id, true)).ok).toBe(false);
+    expect((await market.setSavedCandidate(employer.user, profile.id, true)).ok).toBe(true);
+    expect(await market.savedCandidateIdsFor(employer.user.id)).toEqual([profile.id]);
+    expect((await market.savedProfilesFor(employer.user.id)).map((item) => item.id)).toEqual([profile.id]);
+    expect((await market.setSavedCandidate(employer.user, profile.id, false)).ok).toBe(true);
+    expect(await market.savedCandidateIdsFor(employer.user.id)).toEqual([]);
+  });
+
+  it("stores structured vacancy requirements for searchable job listings", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "hra-jobs-"));
+    roots.push(root);
+    const market = openMarketplace(root);
+    const employer = await market.register({ name: "Hiring Team", email: "jobs@example.co.ke", password: "talent-link", role: "employer" });
+    expect(employer.ok).toBe(true);
+    if (!employer.ok) return;
+    const posted = await market.addJob(employer.user, {
+      title: "Payroll assistant", description: "Support payroll, monthly reconciliation, and finance records.", category: "professionals",
+      field: "Accountants", county: "Nairobi", qualification: "Certificate", employmentType: "part-time", skills: ["Payroll", "Excel"],
+      experienceMinYears: 2, applicationDeadline: "2027-01-31",
+    });
+    expect(posted.ok).toBe(true);
+    const jobs = await market.jobs();
+    expect(jobs[0]).toMatchObject({ employmentType: "part-time", skills: ["Payroll", "Excel"], experienceMinYears: 2, applicationDeadline: "2027-01-31" });
+  });
+
+  it("accepts candidate applications once and restricts employer review to the job owner", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "hra-applications-"));
+    roots.push(root);
+    const market = openMarketplace(root);
+    const employer = await market.register({ name: "Hiring Team", email: "apply-jobs@example.co.ke", password: "talent-link", role: "employer" });
+    const candidate = await market.register({ name: "Candidate", email: "apply-candidate@example.co.ke", password: "talent-link", role: "candidate" });
+    const stranger = await market.register({ name: "Other Employer", email: "apply-other@example.co.ke", password: "talent-link", role: "employer" });
+    if (!employer.ok || !candidate.ok || !stranger.ok) return;
+    const profile = await market.saveProfile(candidate.user, {
+      name: "Candidate", headline: "Accountant with payroll experience", category: "professionals", field: "Accountants",
+      qualification: "Certificate", county: "Nairobi", years: "3", availability: "full-time", visible: true,
+      rateLabel: "Ksh 100+", bio: "Accountant with three years of monthly payroll and reconciliation experience.", skills: "Payroll, Excel",
+      phone: "+254712000201", email: "apply-candidate@example.co.ke", photo: null, resume: null,
+    });
+    if (!profile.ok) return;
+    const job = await market.addJob(employer.user, {
+      title: "Payroll assistant", description: "Support payroll, monthly reconciliation, and finance records.", category: "professionals",
+      field: "Accountants", county: "Nairobi", qualification: "Certificate", employmentType: "part-time", skills: ["Payroll"],
+      experienceMinYears: 1, applicationDeadline: null,
+    });
+    if (!job.ok) return;
+    const postedJob = (await market.jobs())[0];
+    expect((await market.applyForJob(candidate.user, postedJob.id, "I have relevant payroll experience.")).ok).toBe(true);
+    expect((await market.applyForJob(candidate.user, postedJob.id, "I have relevant payroll experience.")).ok).toBe(false);
+    const submitted = await market.applicationsForCandidate(candidate.user.id);
+    expect(submitted).toHaveLength(1);
+    expect((await market.applicationsForEmployer(candidate.user))).toBeNull();
+    expect(await market.applicationsForEmployer(stranger.user)).toEqual([]);
+    const applicationId = submitted[0].application.id;
+    expect((await market.reviewApplication(stranger.user, applicationId, "reviewed")).ok).toBe(false);
+    expect((await market.reviewApplication(employer.user, applicationId, "reviewed")).ok).toBe(true);
+    expect((await market.applicationsForEmployer(employer.user))?.[0].application.status).toBe("reviewed");
+  });
+
   it("keeps resumes private until the employer subscribes, and stores an uploaded photo", async () => {
     const root = await mkdtemp(path.join(tmpdir(), "hra-"));
     roots.push(root);
@@ -207,6 +302,8 @@ describe("marketplace store", () => {
       qualification: "Certificate",
       county: "Nairobi",
       years: "3",
+      availability: "full-time",
+      visible: true,
       rateLabel: "Ksh 5",
       bio: "Nelly has cleaned furnished apartments for three years and can start on Mondays.",
       skills: "Apartments, Laundry",
@@ -225,5 +322,14 @@ describe("marketplace store", () => {
     expect(found).toHaveLength(1);
     expect(presentProfile(found[0], null).phone).toBeNull();
     expect(presentProfile(found[0], await market.viewer(employer!.id)).resumeUrl).toBe(`/media/resumes/${saved.id}`);
+    const removal = await market.saveProfile(candidate.user, {
+      name: "Nelly Wairimu", headline: "Cleaner for apartments in Kilimani.", category: "informal", field: "Cleaners",
+      qualification: "Certificate", county: "Nairobi", years: "3", availability: "full-time", visible: true,
+      rateLabel: "Ksh 5", bio: "Nelly has cleaned furnished apartments for three years and can start on Mondays.", skills: "Apartments, Laundry",
+      phone: "+254712000199", email: "nelly@example.co.ke", photo: null, resume: null, removePhoto: true, removeResume: true,
+    });
+    expect(removal.ok).toBe(true);
+    expect(await market.photo(saved.id)).toBeNull();
+    expect(await market.resume(saved.id)).toBeNull();
   });
 });

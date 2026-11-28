@@ -1,7 +1,15 @@
+import axios from "axios";
+
 export function apiUrl(path: string): string {
   const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
   return `${base.replace(/\/$/, "")}${path}`;
 }
+
+export const apiClient = axios.create({
+  baseURL: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080",
+  timeout: 10_000,
+  headers: { Accept: "application/json" },
+});
 
 export type Problem = {
   type: string;

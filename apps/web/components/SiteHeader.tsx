@@ -14,20 +14,21 @@ export async function SiteHeader() {
     <header className={styles.bar}>
       <div className={styles.inner}>
         <Link className={styles.brand} href="/">
-          <span className={styles.hr}>HR</span>
+          <span className={styles.hr} aria-hidden="true">✦</span>
           <span className={styles.nameCol}>
-            <span className={styles.name}>Assistant</span>
-            <span className={styles.tag}>Your Talent Link</span>
+            <span className={styles.name}>TALENT LINK</span>
+            <span className={styles.tag}>Find talent. Create opportunity.</span>
           </span>
         </Link>
         <NavLinks
           label={t("nav.label")}
           items={[
             { href: "/", label: t("nav.home") },
-            { href: "/hire", label: t("nav.hire") },
-            { href: "/get-hired", label: t("nav.getHired") },
-            { href: "/packages", label: t("nav.packages") },
-            { href: "/contact", label: t("nav.contact") },
+            { href: "/find-talent", label: "Find Talent" },
+            { href: "/find-work", label: "Find Work" },
+            { href: "/how-it-works", label: "How It Works" },
+            { href: "/about", label: "About Us" },
+            { href: "/packages", label: "Pricing" },
           ]}
         />
         <div className={styles.actions}>

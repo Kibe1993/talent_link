@@ -1,23 +1,16 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Fraunces, Source_Sans_3 } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
+import { ClientProviders } from "@/components/ClientProviders";
 import { AuthQueryModal } from "@/components/AuthQueryModal";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { clerkConfigured } from "@/lib/config";
 import { t } from "@/lib/messages";
 import "./globals.css";
-
-const sans = Source_Sans_3({
-  subsets: ["latin"],
-  variable: "--font-sans",
-});
-
-const serif = Fraunces({
-  subsets: ["latin"],
-  variable: "--font-serif",
-});
+import "react-toastify/dist/ReactToastify.css";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/newsreader";
 
 export const metadata: Metadata = {
   title: t("meta.title"),
@@ -34,7 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   );
 
   return (
-    <html lang="en" className={`${sans.variable} ${serif.variable}`}>
+    <html lang="en">
       <body>
         {clerkConfigured ? (
           <ClerkProvider
@@ -52,10 +45,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Suspense fallback={null}>
               <AuthQueryModal />
             </Suspense>
-            {shell}
+            <ClientProviders>{shell}</ClientProviders>
           </ClerkProvider>
         ) : (
-          shell
+          <ClientProviders>{shell}</ClientProviders>
         )}
       </body>
     </html>

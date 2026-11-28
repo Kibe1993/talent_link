@@ -1,20 +1,22 @@
 :root {
-  --bg: #f3f0e8;
-  --bg-raised: #fffcf8;
-  --ink: #1a2332;
-  --ink-soft: #5c6570;
-  --line: #e3dcd0;
-  --green: #1e4d42;
-  --green-dark: #16382f;
-  --clay: #8d4e2f;
-  --navy: #1a2332;
-  --blue: #1e4d42;
-  --blue-bright: #1e4d42;
-  --orange: #8d4e2f;
-  --pill: #1e4d42;
-  --gold: #8d4e2f;
-  --header: #f7f4ee;
+  --bg: #f5f1e8;
+  --bg-raised: #ffffff;
+  --ink: #242b30;
+  --ink-soft: #626a6d;
+  --line: #e5e0d6;
+  --green: #142d2b;
+  --green-dark: #0f2523;
+  --clay: #c58b54;
+  --navy: #142d2b;
+  --blue: #547c72;
+  --blue-bright: #142d2b;
+  --orange: #c58b54;
+  --pill: #547c72;
+  --gold: #c58b54;
+  --header: #142d2b;
   --danger: #8f3d3d;
+  --font-sans: "Inter Variable";
+  --font-serif: "Newsreader Variable";
   color-scheme: light;
 }
 
@@ -35,8 +37,8 @@ body {
   min-height: 100vh;
   color: var(--ink);
   background: var(--bg);
-  font-family: var(--font-sans), "Segoe UI", sans-serif;
-  font-size: 1.0625rem;
+  font-family: var(--font-sans), Inter, "Segoe UI", sans-serif;
+  font-size: 1rem;
   line-height: 1.5;
 }
 
@@ -69,7 +71,7 @@ textarea {
 h1,
 h2,
 h3 {
-  font-family: var(--font-serif), Georgia, serif;
+  font-family: var(--font-serif), Newsreader, Georgia, serif;
   font-weight: 560;
   letter-spacing: -0.03em;
   line-height: 1.15;

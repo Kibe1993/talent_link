@@ -51,7 +51,7 @@ async function createPayPalOrder(amountKes: number, origin: string): Promise<Liv
     },
     body: JSON.stringify({
       intent: "CAPTURE",
-      purchase_units: [{ amount: { currency_code: "USD", value: usd }, description: "HR Assistant employer package" }],
+      purchase_units: [{ amount: { currency_code: "USD", value: usd }, description: "Talent Link employer package" }],
       application_context: {
         return_url: `${origin}/checkout/paypal/return`,
         cancel_url: `${origin}/packages?error=cancelled`,
@@ -143,7 +143,7 @@ async function createMpesaStk(phone: string, amount: number, paymentId: string, 
       PhoneNumber: phone,
       CallBackURL: callback,
       AccountReference: paymentId.slice(0, 12),
-      TransactionDesc: "HR Assistant package",
+      TransactionDesc: "Talent Link package",
     }),
   });
   if (!stk.ok) {

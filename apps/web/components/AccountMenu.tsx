@@ -5,30 +5,22 @@ import type { Viewer } from "@/lib/marketplace/types";
 import styles from "./SiteHeader.module.css";
 
 export function AccountMenu({ viewer, clerk }: { viewer: Viewer | null; clerk: boolean }) {
+  if (!viewer) {
+    return (
+      <div className={styles.actions}>
+        <Link className={styles.signIn} href="/sign-in">{t("nav.signIn")}</Link>
+        <Link className={styles.getStarted} href="/get-started">{t("nav.getStarted")}</Link>
+      </div>
+    );
+  }
+
   return (
     <details className={styles.menu}>
-      <summary>{viewer?.role === "employer" ? t("nav.asEmployer") : viewer?.role === "candidate" ? t("nav.asCandidate") : t("nav.accounts")}</summary>
+      <summary>{viewer.role === "employer" ? t("nav.asEmployer") : viewer.role === "candidate" ? t("nav.asCandidate") : t("nav.accounts")}</summary>
       <div className={styles.menuPanel}>
-        {viewer ? <SignedIn viewer={viewer} clerk={clerk} /> : <SignedOut />}
+        <SignedIn viewer={viewer} clerk={clerk} />
       </div>
     </details>
-  );
-}
-
-function SignedOut() {
-  return (
-    <>
-      <div className={styles.menuGroup}>
-        <strong>{t("nav.forCandidates")}</strong>
-        <Link href="/sign-in/candidate">{t("nav.candidateSignIn")}</Link>
-        <Link href="/get-started/candidate">{t("nav.joinCandidate")}</Link>
-      </div>
-      <div className={styles.menuGroup}>
-        <strong>{t("nav.forEmployers")}</strong>
-        <Link href="/sign-in/employer">{t("nav.employerSignIn")}</Link>
-        <Link href="/get-started/employer">{t("nav.joinEmployer")}</Link>
-      </div>
-    </>
   );
 }
 

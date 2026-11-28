@@ -21,6 +21,7 @@ export function toCard(profile: Profile): TalentCardData {
     county: profile.county,
     rateLabel: profile.rateLabel,
     years: profile.years,
+    availability: profile.availability,
     skills: profile.skills,
     photoUrl: profile.photoFile ? `/media/photos/${profile.id}` : null,
   };

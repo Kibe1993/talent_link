@@ -1,15 +1,25 @@
 import type { Payment, PaymentProvider, PaymentStatus, PlanId, Subscription } from "./types";
 
+function positiveIntegerSetting(name: string, fallback: number, max: number) {
+  const value = Number(process.env[name]);
+  return Number.isInteger(value) && value > 0 && value <= max ? value : fallback;
+}
+
 export const planAmounts: Record<PlanId, number> = {
-  monthly: 4999,
-  annual: 39999,
+  monthly: positiveIntegerSetting("EMPLOYER_MONTHLY_AMOUNT_KES", 4999, 100_000_000),
+  annual: positiveIntegerSetting("EMPLOYER_ANNUAL_AMOUNT_KES", 39999, 100_000_000),
+};
+
+export const planDays: Record<PlanId, number> = {
+  monthly: positiveIntegerSetting("EMPLOYER_MONTHLY_ACCESS_DAYS", 30, 3650),
+  annual: positiveIntegerSetting("EMPLOYER_ANNUAL_ACCESS_DAYS", 365, 3650),
 };
 
 const dayMs = 24 * 60 * 60 * 1000;
 
 export function subscriptionExpiry(fromIso: string, plan: PlanId): string {
   const start = new Date(fromIso).getTime();
-  const days = plan === "annual" ? 365 : 30;
+  const days = planDays[plan];
   return new Date(start + days * dayMs).toISOString();
 }
 
@@ -54,7 +64,19 @@ export function settle(payment: Payment, result: "approved" | "declined", paidAt
   };
 }
 
-export function providerMode(provider: PaymentProvider): "sandbox" | "live" {
+export function providerMode(provider: PaymentProvider): "sandbox" | "live" | "disabled" {
+  if (process.env.NODE_ENV === "production") {
+    if (provider === "paypal") {
+      const liveBase = (process.env.PAYPAL_API_BASE ?? "https://api-m.sandbox.paypal.com").replace(/\/+$/, "") === "https://api-m.paypal.com";
+      return process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET && liveBase ? "live" : "disabled";
+    }
+    const liveBase = (process.env.MPESA_API_BASE ?? "https://sandbox.safaricom.co.ke").replace(/\/+$/, "") === "https://api.safaricom.co.ke";
+    const configured = Boolean(
+      process.env.MPESA_CONSUMER_KEY && process.env.MPESA_CONSUMER_SECRET &&
+      process.env.MPESA_SHORTCODE && process.env.MPESA_PASSKEY && process.env.MPESA_CALLBACK_URL && liveBase,
+    );
+    return configured ? "live" : "disabled";
+  }
   if (process.env.PAYMENTS_MODE === "sandbox") {
     return "sandbox";
   }

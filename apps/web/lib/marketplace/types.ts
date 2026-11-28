@@ -1,6 +1,11 @@
 export type Role = "candidate" | "employer";
 
 export type CategoryId = "artisans" | "professionals" | "informal" | "side";
+export type Availability = "full-time" | "part-time" | "contract" | "casual" | "internship";
+export const availabilities: Availability[] = ["full-time", "part-time", "contract", "casual", "internship"];
+export type EmploymentType = "full-time" | "part-time" | "casual" | "contract" | "internship" | "attachment";
+export const employmentTypes: EmploymentType[] = ["full-time", "part-time", "casual", "contract", "internship", "attachment"];
+export type ApplicationStatus = "submitted" | "reviewed" | "declined";
 
 export type PlanId = "monthly" | "annual";
 
@@ -48,6 +53,12 @@ export type EmployerProfile = {
   about: string;
 };
 
+export type SavedCandidate = {
+  employerId: string;
+  candidateId: string;
+  createdAt: string;
+};
+
 export type Profile = {
   id: string;
   userId: string;
@@ -58,6 +69,8 @@ export type Profile = {
   qualification: string;
   county: string;
   years: number;
+  availability: Availability;
+  visible: boolean;
   rateLabel: string;
   bio: string;
   skills: string[];
@@ -128,6 +141,22 @@ export type Job = {
   county: string;
   qualification: string;
   description: string;
+  employmentType: EmploymentType;
+  skills: string[];
+  experienceMinYears: number;
+  applicationDeadline: string | null;
+  createdAt: string;
+};
+
+export type JobApplication = {
+  id: string;
+  jobId: string;
+  employerId: string;
+  candidateId: string;
+  candidateName: string;
+  candidateHeadline: string;
+  message: string;
+  status: ApplicationStatus;
   createdAt: string;
 };
 
@@ -140,6 +169,8 @@ export type Database = {
   testimonies: Testimony[];
   messages: ContactMessage[];
   jobs: Job[];
+  savedCandidates: SavedCandidate[];
+  applications: JobApplication[];
 };
 
 export type TalentQuery = {
@@ -148,6 +179,7 @@ export type TalentQuery = {
   field?: string;
   qualification?: string;
   county?: string;
+  availability?: string;
 };
 
 export type TalentCardData = {
@@ -160,6 +192,7 @@ export type TalentCardData = {
   county: string;
   rateLabel: string;
   years: number;
+  availability: Availability;
   skills: string[];
   photoUrl: string | null;
 };
@@ -182,6 +215,8 @@ export type ProfileInput = {
   qualification: string;
   county: string;
   years: string;
+  availability: string;
+  visible: boolean;
   rateLabel: string;
   bio: string;
   skills: string;
@@ -189,6 +224,8 @@ export type ProfileInput = {
   email: string;
   photo: { bytes: Buffer; mime: string } | null;
   resume: { bytes: Buffer; mime: string; filename: string } | null;
+  removePhoto?: boolean;
+  removeResume?: boolean;
 };
 
 export type StoreCode = "forbidden" | "required" | "invalid" | "photo" | "resume" | "email";

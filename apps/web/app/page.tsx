@@ -1,11 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { AuthLink } from "@/components/AuthLink";
-import { BadgeCheck, GraduationCap, House, Shield, Truck, UserRound, Users, Wrench, Zap } from "lucide-react";
-import { categories } from "@/lib/marketplace/catalog";
+import { GraduationCap, House, Shield, Truck, UserRound, Users, Wrench, Zap } from "lucide-react";
+import { categories, counties } from "@/lib/marketplace/catalog";
 import { listTestimonies } from "@/lib/marketplace/queries";
 import { t } from "@/lib/messages";
 import { Stars } from "@/components/Stars";
+import { TalentCard } from "@/components/TalentCard";
+import { searchTalent } from "@/lib/marketplace/queries";
 import styles from "./page.module.css";
 
 const icons = {
@@ -16,7 +18,6 @@ const icons = {
 } as const;
 
 const reasons = [
-  { icon: BadgeCheck, title: t("home.verifiedTitle"), body: t("home.verifiedBody") },
   { icon: Shield, title: t("home.secureTitle"), body: t("home.secureBody") },
   { icon: Users, title: t("home.diverseTitle"), body: t("home.diverseBody") },
   { icon: Zap, title: t("home.instantTitle"), body: t("home.instantBody") },
@@ -30,7 +31,8 @@ export default async function HomePage({
   searchParams: Promise<{ testimony?: string }>;
 }) {
   const params = await searchParams;
-  const testimonies = await listTestimonies();
+  const [testimonies, featured] = await Promise.all([listTestimonies(), searchTalent({})]);
+  const featuredTalent = featured.slice(0, 3);
 
   return (
     <div>
@@ -44,29 +46,30 @@ export default async function HomePage({
             <Link className={styles.find} href="/hire">
               {t("home.findTalent")}
             </Link>
-            <AuthLink mode="sign-up" role="candidate" href="/get-started?role=candidate" className={styles.join}>
+            <Link href="/jobs" className={styles.join}>
               {t("home.joinCandidate")}
-            </AuthLink>
+            </Link>
           </div>
         </div>
         <div className={styles.visual}>
           <Image src="/hero-handshake.jpg" alt={t("home.heroAlt")} width={1600} height={1067} priority />
-          <div className={styles.stats}>
-            <p className={styles.stat}>
-              <strong>{t("home.candidates")}</strong>
-              <span>{t("home.candidatesLabel")}</span>
-            </p>
-            <p className={styles.stat}>
-              <strong>{t("home.employers")}</strong>
-              <span>{t("home.employersLabel")}</span>
-            </p>
-            <p className={styles.stat}>
-              <strong>{t("home.success")}</strong>
-              <span>{t("home.successLabel")}</span>
-            </p>
-          </div>
         </div>
       </section>
+
+      <form className={styles.homeSearch} action="/hire">
+        <label className={styles.searchTerm}>
+          <span className={styles.srOnly}>Skills, occupation, or job title</span>
+          <input name="q" placeholder="Search skills, occupations, or job titles" />
+        </label>
+        <label className={styles.searchCounty}>
+          <span className={styles.srOnly}>County</span>
+          <select name="county" defaultValue="">
+            <option value="">All counties</option>
+            {counties.map((county) => <option key={county}>{county}</option>)}
+          </select>
+        </label>
+        <button type="submit">Search talent</button>
+      </form>
 
       <section className={styles.section}>
         <h2 className={styles.heading}>{t("home.exploreTitle")}</h2>
@@ -95,6 +98,19 @@ export default async function HomePage({
             );
           })}
         </div>
+      </section>
+
+      <section className={`${styles.section} ${styles.band}`}>
+        <h2 className={styles.heading}>Featured talent</h2>
+        <p className={styles.subhead}>Explore profiles currently available in the Talent Link marketplace.</p>
+        {featuredTalent.length ? (
+          <div className={styles.featuredGrid}>
+            {featuredTalent.map((person) => <TalentCard key={person.id} person={person} />)}
+          </div>
+        ) : (
+          <p className={styles.emptyTalent}>Candidate profiles will appear here as people publish them.</p>
+        )}
+        <div className={styles.center}><Link className={styles.testimony} href="/find-talent">Browse all talent</Link></div>
       </section>
 
       <section className={`${styles.section} ${styles.band}`}>
@@ -149,7 +165,7 @@ export default async function HomePage({
             <AuthLink mode="sign-up" role="candidate" href="/get-started?role=candidate" className={styles.register}>
               {t("home.register")}
             </AuthLink>
-            <Link className={styles.post} href="/jobs/new">
+            <Link className={styles.post} href="/get-started/employer">
               {t("home.postJob")}
             </Link>
           </div>

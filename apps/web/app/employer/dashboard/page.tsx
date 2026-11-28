@@ -48,11 +48,11 @@ export default async function EmployerDashboardPage({
         <p>
           <Link href="/hire">{t("nav.hire")}</Link>
         </p>
-        <p>{t("dash.savedCandidates")}</p>
+        <p><Link href="/employer/saved">{t("dash.savedCandidates")}</Link></p>
       </div>
       <div className={shell.panel}>
         <h2>{t("dash.jobs")}</h2>
-        {jobs.length === 0 ? <p>{t("dash.noJobs")}</p> : jobs.map((job) => <p key={job.id}>{job.title}</p>)}
+        {jobs.length === 0 ? <p>{t("dash.noJobs")}</p> : jobs.map((job) => <p key={job.id}>{job.title} · <Link href={`/employer/jobs/${job.id}/applications`}>Review applications</Link></p>)}
         <p>
           <Link href="/jobs/new">{t("home.postJob")}</Link>
         </p>
@@ -65,6 +65,7 @@ export default async function EmployerDashboardPage({
             {payment.createdAt.slice(0, 10)} · {payment.plan} · {payment.status} · KES {payment.amount}
           </p>
         ))}
+        <p><Link href="/employer/payments">View payment history</Link></p>
       </div>
       <div className={shell.panel}>
         <h2>{t("dash.employerProfile")}</h2>

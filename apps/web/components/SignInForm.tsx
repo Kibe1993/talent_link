@@ -8,7 +8,7 @@ import styles from "./forms.module.css";
 
 const initial: ActionState = { error: "" };
 
-export function SignInForm({ account }: { account: "candidate" | "employer" }) {
+export function SignInForm({ account, showDemo }: { account: "candidate" | "employer"; showDemo: boolean }) {
   const [state, action, pending] = useActionState(signIn, initial);
 
   return (
@@ -30,7 +30,7 @@ export function SignInForm({ account }: { account: "candidate" | "employer" }) {
       <button className={styles.submit} type="submit" disabled={pending}>
         {pending ? t("auth.working") : t("auth.submit")}
       </button>
-      <div className={styles.demo}>
+      {showDemo ? <div className={styles.demo}>
         <strong>{t("auth.demoTitle")}</strong>
         <p>{t("auth.demoBody")}</p>
         <p>
@@ -39,7 +39,7 @@ export function SignInForm({ account }: { account: "candidate" | "employer" }) {
         <p>
           <code>{t("auth.demoMember")}</code>
         </p>
-      </div>
+      </div> : null}
       <Link className={styles.link} href={`/get-started/${account}`}>
         {t("auth.create")}
       </Link>

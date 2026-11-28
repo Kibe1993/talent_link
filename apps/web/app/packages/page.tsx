@@ -5,14 +5,15 @@ import { beginPayment } from "@/lib/marketplace/actions";
 import { one } from "@/lib/marketplace/params";
 import { getViewer } from "@/lib/marketplace/queries";
 import { t } from "@/lib/messages";
+import { planAmounts, planDays, providerMode } from "@/lib/marketplace/payments";
 import styles from "./packages.module.css";
 
 export const dynamic = "force-dynamic";
 
 const plans = [
-  { id: "free", name: t("packages.freeName"), price: t("packages.freePrice"), detail: t("packages.freeDetail") },
-  { id: "monthly", name: t("packages.monthlyName"), price: t("packages.monthlyPrice"), detail: t("packages.monthlyDetail") },
-  { id: "annual", name: t("packages.annualName"), price: t("packages.annualPrice"), detail: t("packages.annualDetail") },
+  { id: "free", name: t("packages.freeName") },
+  { id: "monthly", name: t("packages.monthlyName") },
+  { id: "annual", name: t("packages.annualName") },
 ] as const;
 
 export default async function PackagesPage({
@@ -23,6 +24,8 @@ export default async function PackagesPage({
   const params = await searchParams;
   const viewer = await getViewer();
   const error = one(params.error);
+  const paypalAvailable = providerMode("paypal") !== "disabled";
+  const mpesaAvailable = providerMode("mpesa") !== "disabled";
 
   return (
     <div className={shell.page}>
@@ -35,6 +38,7 @@ export default async function PackagesPage({
       {error === "phone" ? <p className={shell.panel}>{t("packages.phoneError")}</p> : null}
       {error === "provider" ? <p className={shell.panel}>{t("packages.providerError")}</p> : null}
       {error === "cancelled" ? <p className={shell.panel}>{t("packages.cancelled")}</p> : null}
+      {viewer?.role === "employer" && !paypalAvailable && !mpesaAvailable ? <p role="status" className={shell.note}>{t("packages.providerNotConfigured")}</p> : null}
       {!viewer ? (
         <p className={shell.panel}>
           <AuthLink mode="sign-up" role="employer" href="/get-started?role=employer" className={shell.textLink}>
@@ -54,8 +58,8 @@ export default async function PackagesPage({
         {plans.map((plan) => (
           <article key={plan.id} className={styles.plan}>
             <h2>{plan.name}</h2>
-            <p className={styles.price}>{plan.price}</p>
-            <p>{plan.detail}</p>
+            <p className={styles.price}>{plan.id === "free" ? t("packages.freePrice") : `Ksh ${planAmounts[plan.id].toLocaleString("en-KE")}`}</p>
+            <p>{plan.id === "free" ? t("packages.freeDetail") : `${planDays[plan.id]} days of full profile access for this employer account.`}</p>
             {plan.id === "free" || viewer?.plan === plan.id ? (
               <p className={styles.included}>{plan.id === "free" ? t("packages.included") : t("packages.current")}</p>
             ) : viewer?.role === "employer" ? (
@@ -63,7 +67,7 @@ export default async function PackagesPage({
                 <form action={beginPayment}>
                   <input type="hidden" name="plan" value={plan.id} />
                   <input type="hidden" name="provider" value="paypal" />
-                  <button type="submit">{t("packages.paypal")}</button>
+                  <button type="submit" disabled={!paypalAvailable}>{t("packages.paypal")}</button>
                 </form>
                 <form action={beginPayment}>
                   <input type="hidden" name="plan" value={plan.id} />
@@ -72,7 +76,7 @@ export default async function PackagesPage({
                     {t("packages.phone")}
                     <input name="phone" inputMode="tel" placeholder="0712 000 111" />
                   </label>
-                  <button type="submit">{t("packages.mpesa")}</button>
+                  <button type="submit" disabled={!mpesaAvailable}>{t("packages.mpesa")}</button>
                 </form>
               </div>
             ) : null}

@@ -64,7 +64,7 @@ export default async function SignInPage({
       <div className={shell.page}>
         <h1 className={shell.title}>{account === "employer" ? t("nav.employerSignIn") : t("nav.candidateSignIn")}</h1>
         <div className={shell.panel}>
-          <SignInForm account={account} />
+          <SignInForm account={account} showDemo={process.env.NODE_ENV !== "production"} />
         </div>
       </div>
     );

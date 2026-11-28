@@ -6,6 +6,7 @@ import { hashPassword, verifyPassword } from "./passwords";
 import { filterProfiles } from "./search";
 import { buildSeed } from "./seed";
 import { migrateUser, sessionFrom } from "./accounts";
+import { availabilities, employmentTypes } from "./types";
 import type {
   Database,
   Job,
@@ -49,9 +50,11 @@ async function load(root: string): Promise<Database> {
     if (code !== "ENOENT") {
       throw error;
     }
-    const seeded = await buildSeed(root);
-    await persist(root, seeded);
-    return seeded;
+    const initial: Database = process.env.NODE_ENV === "production"
+      ? { users: [], profiles: [], employerProfiles: [], subscriptions: [], payments: [], testimonies: [], messages: [], jobs: [], savedCandidates: [], applications: [] }
+      : await buildSeed(root);
+    await persist(root, initial);
+    return initial;
   }
 }
 
@@ -69,11 +72,26 @@ function sessionUser(user: Database["users"][number]): SessionUser {
 }
 
 function normalize(db: Database): Database {
+  if (!Array.isArray(db.jobs)) db.jobs = [];
   if (!Array.isArray(db.payments)) {
     db.payments = [];
   }
   if (!Array.isArray(db.employerProfiles)) {
     db.employerProfiles = [];
+  }
+  if (!Array.isArray(db.savedCandidates)) {
+    db.savedCandidates = [];
+  }
+  if (!Array.isArray(db.applications)) db.applications = [];
+  for (const profile of db.profiles) {
+    if (!profile.availability) profile.availability = "full-time";
+    if (typeof profile.visible !== "boolean") profile.visible = true;
+  }
+  for (const job of db.jobs) {
+    if (!job.employmentType) job.employmentType = "full-time";
+    if (!Array.isArray(job.skills)) job.skills = [];
+    if (!Number.isInteger(job.experienceMinYears)) job.experienceMinYears = 0;
+    if (job.applicationDeadline === undefined) job.applicationDeadline = null;
   }
   for (const user of db.users) {
     migrateUser(user);
@@ -154,6 +172,9 @@ function validateProfile(input: ProfileInput): StoreCode | null {
   }
   const years = Number(input.years);
   if (!Number.isInteger(years) || years < 0 || years > 60) {
+    return "invalid";
+  }
+  if (!availabilities.includes(input.availability as (typeof availabilities)[number]) || typeof input.visible !== "boolean") {
     return "invalid";
   }
   if (!emailOk(email) || phone.replace(/\D/g, "").length < 9) {
@@ -293,6 +314,45 @@ export function openMarketplace(root: string) {
       });
     },
 
+    async savedCandidateIdsFor(employerId: string) {
+      return withLock(root, async () => {
+        const db = await load(root);
+        return db.savedCandidates.filter((item) => item.employerId === employerId).map((item) => item.candidateId);
+      });
+    },
+
+    async savedProfilesFor(employerId: string) {
+      return withLock(root, async () => {
+        const db = await load(root);
+        const saved = db.savedCandidates.filter((item) => item.employerId === employerId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        return saved.flatMap((item) => {
+          const profile = db.profiles.find((candidate) => candidate.id === item.candidateId);
+          return profile ? [profile] : [];
+        });
+      });
+    },
+
+    async setSavedCandidate(user: SessionUser, candidateId: string, saved: boolean) {
+      return withLock(root, async () => {
+        const db = await load(root);
+        const employer = db.users.find((account) => account.id === user.id);
+        const profile = db.profiles.find((candidate) => candidate.id === candidateId);
+        const canSave = employer?.activeAccount === "employer" && employer.memberships.some((item) => item.accountType === "employer" && item.status === "active");
+        if (!canSave || !profile || profile.userId === user.id) {
+          return { ok: false as const, code: "forbidden" as const };
+        }
+        const existing = db.savedCandidates.find((item) => item.employerId === user.id && item.candidateId === candidateId);
+        if (saved && !existing) {
+          db.savedCandidates.push({ employerId: user.id, candidateId, createdAt: new Date().toISOString() });
+          await persist(root, db);
+        } else if (!saved && existing) {
+          db.savedCandidates = db.savedCandidates.filter((item) => item !== existing);
+          await persist(root, db);
+        }
+        return { ok: true as const };
+      });
+    },
+
     async profile(id: string) {
       return withLock(root, async () => {
         const db = await load(root);
@@ -347,6 +407,9 @@ export function openMarketplace(root: string) {
           }
           photoFile = `${id}-photo.${photo.ext}`;
           await writeFile(path.join(uploads, photoFile), photo.bytes);
+        } else if (input.removePhoto && photoFile) {
+          await rm(path.join(uploads, photoFile), { force: true });
+          photoFile = null;
         }
 
         let resumeFile = current?.resumeFile ?? null;
@@ -358,6 +421,10 @@ export function openMarketplace(root: string) {
           resumeFile = `${id}-resume.pdf`;
           resumeName = path.basename(resume.filename).replace(/[^\w.\- ]/g, "") || "resume.pdf";
           await writeFile(path.join(uploads, resumeFile), resume.bytes);
+        } else if (input.removeResume && resumeFile) {
+          await rm(path.join(uploads, resumeFile), { force: true });
+          resumeFile = null;
+          resumeName = null;
         }
 
         const next: Profile = {
@@ -370,6 +437,8 @@ export function openMarketplace(root: string) {
           qualification: input.qualification,
           county: input.county,
           years: Number(input.years),
+          availability: input.availability as Profile["availability"],
+          visible: input.visible,
           rateLabel: input.rateLabel,
           bio: input.bio.trim(),
           skills: input.skills
@@ -398,7 +467,7 @@ export function openMarketplace(root: string) {
     async startPayment(
       user: SessionUser,
       input: { plan: PlanId; provider: PaymentProvider; phone: string },
-      mode: "sandbox" | "live",
+      mode: "sandbox" | "live" | "disabled",
       origin: string,
     ) {
       return withLock(root, async () => {
@@ -406,6 +475,9 @@ export function openMarketplace(root: string) {
         const account = db.users.find((item) => item.id === user.id);
         if (!account || account.activeAccount !== "employer" || !account.memberships.some((item) => item.accountType === "employer" && item.status === "active")) {
           return { ok: false as const, code: "forbidden" as const };
+        }
+        if (mode === "disabled") {
+          return { ok: false as const, code: "provider" as const };
         }
         const phone = input.provider === "mpesa" ? input.phone : null;
         const id = randomUUID();
@@ -539,6 +611,12 @@ export function openMarketplace(root: string) {
         if (!account || account.activeAccount !== "employer" || !account.memberships.some((item) => item.accountType === "employer" && item.status === "active")) {
           return { ok: false as const, code: "forbidden" as const };
         }
+        if (!employmentTypes.includes(input.employmentType) || input.experienceMinYears < 0 || input.experienceMinYears > 60 || !Number.isInteger(input.experienceMinYears) || input.skills.length > 20 || input.skills.some((skill) => skill.length > 60)) {
+          return { ok: false as const, code: "invalid" as const };
+        }
+        if (input.applicationDeadline && !/^\d{4}-\d{2}-\d{2}$/.test(input.applicationDeadline)) {
+          return { ok: false as const, code: "invalid" as const };
+        }
         db.jobs.push({
           ...input,
           id: randomUUID(),
@@ -546,6 +624,70 @@ export function openMarketplace(root: string) {
           employerName: user.name,
           createdAt: new Date().toISOString(),
         });
+        await persist(root, db);
+        return { ok: true as const };
+      });
+    },
+
+    async applicationJobIdsFor(candidateId: string) {
+      return withLock(root, async () => {
+        const db = await load(root);
+        return db.applications.filter((item) => item.candidateId === candidateId).map((item) => item.jobId);
+      });
+    },
+
+    async applyForJob(user: SessionUser, jobId: string, message: string) {
+      return withLock(root, async () => {
+        const db = await load(root);
+        const account = db.users.find((item) => item.id === user.id);
+        const profile = db.profiles.find((item) => item.userId === user.id);
+        const job = db.jobs.find((item) => item.id === jobId);
+        const isCandidate = account?.activeAccount === "candidate" && account.memberships.some((item) => item.accountType === "candidate" && item.status === "active");
+        if (!isCandidate || !profile || !profile.visible || !job) return { ok: false as const, code: "forbidden" as const };
+        if (job.applicationDeadline && Date.parse(job.applicationDeadline + "T23:59:59Z") < Date.now()) return { ok: false as const, code: "closed" as const };
+        if (message.trim().length < 20 || message.trim().length > 2000) return { ok: false as const, code: "invalid" as const };
+        if (db.applications.some((item) => item.jobId === jobId && item.candidateId === user.id)) return { ok: false as const, code: "duplicate" as const };
+        db.applications.push({
+          id: randomUUID(), jobId, employerId: job.employerId, candidateId: user.id,
+          candidateName: profile.name, candidateHeadline: profile.headline, message: message.trim(),
+          status: "submitted", createdAt: new Date().toISOString(),
+        });
+        await persist(root, db);
+        return { ok: true as const };
+      });
+    },
+
+    async applicationsForCandidate(candidateId: string) {
+      return withLock(root, async () => {
+        const db = await load(root);
+        return db.applications.filter((item) => item.candidateId === candidateId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((application) => ({
+          application,
+          job: db.jobs.find((item) => item.id === application.jobId) ?? null,
+        }));
+      });
+    },
+
+    async applicationsForEmployer(user: SessionUser) {
+      return withLock(root, async () => {
+        const db = await load(root);
+        const account = db.users.find((item) => item.id === user.id);
+        if (!account || account.activeAccount !== "employer" || !account.memberships.some((item) => item.accountType === "employer" && item.status === "active")) return null;
+        return db.applications.filter((item) => item.employerId === user.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((application) => ({
+          application,
+          job: db.jobs.find((item) => item.id === application.jobId) ?? null,
+        }));
+      });
+    },
+
+    async reviewApplication(user: SessionUser, applicationId: string, status: "reviewed" | "declined") {
+      return withLock(root, async () => {
+        const db = await load(root);
+        const account = db.users.find((item) => item.id === user.id);
+        const application = db.applications.find((item) => item.id === applicationId);
+        if (!account || account.activeAccount !== "employer" || !account.memberships.some((item) => item.accountType === "employer" && item.status === "active") || !application || application.employerId !== user.id) {
+          return { ok: false as const, code: "forbidden" as const };
+        }
+        application.status = status;
         await persist(root, db);
         return { ok: true as const };
       });

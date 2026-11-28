@@ -20,6 +20,18 @@
   color: var(--navy);
 }
 
+.form .checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: .65rem;
+}
+
+.checkbox input {
+  width: 18px;
+  min-height: 18px;
+  margin: 0;
+}
+
 .form input,
 .form select,
 .form textarea,

@@ -1,0 +1,56 @@
+.tableWrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .92rem;
+}
+
+.table th,
+.table td {
+  padding: .85rem .9rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table th {
+  background: #e6eee8;
+  color: var(--green);
+  font-size: .82rem;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+.table code {
+  color: var(--ink-soft);
+  font-size: .8rem;
+}
+
+.status {
+  display: inline-block;
+  padding: .2rem .55rem;
+  border-radius: 999px;
+  background: #eee9df;
+  color: var(--ink);
+  text-transform: capitalize;
+}
+
+.status[data-status="paid"] { background: #e6eee8; color: #315b4e; }
+.status[data-status="failed"] { background: #f6e7e5; color: #8f3d3d; }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+.actions a { color: var(--green); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
