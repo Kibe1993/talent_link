@@ -109,6 +109,8 @@ describe("account memberships", () => {
       qualification: "Certificate",
       county: "Nairobi",
       years: "3",
+      availability: "full-time",
+      visible: true,
       rateLabel: "Ksh 5",
       bio: "Asha has cleaned furnished apartments for three years and can start on Mondays.",
       skills: "Apartments",

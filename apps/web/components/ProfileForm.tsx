@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { saveProfile, type ActionState } from "@/lib/marketplace/actions";
+import { availabilities } from "@/lib/marketplace/types";
 import { counties, qualifications, rateLabels } from "@/lib/marketplace/catalog";
 import type { Profile } from "@/lib/marketplace/types";
 import { t } from "@/lib/messages";
@@ -51,6 +52,12 @@ export function ProfileForm({ profile, name, email }: { profile: Profile | null;
           <input name="years" type="number" min={0} max={60} defaultValue={profile?.years ?? 1} required />
         </label>
         <label>
+          {t("profile.availability")}
+          <select name="availability" defaultValue={profile?.availability ?? "full-time"}>
+            {availabilities.map((item) => <option key={item} value={item}>{t(`profile.availabilityOptions.${item}`)}</option>)}
+          </select>
+        </label>
+        <label>
           {t("profile.rate")}
           <select name="rateLabel" defaultValue={profile?.rateLabel ?? "Ksh 20+"}>
             {rateLabels.map((item) => (
@@ -89,6 +96,12 @@ export function ProfileForm({ profile, name, email }: { profile: Profile | null;
           <span className={styles.hint}>{profile?.resumeFile ? t("profile.currentResume") : t("profile.resumeHint")}</span>
         </label>
       </div>
+      {profile?.photoFile ? <label className={styles.checkbox}><input name="removePhoto" type="checkbox" value="true" /><span>{t("profile.removePhoto")}</span></label> : null}
+      {profile?.resumeFile ? <label className={styles.checkbox}><input name="removeResume" type="checkbox" value="true" /><span>{t("profile.removeResume")}</span></label> : null}
+      <label className={styles.checkbox}>
+        <input name="visible" type="checkbox" value="true" defaultChecked={profile?.visible ?? true} />
+        <span>{t("profile.visible")}</span>
+      </label>
       <button className={styles.submit} type="submit" disabled={pending}>
         {pending ? t("auth.working") : t("profile.save")}
       </button>

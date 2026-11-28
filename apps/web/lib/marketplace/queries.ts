@@ -31,7 +31,7 @@ export async function searchTalent(query: TalentQuery) {
 
 export async function talentProfile(id: string, viewer: Viewer | null) {
   const profile = await marketplace.profile(id);
-  if (!profile) {
+  if (!profile || (!profile.visible && viewer?.id !== profile.userId)) {
     return null;
   }
   return presentProfile(profile, viewer);

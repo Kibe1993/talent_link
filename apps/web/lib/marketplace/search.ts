@@ -8,6 +8,12 @@ export function filterProfiles(profiles: Profile[], query: TalentQuery) {
 
   return profiles
     .filter((profile) => {
+      if (!profile.visible) {
+        return false;
+      }
+      if (query.availability && profile.availability !== query.availability) {
+        return false;
+      }
       if (query.category && profile.category !== query.category) {
         return false;
       }

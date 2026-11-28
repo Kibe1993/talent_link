@@ -4,7 +4,7 @@ import type { Database, Profile } from "./types";
 import { hashPassword } from "./passwords";
 import { resumePdf } from "./uploads";
 
-type SeedProfile = Omit<Profile, "photoFile" | "resumeFile" | "resumeName"> & {
+type SeedProfile = Omit<Profile, "photoFile" | "resumeFile" | "resumeName" | "availability" | "visible"> & {
   withResume: boolean;
 };
 
@@ -298,7 +298,7 @@ export async function buildSeed(root: string): Promise<Database> {
       resumeName = `${person.name.replace(/\s+/g, "-")}-resume.pdf`;
       await writeFile(path.join(uploads, resumeFile), resumePdf(person.name));
     }
-    profiles.push({ ...profile, photoFile: null, resumeFile, resumeName });
+    profiles.push({ ...profile, availability: "full-time", visible: true, photoFile: null, resumeFile, resumeName });
   }
 
   const employerHash = await hashPassword("talent-link");
@@ -350,7 +350,7 @@ export async function buildSeed(root: string): Promise<Database> {
         id: "testimony-jane",
         name: "Jane Mwangi",
         roleLine: "HR Manager • Nairobi Tech Ltd",
-        quote: "KenyaJobsLink helped us quickly find qualified engineers. The process was seamless and efficient.",
+        quote: "Talent Link helped us find qualified engineers. The process was straightforward.",
         rating: 4.5,
         createdAt: now,
       },
@@ -373,5 +373,7 @@ export async function buildSeed(root: string): Promise<Database> {
     ],
     messages: [],
     jobs: [],
+    savedCandidates: [],
+    applications: [],
   };
 }

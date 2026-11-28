@@ -1,0 +1,78 @@
+.postLink {
+  margin-top: 1rem;
+}
+
+.postLink a {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  padding: 0 .95rem;
+  border-radius: 8px;
+  background: var(--green);
+  color: white;
+  font-weight: 700;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.5fr) minmax(160px, 1fr) minmax(160px, 1fr) auto;
+  gap: .75rem;
+  align-items: end;
+  margin: 1.5rem 0 .8rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+}
+
+.filters label {
+  display: grid;
+  gap: .35rem;
+  color: var(--ink-soft);
+  font-size: .9rem;
+  font-weight: 700;
+}
+
+.filters input,
+.filters select {
+  width: 100%;
+  min-height: 44px;
+  padding: .5rem .7rem;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: white;
+  color: var(--ink);
+}
+
+.filters button {
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 7px;
+  background: var(--clay);
+  color: var(--green-dark);
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.filters a {
+  grid-column: 1 / -1;
+  color: var(--green);
+  font-size: .9rem;
+  font-weight: 650;
+}
+
+.resultCount {
+  margin: .6rem 0;
+  color: var(--ink-soft);
+  font-size: .92rem;
+}
+
+.job {
+  margin-top: .9rem;
+}
+
+@media (max-width: 760px) {
+  .filters { grid-template-columns: 1fr; }
+  .filters a { grid-column: auto; }
+}

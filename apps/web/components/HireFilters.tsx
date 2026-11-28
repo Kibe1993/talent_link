@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { availabilities } from "@/lib/marketplace/types";
 import { categories, counties, fieldsFor, qualifications } from "@/lib/marketplace/catalog";
 import { t } from "@/lib/messages";
 import styles from "@/app/hire/hire.module.css";
@@ -11,12 +12,14 @@ export function HireFilters({
   field,
   qualification,
   county,
+  availability,
 }: {
   q: string;
   category: string;
   field: string;
   qualification: string;
   county: string;
+  availability: string;
 }) {
   const [current, setCurrent] = useState(category);
   const fields = current ? fieldsFor(current) : categories.flatMap((item) => item.fields);
@@ -69,6 +72,13 @@ export function HireFilters({
           {counties.map((item) => (
             <option key={item}>{item}</option>
           ))}
+        </select>
+      </label>
+      <label>
+        {t("profile.availability")}
+        <select name="availability" defaultValue={availability}>
+          <option value="">{t("hire.any")}</option>
+          {availabilities.map((item) => <option key={item} value={item}>{t(`profile.availabilityOptions.${item}`)}</option>)}
         </select>
       </label>
       <button type="submit">{t("hire.search")}</button>

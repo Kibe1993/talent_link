@@ -7,11 +7,11 @@ import { t } from "@/lib/messages";
 import { isPlan, isProvider, normalizeKenyaPhone, providerMode } from "./payments";
 import { clearSession, setSession } from "./session";
 import { dashboardPath, isAccount } from "./accounts";
-import { parseCandidateDetails, parseEmployerDetails } from "./onboarding";
+import { employmentTypes } from "./types";
 import { marketplace } from "./store";
 import type { ProfileInput, Role } from "./types";
 
-export type ActionState = { error: string; notice?: string };
+export type ActionState = { error: string };
 
 function text(formData: FormData, key: string) {
   return String(formData.get(key) ?? "");
@@ -68,7 +68,11 @@ export async function activateAccount(formData: FormData) {
   if (!viewer) {
     redirect(`/sign-in/${accountValue}`);
   }
-  redirect(`/auth/${accountValue}/continue`);
+  const activated = await marketplace.activateMembership(viewer.id, accountValue);
+  if (!activated.ok) {
+    redirect(`/get-started/${accountValue}?error=1`);
+  }
+  redirect(dashboardPath(accountValue));
 }
 
 export async function resolveAccount(formData: FormData) {
@@ -86,101 +90,6 @@ export async function resolveAccount(formData: FormData) {
     redirect(`/sign-in/${accountValue}?missing=1`);
   }
   redirect(dashboardPath(accountValue));
-}
-
-export async function completeCandidateOnboarding(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const { getViewer } = await import("./queries");
-  const viewer = await getViewer();
-  if (!viewer) {
-    return { error: t("profile.signIn") };
-  }
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text(formData, "details"));
-  } catch {
-    return { error: "Profile details are missing." };
-  }
-  const parsed = parseCandidateDetails(raw);
-  if (!parsed.ok) {
-    return { error: parsed.error };
-  }
-  const photoFile = filePart(formData.get("photo"));
-  const resumeFile = filePart(formData.get("resume"));
-  const saved = await marketplace.publishCandidate(viewer.id, {
-    name: text(formData, "name"),
-    headline: text(formData, "headline"),
-    category: text(formData, "category"),
-    field: text(formData, "field"),
-    qualification: text(formData, "qualification"),
-    county: text(formData, "county"),
-    years: text(formData, "years"),
-    rateLabel: text(formData, "rateLabel"),
-    bio: text(formData, "bio"),
-    skills: parsed.details.skillRecords.map((skill) => skill.label).join(", "),
-    phone: text(formData, "phone"),
-    email: text(formData, "email"),
-    photo: photoFile ? { bytes: Buffer.from(await photoFile.arrayBuffer()), mime: photoFile.type } : null,
-    resume: resumeFile ? { bytes: Buffer.from(await resumeFile.arrayBuffer()), mime: resumeFile.type, filename: resumeFile.name } : null,
-    details: parsed.details,
-  });
-  if (!saved.ok) {
-    return { error: saved.message };
-  }
-  redirect("/candidate/dashboard");
-}
-
-export async function saveCandidateDraft(formData: FormData) {
-  const { getViewer } = await import("./queries");
-  const viewer = await getViewer();
-  if (!viewer) {
-    return { error: t("profile.signIn") };
-  }
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text(formData, "details"));
-  } catch {
-    return { error: "Profile details are missing." };
-  }
-  const parsed = parseCandidateDetails(raw);
-  if (!parsed.ok) {
-    return { error: parsed.error };
-  }
-  const saved = await marketplace.saveCandidateDraft(viewer.id, parsed.details);
-  if (!saved.ok) {
-    return { error: "The draft could not be saved." };
-  }
-  return { error: "", notice: "Draft saved. It is not public yet." };
-}
-
-export async function completeEmployerOnboarding(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const { getViewer } = await import("./queries");
-  const viewer = await getViewer();
-  if (!viewer) {
-    return { error: t("jobs.signIn") };
-  }
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text(formData, "details"));
-  } catch {
-    return { error: "Company details are missing." };
-  }
-  const existing = await marketplace.employerProfile(viewer.id);
-  const parsed = parseEmployerDetails(raw, existing?.details.logoFile ?? null);
-  if (!parsed.ok) {
-    return { error: parsed.error };
-  }
-  const logo = filePart(formData.get("logo"));
-  const saved = await marketplace.publishEmployer(viewer.id, {
-    organization: text(formData, "organization"),
-    county: text(formData, "county"),
-    about: text(formData, "about"),
-    details: parsed.details,
-    logo: logo ? { bytes: Buffer.from(await logo.arrayBuffer()), mime: logo.type } : null,
-  });
-  if (!saved.ok) {
-    return { error: saved.message };
-  }
-  redirect("/employer/dashboard");
 }
 
 export async function signOut() {
@@ -204,6 +113,8 @@ export async function saveProfile(_prev: ActionState, formData: FormData): Promi
     qualification: text(formData, "qualification"),
     county: text(formData, "county"),
     years: text(formData, "years"),
+    availability: text(formData, "availability"),
+    visible: text(formData, "visible") === "true",
     rateLabel: text(formData, "rateLabel"),
     bio: text(formData, "bio"),
     skills: text(formData, "skills"),
@@ -213,6 +124,8 @@ export async function saveProfile(_prev: ActionState, formData: FormData): Promi
     resume: resumeFile
       ? { bytes: Buffer.from(await resumeFile.arrayBuffer()), mime: resumeFile.type, filename: resumeFile.name }
       : null,
+    removePhoto: text(formData, "removePhoto") === "true",
+    removeResume: text(formData, "removeResume") === "true",
   };
   const saved = await marketplace.saveProfile(viewer, input);
   if (!saved.ok) {
@@ -266,6 +179,9 @@ export async function beginPayment(formData: FormData) {
 }
 
 export async function completeSandbox(formData: FormData) {
+  if (process.env.NODE_ENV === "production") {
+    redirect("/packages?error=provider");
+  }
   const { getViewer } = await import("./queries");
   const viewer = await getViewer();
   const paymentId = text(formData, "paymentId");
@@ -331,6 +247,21 @@ export async function saveEmployerProfile(_prev: ActionState, formData: FormData
   redirect("/employer/dashboard?saved=1");
 }
 
+export async function setCandidateSaved(formData: FormData) {
+  const { getViewer } = await import("./queries");
+  const viewer = await getViewer();
+  if (!viewer) {
+    redirect("/sign-in/employer");
+  }
+  const candidateId = text(formData, "candidateId");
+  const saved = text(formData, "saved") === "true";
+  const result = await marketplace.setSavedCandidate(viewer, candidateId, saved);
+  const rawReturnTo = text(formData, "returnTo");
+  const returnTo = /^\/(hire|employer\/saved)(\?.*)?$/.test(rawReturnTo) ? rawReturnTo : "/hire";
+  const separator = returnTo.includes("?") ? "&" : "?";
+  redirect(`${returnTo}${separator}${result.ok ? "saved" : "saveError"}=${saved ? "1" : "0"}`);
+}
+
 export async function postJob(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { getViewer } = await import("./queries");
   const viewer = await getViewer();
@@ -343,10 +274,20 @@ export async function postJob(_prev: ActionState, formData: FormData): Promise<A
   const field = text(formData, "field");
   const qualification = text(formData, "qualification");
   const county = text(formData, "county");
+  const employmentType = text(formData, "employmentType");
+  const skills = text(formData, "skills").split(",").map((skill) => skill.trim()).filter(Boolean).slice(0, 20);
+  const experienceMinYears = Number(text(formData, "experienceMinYears"));
+  const applicationDeadline = text(formData, "applicationDeadline").trim() || null;
   if (!isCategory(category) || !fieldBelongs(category, field) || title.length < 4 || description.length < 20) {
     return { error: t("jobs.invalid") };
   }
   if (!qualifications.includes(qualification as (typeof qualifications)[number]) || !counties.includes(county)) {
+    return { error: t("jobs.invalid") };
+  }
+  if (!employmentTypes.includes(employmentType as (typeof employmentTypes)[number]) || !Number.isInteger(experienceMinYears) || experienceMinYears < 0 || experienceMinYears > 60 || skills.some((skill) => skill.length > 60)) {
+    return { error: t("jobs.invalid") };
+  }
+  if (applicationDeadline && (!/^\d{4}-\d{2}-\d{2}$/.test(applicationDeadline) || Number.isNaN(Date.parse(`${applicationDeadline}T00:00:00Z`)))) {
     return { error: t("jobs.invalid") };
   }
   const saved = await marketplace.addJob(viewer, {
@@ -356,9 +297,42 @@ export async function postJob(_prev: ActionState, formData: FormData): Promise<A
     field,
     qualification,
     county,
+    employmentType: employmentType as (typeof employmentTypes)[number],
+    skills,
+    experienceMinYears,
+    applicationDeadline,
   });
   if (!saved.ok) {
     return { error: t("jobs.employersOnly") };
   }
   redirect("/jobs?posted=1");
+}
+
+export async function applyToJob(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { getViewer } = await import("./queries");
+  const viewer = await getViewer();
+  if (!viewer) redirect("/sign-in/candidate");
+  const result = await marketplace.applyForJob(viewer, text(formData, "jobId"), text(formData, "message"));
+  if (!result.ok) {
+    const messages: Record<string, string> = {
+      forbidden: "Complete and publish a visible candidate profile before applying.",
+      closed: "Applications for this opportunity are closed.",
+      duplicate: "You have already applied for this opportunity.",
+      invalid: "Write an application message between 20 and 2,000 characters.",
+    };
+    return { error: messages[result.code] ?? "Your application could not be submitted." };
+  }
+  redirect("/candidate/dashboard?applied=1");
+}
+
+export async function reviewJobApplication(formData: FormData) {
+  const { getViewer } = await import("./queries");
+  const viewer = await getViewer();
+  if (!viewer) redirect("/sign-in/employer");
+  const status = text(formData, "status");
+  const applicationId = text(formData, "applicationId");
+  const jobId = text(formData, "jobId");
+  if (status !== "reviewed" && status !== "declined") redirect("/employer/dashboard");
+  await marketplace.reviewApplication(viewer, applicationId, status);
+  redirect(`/employer/jobs/${encodeURIComponent(jobId)}/applications?updated=1`);
 }

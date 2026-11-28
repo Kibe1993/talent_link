@@ -1,5 +1,6 @@
 import { MapPin } from "lucide-react";
-import { apiUrl, readProblem } from "@/lib/api";
+import axios from "axios";
+import { apiClient } from "@/lib/api";
 import { t } from "@/lib/messages";
 import styles from "./counties.module.css";
 
@@ -45,20 +46,24 @@ export default async function CountiesPage() {
 
 async function loadCounties(): Promise<{ ok: true; counties: County[] } | { ok: false; message: string }> {
   try {
-    const response = await fetch(apiUrl("/v1/counties"), { cache: "no-store" });
-    if (!response.ok) {
-      const problem = await readProblem(response);
-      return { ok: false, message: problem?.detail ?? t("counties.error") };
-    }
-    const body: unknown = await response.json();
+    const response = await apiClient.get<unknown>("/v1/counties", { headers: { "Cache-Control": "no-cache" } });
+    const body: unknown = response.data;
     if (!Array.isArray(body)) {
       return { ok: false, message: t("counties.error") };
     }
     const counties = body.filter(isCounty);
     return { ok: true, counties };
-  } catch {
+  } catch (error: unknown) {
+    if (axios.isAxiosError(error)) {
+      const body: unknown = error.response?.data;
+      if (isProblem(body)) return { ok: false, message: body.detail };
+    }
     return { ok: false, message: t("counties.error") };
   }
+}
+
+function isProblem(value: unknown): value is { detail: string } {
+  return typeof value === "object" && value !== null && "detail" in value && typeof value.detail === "string";
 }
 
 function isCounty(value: unknown): value is County {

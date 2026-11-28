@@ -27,7 +27,8 @@ export default async function CheckoutPage({
   if (!payment || payment.userId !== viewer.id) {
     notFound();
   }
-  const sandbox = !payment.providerRef || payment.providerRef.startsWith("sandbox-");
+  const sandbox = process.env.NODE_ENV !== "production" && (!payment.providerRef || payment.providerRef.startsWith("sandbox-"));
+  const paymentUnavailable = process.env.NODE_ENV === "production" && !payment.providerRef && payment.status === "pending";
 
   return (
     <div className={shell.page}>
@@ -48,6 +49,8 @@ export default async function CheckoutPage({
             </button>
           </form>
         </div>
+      ) : paymentUnavailable ? (
+        <p role="status">{t("checkout.unavailable")}</p>
       ) : (
         <div className={shell.panel}>
           <p>{payment.provider === "mpesa" ? t("checkout.waitingMpesa") : t("checkout.waitingPaypal")}</p>

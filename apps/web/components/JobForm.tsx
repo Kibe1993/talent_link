@@ -5,6 +5,7 @@ import { postJob, type ActionState } from "@/lib/marketplace/actions";
 import { counties, qualifications } from "@/lib/marketplace/catalog";
 import { t } from "@/lib/messages";
 import { CategoryFields } from "./CategoryFields";
+import { employmentTypes } from "@/lib/marketplace/types";
 import styles from "./forms.module.css";
 
 const initial: ActionState = { error: "" };
@@ -41,7 +42,26 @@ export function JobForm() {
             ))}
           </select>
         </label>
+        <label>
+          {t("jobs.employmentType")}
+          <select name="employmentType" defaultValue="full-time">
+            {employmentTypes.map((item) => <option key={item} value={item}>{t(`jobs.employmentTypes.${item}`)}</option>)}
+          </select>
+        </label>
+        <label>
+          {t("jobs.experience")}
+          <input name="experienceMinYears" type="number" min={0} max={60} defaultValue={0} required />
+        </label>
+        <label>
+          {t("jobs.deadline")}
+          <input name="applicationDeadline" type="date" />
+        </label>
       </div>
+      <label>
+        {t("jobs.skills")}
+        <input name="skills" placeholder="Accounting, Excel, payroll" />
+        <span className={styles.hint}>{t("profile.skillsHint")}</span>
+      </label>
       <label>
         {t("jobs.description")}
         <textarea name="description" required />
