@@ -7,10 +7,11 @@ import { t } from "@/lib/messages";
 import { isPlan, isProvider, normalizeKenyaPhone, providerMode } from "./payments";
 import { clearSession, setSession } from "./session";
 import { dashboardPath, isAccount } from "./accounts";
+import { parseCandidateDetails, parseEmployerDetails } from "./onboarding";
 import { marketplace } from "./store";
 import type { ProfileInput, Role } from "./types";
 
-export type ActionState = { error: string };
+export type ActionState = { error: string; notice?: string };
 
 function text(formData: FormData, key: string) {
   return String(formData.get(key) ?? "");
@@ -67,11 +68,7 @@ export async function activateAccount(formData: FormData) {
   if (!viewer) {
     redirect(`/sign-in/${accountValue}`);
   }
-  const activated = await marketplace.activateMembership(viewer.id, accountValue);
-  if (!activated.ok) {
-    redirect(`/get-started/${accountValue}?error=1`);
-  }
-  redirect(dashboardPath(accountValue));
+  redirect(`/auth/${accountValue}/continue`);
 }
 
 export async function resolveAccount(formData: FormData) {
@@ -89,6 +86,101 @@ export async function resolveAccount(formData: FormData) {
     redirect(`/sign-in/${accountValue}?missing=1`);
   }
   redirect(dashboardPath(accountValue));
+}
+
+export async function completeCandidateOnboarding(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { getViewer } = await import("./queries");
+  const viewer = await getViewer();
+  if (!viewer) {
+    return { error: t("profile.signIn") };
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text(formData, "details"));
+  } catch {
+    return { error: "Profile details are missing." };
+  }
+  const parsed = parseCandidateDetails(raw);
+  if (!parsed.ok) {
+    return { error: parsed.error };
+  }
+  const photoFile = filePart(formData.get("photo"));
+  const resumeFile = filePart(formData.get("resume"));
+  const saved = await marketplace.publishCandidate(viewer.id, {
+    name: text(formData, "name"),
+    headline: text(formData, "headline"),
+    category: text(formData, "category"),
+    field: text(formData, "field"),
+    qualification: text(formData, "qualification"),
+    county: text(formData, "county"),
+    years: text(formData, "years"),
+    rateLabel: text(formData, "rateLabel"),
+    bio: text(formData, "bio"),
+    skills: parsed.details.skillRecords.map((skill) => skill.label).join(", "),
+    phone: text(formData, "phone"),
+    email: text(formData, "email"),
+    photo: photoFile ? { bytes: Buffer.from(await photoFile.arrayBuffer()), mime: photoFile.type } : null,
+    resume: resumeFile ? { bytes: Buffer.from(await resumeFile.arrayBuffer()), mime: resumeFile.type, filename: resumeFile.name } : null,
+    details: parsed.details,
+  });
+  if (!saved.ok) {
+    return { error: saved.message };
+  }
+  redirect("/candidate/dashboard");
+}
+
+export async function saveCandidateDraft(formData: FormData) {
+  const { getViewer } = await import("./queries");
+  const viewer = await getViewer();
+  if (!viewer) {
+    return { error: t("profile.signIn") };
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text(formData, "details"));
+  } catch {
+    return { error: "Profile details are missing." };
+  }
+  const parsed = parseCandidateDetails(raw);
+  if (!parsed.ok) {
+    return { error: parsed.error };
+  }
+  const saved = await marketplace.saveCandidateDraft(viewer.id, parsed.details);
+  if (!saved.ok) {
+    return { error: "The draft could not be saved." };
+  }
+  return { error: "", notice: "Draft saved. It is not public yet." };
+}
+
+export async function completeEmployerOnboarding(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { getViewer } = await import("./queries");
+  const viewer = await getViewer();
+  if (!viewer) {
+    return { error: t("jobs.signIn") };
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text(formData, "details"));
+  } catch {
+    return { error: "Company details are missing." };
+  }
+  const existing = await marketplace.employerProfile(viewer.id);
+  const parsed = parseEmployerDetails(raw, existing?.details.logoFile ?? null);
+  if (!parsed.ok) {
+    return { error: parsed.error };
+  }
+  const logo = filePart(formData.get("logo"));
+  const saved = await marketplace.publishEmployer(viewer.id, {
+    organization: text(formData, "organization"),
+    county: text(formData, "county"),
+    about: text(formData, "about"),
+    details: parsed.details,
+    logo: logo ? { bytes: Buffer.from(await logo.arrayBuffer()), mime: logo.type } : null,
+  });
+  if (!saved.ok) {
+    return { error: saved.message };
+  }
+  redirect("/employer/dashboard");
 }
 
 export async function signOut() {

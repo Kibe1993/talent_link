@@ -1,6 +1,6 @@
 # Employer registration and hiring pipeline
 
-The current path is `/get-started/employer`, then an explicit activate action, then `/employer/dashboard`. Opening Packages or Post a Job does not convert a candidate. Chapter 27 replaces the `ensureClerk` role step in the diagram below. A subscription is still required only for private contact details.
+The current path is `/auth/employer`, then Clerk sign-in or sign-up, then `/auth/employer/continue`. An existing employer membership opens the dashboard. A new one fills the company form. Saving the company creates the employer membership and does not start a subscription. Opening Packages or Post a Job does not convert a candidate. A subscription is still required only for private contact details.
 
 ```mermaid
 sequenceDiagram

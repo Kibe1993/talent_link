@@ -15,17 +15,20 @@ export function AuthQueryModal() {
     if (!isLoaded || !account || (auth !== "sign-in" && auth !== "sign-up")) {
       return;
     }
-    const done = auth === "sign-in" ? `/sign-in/${account}/continue` : `/get-started/${account}/continue`;
+    const done = `/auth/${account}/continue`;
     if (isSignedIn) {
       window.location.assign(done);
       return;
     }
-    const redirect = { forceRedirectUrl: done, fallbackRedirectUrl: done };
-    if (auth === "sign-in") {
-      void clerk.openSignIn(redirect);
-    } else {
-      void clerk.openSignUp(redirect);
-    }
+    const redirect = {
+      withSignUp: true,
+      transferable: true,
+      forceRedirectUrl: done,
+      fallbackRedirectUrl: done,
+      signUpForceRedirectUrl: done,
+      signUpFallbackRedirectUrl: done,
+    };
+    void clerk.openSignIn(redirect);
     window.history.replaceState(null, "", "/");
   }, [account, auth, clerk, isLoaded, isSignedIn]);
 

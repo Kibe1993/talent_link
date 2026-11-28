@@ -1,0 +1,29 @@
+import { redirect } from "next/navigation";
+import { EmployerOnboarding } from "@/components/EmployerOnboarding";
+import shell from "@/components/shell.module.css";
+import { requireEmployer } from "@/lib/marketplace/accounts";
+import { getViewer } from "@/lib/marketplace/queries";
+import { marketplace } from "@/lib/marketplace/store";
+
+export const dynamic = "force-dynamic";
+
+export default async function EmployerProfilePage() {
+  const viewer = await getViewer();
+  const access = requireEmployer(viewer);
+  if (!access.ok) {
+    redirect("/auth/employer");
+  }
+  const profile = await marketplace.employerProfile(viewer!.id);
+  return (
+    <div className={shell.page}>
+      <h1 className={shell.title}>Edit your company</h1>
+      <p className={shell.lead}>Updating the company profile does not change your subscription.</p>
+      <EmployerOnboarding
+        organization={profile?.organization ?? ""}
+        county={profile?.county ?? ""}
+        about={profile?.about ?? ""}
+        details={profile?.details ?? null}
+      />
+    </div>
+  );
+}

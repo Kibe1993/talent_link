@@ -1,0 +1,16 @@
+.clerk {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.fallback {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 800px) {
+  .fallback {
+    grid-template-columns: 1fr;
+  }
+}

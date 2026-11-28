@@ -30,4 +30,4 @@ sqlc parameters, not string-built SQL. CORS is one origin. Authenticated and web
 
 - The M-Pesa callback does not verify the amount inside the JSON body.
 - The JSON store lock is per process only.
-- Clerk `unsafeMetadata` is not read. Memberships are created only by `activateMembership` on the website store. A metadata value of `employer` does not grant employer access. Contacts still require an active employer membership and a verified, unexpired subscription.
+- Clerk `unsafeMetadata` is not read. A candidate membership is created by saving the candidate profile. An employer membership is created by saving the company profile. A metadata value, hidden field, or URL does not grant the other membership. Contacts still require an active employer membership and a verified, unexpired subscription.

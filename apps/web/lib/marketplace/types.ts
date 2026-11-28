@@ -21,6 +21,8 @@ export type User = {
   role: Role;
   createdAt: string;
   clerkId?: string;
+  candidateDraft?: CandidateDetails | null;
+  employerDraft?: { organization: string; county: string; about: string; details: EmployerDetails } | null;
   memberships: Membership[];
   activeAccount: Role | null;
   accountReview: boolean;
@@ -41,11 +43,101 @@ export type Viewer = SessionUser & {
   subscriptionExpiresAt: string | null;
 };
 
+export type SkillLevel = "" | "beginner" | "intermediate" | "advanced" | "expert";
+
+export type SkillRecord = {
+  label: string;
+  normalized: string;
+  category: string;
+  level: SkillLevel;
+  years: number | null;
+  taxonomyId: string | null;
+};
+
+export type ExperienceRecord = {
+  title: string;
+  employer: string;
+  employmentType: string;
+  start: string;
+  end: string;
+  current: boolean;
+  responsibilities: string;
+  achievements: string;
+};
+
+export type EducationRecord = {
+  institution: string;
+  qualification: string;
+  field: string;
+  startYear: string;
+  endYear: string;
+  current: boolean;
+};
+
+export type CertificationRecord = {
+  name: string;
+  issuer: string;
+  issued: string;
+  expires: string;
+  url: string;
+};
+
+export type WorkPreferences = {
+  employmentTypes: string[];
+  arrangement: "" | "remote" | "hybrid" | "onsite";
+  preferredLocation: string;
+  availability: string;
+  salaryAmount: string;
+  currency: "KES" | "USD";
+  salaryMode: "" | "negotiable" | "fixed";
+};
+
+export type CandidateDetails = {
+  town: string;
+  preferredLocations: string[];
+  jobTitle: string;
+  industry: string;
+  specialization: string;
+  skillRecords: SkillRecord[];
+  experience: ExperienceRecord[];
+  education: EducationRecord[];
+  certifications: CertificationRecord[];
+  preferences: WorkPreferences;
+  visibility: "public";
+};
+
+export type EmployerDetails = {
+  tradingName: string;
+  website: string;
+  industry: string;
+  companySize: string;
+  yearEstablished: string;
+  country: string;
+  town: string;
+  address: string;
+  operatingLocations: string[];
+  contactName: string;
+  contactTitle: string;
+  contactEmail: string;
+  contactPhone: string;
+  services: string;
+  departments: string[];
+  jobTitles: string[];
+  fields: string[];
+  skills: string[];
+  experienceLevels: string[];
+  qualifications: string[];
+  employmentTypes: string[];
+  hiringLocations: string[];
+  logoFile: string | null;
+};
+
 export type EmployerProfile = {
   userId: string;
   organization: string;
   county: string;
   about: string;
+  details: EmployerDetails;
 };
 
 export type Profile = {
@@ -66,6 +158,7 @@ export type Profile = {
   photoFile: string | null;
   resumeFile: string | null;
   resumeName: string | null;
+  details?: CandidateDetails;
 };
 
 export type PaymentProvider = "paypal" | "mpesa";
@@ -189,6 +282,7 @@ export type ProfileInput = {
   email: string;
   photo: { bytes: Buffer; mime: string } | null;
   resume: { bytes: Buffer; mime: string; filename: string } | null;
+  details?: CandidateDetails;
 };
 
 export type StoreCode = "forbidden" | "required" | "invalid" | "photo" | "resume" | "email";

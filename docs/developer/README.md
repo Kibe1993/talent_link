@@ -18,6 +18,7 @@ Read these in order the first time. After that, use them as a reference.
 | [08-data-models-and-relationships.md](08-data-models-and-relationships.md) | Fields, keys, and who writes them |
 | [09-authentication-and-authorization.md](09-authentication-and-authorization.md) | Clerk, roles, and what each role may do |
 | [27-account-memberships.md](27-account-memberships.md) | Candidate and employer memberships, dashboards, and migration |
+| [28-onboarding-and-matching-data.md](28-onboarding-and-matching-data.md) | Unified Clerk onboarding and the data saved for later matching |
 | [10-candidate-registration-pipeline.md](10-candidate-registration-pipeline.md) | From Join as Candidate to a searchable profile |
 | [11-employer-registration-pipeline.md](11-employer-registration-pipeline.md) | From Get Started to a paid employer |
 | [12-talent-search-and-contact-access.md](12-talent-search-and-contact-access.md) | Search filters and the privacy gate |

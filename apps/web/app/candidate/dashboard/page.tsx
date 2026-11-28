@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import shell from "@/components/shell.module.css";
 import { requireCandidate } from "@/lib/marketplace/accounts";
+import { candidateReadiness } from "@/lib/marketplace/onboarding";
 import { getViewer, ownProfile } from "@/lib/marketplace/queries";
 import { t } from "@/lib/messages";
 
@@ -15,6 +16,7 @@ export default async function CandidateDashboardPage() {
   }
 
   const profile = await ownProfile(viewer!);
+  const readiness = profile ? candidateReadiness(profile) : null;
 
   return (
     <div className={shell.page}>
@@ -22,8 +24,13 @@ export default async function CandidateDashboardPage() {
       <p className={shell.lead}>{t("dash.candidateLead")}</p>
       <div className={shell.panel}>
         <p>{profile ? t("dash.profileLive") : t("dash.profileMissing")}</p>
+        {readiness ? (
+          <p>
+            Profile completion {readiness.percent}%. {readiness.ready ? "Essential sections are ready for future matching." : "Add a headline, summary, and at least one skill before treating this profile as ready."}
+          </p>
+        ) : null}
         <p>
-          <Link href="/get-hired">{profile ? t("dash.editProfile") : t("dash.createProfile")}</Link>
+          <Link href="/candidate/profile">{profile ? t("dash.editProfile") : t("dash.createProfile")}</Link>
         </p>
         <p>{profile?.resumeFile ? t("dash.resumeOnFile") : t("dash.resumeMissing")}</p>
         <p>{t("dash.visibility")}</p>

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { EmployerProfileForm } from "@/components/EmployerProfileForm";
 import shell from "@/components/shell.module.css";
 import { requireEmployer } from "@/lib/marketplace/accounts";
+import { employerReadiness } from "@/lib/marketplace/onboarding";
 import { one } from "@/lib/marketplace/params";
 import { getViewer, listJobs } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
@@ -32,6 +33,11 @@ export default async function EmployerDashboardPage({
       <p className={shell.lead}>{t("dash.employerLead")}</p>
       {saved ? <p className={shell.status}>{t("employer.saved")}</p> : null}
       <div className={shell.panel}>
+        <h2>{t("dash.employerProfile")}</h2>
+        <p>Company profile {employerReadiness(profile ?? { organization: "", county: "", about: "" }).percent}% complete. This is separate from your subscription.</p>
+        <p>
+          <Link href="/employer/profile">{t("dash.editProfile")}</Link>
+        </p>
         <h2>{t("dash.subscription")}</h2>
         <p>
           {viewer!.subscribed

@@ -13,7 +13,7 @@ export function AuthLink({
   children: React.ReactNode;
 }) {
   const account = role === "employer" ? "employer" : "candidate";
-  const href = mode === "sign-in" ? `/sign-in/${account}` : `/get-started/${account}`;
+  const href = `/auth/${account}`;
   return (
     <Link className={className} href={href}>
       {children}

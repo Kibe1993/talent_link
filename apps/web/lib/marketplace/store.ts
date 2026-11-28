@@ -6,8 +6,11 @@ import { hashPassword, verifyPassword } from "./passwords";
 import { filterProfiles } from "./search";
 import { buildSeed } from "./seed";
 import { migrateUser, sessionFrom } from "./accounts";
+import { candidateEssentials, emptyCandidateDetails, emptyEmployerDetails } from "./onboarding";
 import type {
+  CandidateDetails,
   Database,
+  EmployerDetails,
   Job,
   PlanId,
   Profile,
@@ -77,6 +80,16 @@ function normalize(db: Database): Database {
   }
   for (const user of db.users) {
     migrateUser(user);
+  }
+  for (const profile of db.profiles) {
+    if (!profile.details) {
+      profile.details = emptyCandidateDetails();
+    }
+  }
+  for (const profile of db.employerProfiles) {
+    if (!profile.details) {
+      profile.details = emptyEmployerDetails();
+    }
   }
   for (const subscription of db.subscriptions) {
     if (!subscription.id) {
@@ -382,7 +395,11 @@ export function openMarketplace(root: string) {
           photoFile,
           resumeFile,
           resumeName,
+          details: input.details ?? current?.details ?? emptyCandidateDetails(),
         };
+        if (input.details) {
+          next.skills = input.details.skillRecords.map((skill) => skill.label).slice(0, 40);
+        }
 
         if (current) {
           Object.assign(current, next);
@@ -578,15 +595,210 @@ export function openMarketplace(root: string) {
           return { ok: false as const, code: "invalid" as const };
         }
         const current = db.employerProfiles.find((item) => item.userId === user.id);
+        const details = current?.details ?? emptyEmployerDetails();
         if (current) {
           current.organization = organization;
           current.county = input.county;
           current.about = about;
+          current.details = details;
         } else {
-          db.employerProfiles.push({ userId: user.id, organization, county: input.county, about });
+          db.employerProfiles.push({ userId: user.id, organization, county: input.county, about, details });
         }
         await persist(root, db);
         return { ok: true as const };
+      });
+    },
+
+    async candidateDraft(userId: string) {
+      return withLock(root, async () => {
+        const db = await load(root);
+        return db.users.find((item) => item.id === userId)?.candidateDraft ?? null;
+      });
+    },
+
+    async saveCandidateDraft(userId: string, details: CandidateDetails) {
+      return withLock(root, async () => {
+        const db = await load(root);
+        const user = db.users.find((item) => item.id === userId);
+        if (!user) {
+          return { ok: false as const };
+        }
+        user.candidateDraft = details;
+        await persist(root, db);
+        return { ok: true as const };
+      });
+    },
+
+    async publishCandidate(userId: string, input: ProfileInput) {
+      return withLock(root, async () => {
+        const db = await load(root);
+        const account = db.users.find((item) => item.id === userId);
+        if (!account || !input.details) {
+          return { ok: false as const, code: "forbidden" as const, message: "The profile could not be saved." };
+        }
+        const essential = candidateEssentials({
+          name: input.name,
+          headline: input.headline,
+          phone: input.phone,
+          county: input.county,
+          field: input.field,
+          bio: input.bio,
+          details: input.details,
+        });
+        if (essential) {
+          return { ok: false as const, code: "invalid" as const, message: essential };
+        }
+        const invalid = validateProfile(input);
+        if (invalid) {
+          return { ok: false as const, code: invalid, message: "Check the profile fields and try again." };
+        }
+        let photo: { bytes: Buffer; ext: string } | null = null;
+        if (input.photo) {
+          const inspected = inspectUpload(input.photo.bytes, input.photo.mime, "photo");
+          if (!inspected.ok) {
+            return { ok: false as const, code: "photo" as const, message: "Use a JPEG, PNG, or WebP photo." };
+          }
+          photo = { bytes: input.photo.bytes, ext: inspected.ext };
+        }
+        let resume: { bytes: Buffer; filename: string } | null = null;
+        if (input.resume) {
+          const inspected = inspectUpload(input.resume.bytes, input.resume.mime, "resume");
+          if (!inspected.ok) {
+            return { ok: false as const, code: "resume" as const, message: "The resume must be a PDF." };
+          }
+          resume = { bytes: input.resume.bytes, filename: input.resume.filename };
+        }
+        const when = new Date().toISOString();
+        const membership = account.memberships.find((item) => item.accountType === "candidate");
+        if (membership) {
+          membership.status = "active";
+        } else {
+          account.memberships.push({ id: randomUUID(), accountType: "candidate", status: "active", createdAt: when });
+        }
+        account.activeAccount = "candidate";
+        account.role = "candidate";
+        account.accountReview = false;
+        account.candidateDraft = null;
+        const current = db.profiles.find((item) => item.userId === account.id);
+        const id = current?.id ?? randomUUID();
+        const uploads = path.join(root, "uploads");
+        await mkdir(uploads, { recursive: true });
+        let photoFile = current?.photoFile ?? null;
+        if (photo) {
+          if (photoFile) {
+            await rm(path.join(uploads, photoFile), { force: true });
+          }
+          photoFile = `${id}-photo.${photo.ext}`;
+          await writeFile(path.join(uploads, photoFile), photo.bytes);
+        }
+        let resumeFile = current?.resumeFile ?? null;
+        let resumeName = current?.resumeName ?? null;
+        if (resume) {
+          if (resumeFile) {
+            await rm(path.join(uploads, resumeFile), { force: true });
+          }
+          resumeFile = `${id}-resume.pdf`;
+          resumeName = path.basename(resume.filename).replace(/[^\w.\- ]/g, "") || "resume.pdf";
+          await writeFile(path.join(uploads, resumeFile), resume.bytes);
+        }
+        const next: Profile = {
+          id,
+          userId: account.id,
+          name: input.name.trim(),
+          headline: input.headline.trim(),
+          category: input.category as Profile["category"],
+          field: input.field,
+          qualification: input.qualification,
+          county: input.county,
+          years: Number(input.years),
+          rateLabel: input.rateLabel,
+          bio: input.bio.trim(),
+          skills: input.details.skillRecords.map((skill) => skill.label),
+          phone: input.phone.trim(),
+          email: input.email.trim(),
+          photoFile,
+          resumeFile,
+          resumeName,
+          details: input.details,
+        };
+        if (current) {
+          Object.assign(current, next);
+        } else {
+          db.profiles.push(next);
+        }
+        account.name = next.name;
+        await persist(root, db);
+        return { ok: true as const, id };
+      });
+    },
+
+    async publishEmployer(
+      userId: string,
+      input: { organization: string; county: string; about: string; details: EmployerDetails; logo: { bytes: Buffer; mime: string } | null },
+    ) {
+      return withLock(root, async () => {
+        const db = await load(root);
+        const account = db.users.find((item) => item.id === userId);
+        const organization = input.organization.trim();
+        if (!account || organization.length < 2 || organization.length > 120 || input.about.trim().length > 1000 || !counties.includes(input.county)) {
+          return { ok: false as const, code: "invalid" as const, message: "Add the organization name and a Kenyan county." };
+        }
+        const current = db.employerProfiles.find((item) => item.userId === account.id);
+        let logoFile = input.details.logoFile;
+        if (input.logo) {
+          const inspected = inspectUpload(input.logo.bytes, input.logo.mime, "photo");
+          if (!inspected.ok) {
+            return { ok: false as const, code: "photo" as const, message: "Use a JPEG, PNG, or WebP logo." };
+          }
+          const uploads = path.join(root, "uploads");
+          await mkdir(uploads, { recursive: true });
+          if (logoFile) {
+            await rm(path.join(uploads, logoFile), { force: true });
+          }
+          logoFile = `${account.id}-logo.${inspected.ext}`;
+          await writeFile(path.join(uploads, logoFile), input.logo.bytes);
+        }
+        const details = { ...input.details, logoFile };
+        const when = new Date().toISOString();
+        const membership = account.memberships.find((item) => item.accountType === "employer");
+        if (membership) {
+          membership.status = "active";
+        } else {
+          account.memberships.push({ id: randomUUID(), accountType: "employer", status: "active", createdAt: when });
+        }
+        account.activeAccount = "employer";
+        account.role = "employer";
+        account.accountReview = false;
+        account.employerDraft = null;
+        if (current) {
+          current.organization = organization;
+          current.county = input.county;
+          current.about = input.about.trim();
+          current.details = details;
+        } else {
+          db.employerProfiles.push({ userId: account.id, organization, county: input.county, about: input.about.trim(), details });
+        }
+        await persist(root, db);
+        return { ok: true as const };
+      });
+    },
+
+    async logo(userId: string) {
+      return withLock(root, async () => {
+        const db = await load(root);
+        const profile = db.employerProfiles.find((item) => item.userId === userId);
+        const file = profile?.details.logoFile;
+        if (!file || file.includes("..") || file.includes("/") || file.includes("\\")) {
+          return null;
+        }
+        let bytes: Buffer;
+        try {
+          bytes = await readFile(path.join(root, "uploads", file));
+        } catch {
+          return null;
+        }
+        const type = file.endsWith(".png") ? "image/png" : file.endsWith(".webp") ? "image/webp" : "image/jpeg";
+        return { bytes, type };
       });
     },
 

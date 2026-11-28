@@ -39,7 +39,7 @@ sequenceDiagram
   Browser->>Web: Join as Candidate
   Web->>Clerk: sign up, return to continue
   Browser->>Web: Activate candidate account
-  Web->>Store: activateMembership candidate
+  Web->>Store: publishCandidate after the profile form validates
   Web-->>Browser: /candidate/dashboard
 ```
 

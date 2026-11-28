@@ -4,9 +4,9 @@ Authentication answers who the caller is. Authorization answers what that person
 
 ## Website identity
 
-When Clerk keys exist, `getViewer` in `queries.ts` calls `auth()` and `currentUser()`. No user id means a visitor. Otherwise `syncClerk` finds a marketplace user by `clerkId`, or by email, or inserts one with no memberships. Clerk `unsafeMetadata` is not read. A new Clerk identity does not become a candidate or an employer until `activateMembership` runs from the registration form.
+When Clerk keys exist, `getViewer` in `queries.ts` calls `auth()` and `currentUser()`. No user id means a visitor. Otherwise `syncClerk` finds a marketplace user by `clerkId`, or by email, or inserts one with no memberships. Clerk `unsafeMetadata` is not read. A new Clerk identity does not become a candidate or an employer until the matching onboarding form is saved.
 
-Sign-in and registration are different routes. `/sign-in/candidate` and `/sign-in/employer` only select an active membership that already exists. `/get-started/candidate` and `/get-started/employer` ask the person to activate that membership. Activation is a server action. Opening the other audience's link does not change the memberships by itself.
+`/auth/candidate` and `/auth/employer` are the entry points. Each shows Clerk sign-in with sign-up in the same component. After authentication the person returns to `/auth/candidate/continue` or `/auth/employer/continue`. An existing membership opens that dashboard. A missing membership shows the setup form. Saving that form is what creates the membership. The older `/sign-in` and `/get-started` paths redirect there. Opening the other audience's link does not change the memberships by itself.
 
 The active membership is `activeAccount` on the marketplace user. It chooses the dashboard. It does not grant a membership the user does not have. A person can hold both memberships. Switching calls `resolveAccount`, which refuses a missing or inactive membership.
 

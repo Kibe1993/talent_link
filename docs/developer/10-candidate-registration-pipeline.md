@@ -1,6 +1,6 @@
 # Candidate registration pipeline
 
-The current path is `/get-started/candidate`, then an explicit activate action, then `/candidate/dashboard`. Chapter 27 replaces the metadata step in the diagram below. `ensureClerk` is now `syncClerk` and does not assign the membership.
+The current path is `/auth/candidate`, then Clerk sign-in or sign-up, then `/auth/candidate/continue`. An existing candidate membership opens the dashboard. A new one fills the profile form. Membership is created only when that form validates. Chapter 28 describes the fields. `syncClerk` does not assign the membership.
 
 ```mermaid
 sequenceDiagram

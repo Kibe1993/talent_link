@@ -20,13 +20,11 @@ function SignedOut() {
     <>
       <div className={styles.menuGroup}>
         <strong>{t("nav.forCandidates")}</strong>
-        <Link href="/sign-in/candidate">{t("nav.candidateSignIn")}</Link>
-        <Link href="/get-started/candidate">{t("nav.joinCandidate")}</Link>
+        <Link href="/auth/candidate">{t("nav.findWork")}</Link>
       </div>
       <div className={styles.menuGroup}>
         <strong>{t("nav.forEmployers")}</strong>
-        <Link href="/sign-in/employer">{t("nav.employerSignIn")}</Link>
-        <Link href="/get-started/employer">{t("nav.joinEmployer")}</Link>
+        <Link href="/auth/employer">{t("nav.hireTalent")}</Link>
       </div>
     </>
   );
@@ -38,8 +36,8 @@ function SignedIn({ viewer, clerk }: { viewer: Viewer; clerk: boolean }) {
     <>
       <div className={styles.menuGroup}>
         <strong>{viewer.name}</strong>
-        {viewer.memberships.includes("candidate") ? <Link href="/candidate/dashboard">{t("nav.candidateDashboard")}</Link> : <Link href="/get-started/candidate">{t("nav.joinCandidate")}</Link>}
-        {viewer.memberships.includes("employer") ? <Link href="/employer/dashboard">{t("nav.employerDashboard")}</Link> : <Link href="/get-started/employer">{t("nav.joinEmployer")}</Link>}
+        {viewer.memberships.includes("candidate") ? <Link href="/candidate/dashboard">{t("nav.candidateDashboard")}</Link> : <Link href="/auth/candidate">{t("nav.findWork")}</Link>}
+        {viewer.memberships.includes("employer") ? <Link href="/employer/dashboard">{t("nav.employerDashboard")}</Link> : <Link href="/auth/employer">{t("nav.hireTalent")}</Link>}
         <Link href="/account">{t("nav.account")}</Link>
       </div>
       {other ? (
