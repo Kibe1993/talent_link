@@ -7,6 +7,9 @@ on:
 jobs:
   web:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -14,15 +17,18 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
-      - run: npm install --prefix apps/web
-      - run: npm run test:web
-      - run: npm exec --prefix apps/web -- tsc --noEmit
+      - run: npm install
+      - run: npx vitest run
+      - run: npx tsc --noEmit
 
   api:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: apps/api/go.mod
-      - run: npm run test:api
+      - run: go test ./...
