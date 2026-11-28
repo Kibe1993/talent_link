@@ -165,3 +165,48 @@ CREATE TABLE profile_views (
     viewer_role text NOT NULL CHECK (viewer_role IN ('employer', 'candidate', 'admin', 'anonymous')),
     viewed_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE TABLE packages (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    name text NOT NULL UNIQUE,
+    description text NOT NULL DEFAULT '',
+    price_cents integer NOT NULL CHECK (price_cents > 0),
+    currency text NOT NULL DEFAULT 'KES',
+    access_duration_days integer NOT NULL CHECK (access_duration_days > 0),
+    contact_unlock_limit integer NOT NULL DEFAULT -1,
+    permitted_features text[] NOT NULL DEFAULT '{}',
+    package_type text NOT NULL CHECK (package_type IN ('employer-access', 'candidate-screening')),
+    active boolean NOT NULL DEFAULT true,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE payments (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    employer_id uuid NOT NULL REFERENCES employer_profiles (id) ON DELETE CASCADE,
+    package_id uuid NOT NULL REFERENCES packages (id),
+    provider text NOT NULL CHECK (provider IN ('mpesa', 'paypal')),
+    provider_ref text NOT NULL UNIQUE,
+    status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'failed', 'refunded')),
+    amount_cents integer NOT NULL CHECK (amount_cents >= 0),
+    currency text NOT NULL DEFAULT 'KES',
+    phone text,
+    paid_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE screening_payments (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    candidate_id uuid NOT NULL REFERENCES candidate_profiles (id) ON DELETE CASCADE,
+    package_id uuid NOT NULL REFERENCES packages (id),
+    provider text NOT NULL CHECK (provider IN ('mpesa', 'paypal')),
+    provider_ref text NOT NULL UNIQUE,
+    status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'failed', 'refunded')),
+    amount_cents integer NOT NULL CHECK (amount_cents >= 0),
+    currency text NOT NULL DEFAULT 'KES',
+    phone text,
+    paid_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
