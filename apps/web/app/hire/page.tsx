@@ -1,6 +1,6 @@
-import { TalentCard } from "@/components/TalentCard";
-import { HireFilters } from "@/components/HireFilters";
-import shell from "@/components/shell.module.css";
+import { CandidateCard } from "@/components/ui/candidate-card";
+import { FilterSidebar } from "@/components/ui/filter-sidebar";
+import { EmptyState } from "@/components/ui/empty-state";
 import { one } from "@/lib/marketplace/params";
 import { getViewer, searchTalent } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
@@ -31,22 +31,38 @@ export default async function HirePage({
   const returnTo = search ? `/hire?${search}` : "/hire";
 
   return (
-    <div className={shell.page}>
-      <h1 className={shell.title}>{t("hire.title")}</h1>
-      <p className={shell.lead}>{t("hire.lead")}</p>
-      <HireFilters {...query} />
-      <p className={styles.count}>
-        {people.length === 1 ? `1 ${t("hire.one")}` : `${people.length} ${t("hire.count")}`}
-      </p>
-      {people.length === 0 ? (
-        <p className={shell.note}>{t("hire.empty")}</p>
-      ) : (
-        <div className={styles.grid}>
-          {people.map((person) => (
-            <TalentCard key={person.id} person={person} canSave={canSave} saved={savedIds.has(person.id)} returnTo={returnTo} />
-          ))}
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <h1 className={styles.title}>{t("hire.title")}</h1>
+        <p className={styles.lead}>{t("hire.lead")}</p>
+      </header>
+      <div className={styles.layout}>
+        <FilterSidebar values={query} action="/hire" />
+        <div className={styles.results}>
+          <p className={styles.count}>
+            {people.length === 1 ? `1 ${t("hire.one")}` : `${people.length} ${t("hire.count")}`}
+          </p>
+          {people.length === 0 ? (
+            <EmptyState
+              title="No talent found"
+              description={t("hire.empty")}
+              action={{ label: "Clear filters", href: "/hire" }}
+            />
+          ) : (
+            <div className={styles.grid}>
+              {people.map((person) => (
+                <CandidateCard
+                  key={person.id}
+                  person={person}
+                  canSave={canSave}
+                  saved={savedIds.has(person.id)}
+                  returnTo={returnTo}
+                />
+              ))}
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

@@ -2,9 +2,9 @@
   width: 100%;
   overflow-x: auto;
   margin-top: 1.5rem;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: white;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
 }
 
 .table {
@@ -16,35 +16,35 @@
 .table th,
 .table td {
   padding: .85rem .9rem;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--color-border);
   text-align: left;
   white-space: nowrap;
 }
 
 .table th {
-  background: #e6eee8;
-  color: var(--green);
+  background: var(--color-surface-muted);
+  color: var(--color-forest);
   font-size: .82rem;
   text-transform: uppercase;
   letter-spacing: .04em;
 }
 
 .table code {
-  color: var(--ink-soft);
+  color: var(--color-charcoal-soft);
   font-size: .8rem;
 }
 
 .status {
   display: inline-block;
   padding: .2rem .55rem;
-  border-radius: 999px;
-  background: #eee9df;
-  color: var(--ink);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  color: var(--color-charcoal);
   text-transform: capitalize;
 }
 
-.status[data-status="paid"] { background: #e6eee8; color: #315b4e; }
-.status[data-status="failed"] { background: #f6e7e5; color: #8f3d3d; }
+.status[data-status="paid"] { background: var(--color-surface-muted); color: var(--color-success); }
+.status[data-status="failed"] { background: #f6e7e5; color: var(--color-danger); }
 
 .actions {
   display: flex;
@@ -53,4 +53,4 @@
   margin-top: 1.25rem;
 }
 
-.actions a { color: var(--green); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.actions a { color: var(--color-forest); font-weight: var(--font-weight-bold); text-decoration: underline; text-underline-offset: 3px; }

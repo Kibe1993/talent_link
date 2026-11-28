@@ -11,17 +11,17 @@
   min-height: 44px;
   padding: 0 1.1rem;
   border: 0;
-  border-radius: 8px;
-  background: var(--blue);
-  color: white;
-  font-weight: 750;
+  border-radius: var(--radius-md);
+  background: var(--color-forest);
+  color: var(--color-white);
+  font-weight: var(--font-weight-bold);
   cursor: pointer;
 }
 
 .notice {
   margin-top: 1.5rem;
   padding: 1rem;
-  background: var(--bg-raised);
-  border: 1px solid var(--line);
-  border-radius: 14px;
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
 }

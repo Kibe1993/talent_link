@@ -8,32 +8,32 @@
   display: flex;
   flex-direction: column;
   gap: 0.7rem;
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 18px;
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
   padding: 1.2rem;
 }
 
 .plan h2 {
   margin: 0;
-  font-family: var(--font-sans), "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
   letter-spacing: 0;
   font-size: 1.25rem;
 }
 
 .price {
   margin: 0;
-  color: var(--orange);
+  color: var(--color-copper);
   font-size: 1.6rem;
-  font-weight: 750;
+  font-weight: var(--font-weight-bold);
 }
 
 .plan button,
 .included {
   margin-top: auto;
   min-height: 44px;
-  border-radius: 8px;
-  font-weight: 750;
+  border-radius: var(--radius-md);
+  font-weight: var(--font-weight-bold);
 }
 
 .pay {
@@ -54,28 +54,28 @@
   flex-direction: column;
   gap: 0.25rem;
   font-size: 0.88rem;
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
 }
 
 .pay input {
   min-height: 40px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
   padding: 0 0.6rem;
 }
 
 .plan button {
   border: 0;
-  background: var(--blue);
-  color: white;
+  background: var(--color-forest);
+  color: var(--color-white);
   cursor: pointer;
 }
 
 .included {
   display: grid;
   place-items: center;
-  background: #e8f7ef;
-  color: #14643d;
+  background: var(--color-surface-muted);
+  color: var(--color-success);
 }
 
 @media (max-width: 800px) {

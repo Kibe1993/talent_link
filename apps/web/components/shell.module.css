@@ -9,40 +9,44 @@
 
 .title {
   margin: 0;
-  color: var(--navy);
+  color: var(--color-forest);
+  font-family: var(--font-serif);
   font-size: clamp(2rem, 4vw, 2.8rem);
+  font-weight: var(--font-weight-semibold);
 }
 
 .lead {
   max-width: 70ch;
-  color: var(--ink-soft);
+  color: var(--color-charcoal-soft);
+  line-height: var(--line-height-relaxed);
 }
 
 .panel {
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  padding: 1.25rem;
-  box-shadow: 0 10px 30px rgba(20, 40, 80, 0.05);
+  background: var(--color-white);
+  border: var(--border-1);
+  border-radius: var(--radius-xl);
+  padding: var(--space-5);
+  box-shadow: var(--shadow-sm);
 }
 
 .status {
-  padding: 0.8rem 1rem;
-  border-radius: 12px;
-  background: #e8f7ef;
-  color: #14643d;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  color: var(--color-success);
+  font-weight: var(--font-weight-medium);
 }
 
 .note {
-  color: var(--ink-soft);
+  color: var(--color-charcoal-soft);
 }
 
 .textLink {
   border: 0;
   padding: 0;
   background: none;
-  color: var(--blue);
-  font-weight: 750;
+  color: var(--color-sage);
+  font-weight: var(--font-weight-bold);
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -50,13 +54,13 @@
 
 .panel h2 {
   margin: 0 0 0.35rem;
-  font-size: 1.35rem;
+  font-size: var(--font-size-lg);
 }
 
 .panel dt {
-  font-weight: 750;
+  font-weight: var(--font-weight-bold);
 }
 
 .panel dd {
-  margin: 0 0 0.75rem;
+  margin: 0 0 var(--space-4);
 }

@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { MapPin, Briefcase, Clock } from "lucide-react";
+import { MapPin, Briefcase, Clock, Heart } from "lucide-react";
 import type { TalentCardData } from "@/lib/marketplace/types";
+import { setCandidateSaved } from "@/lib/marketplace/actions";
 import { Portrait } from "../Portrait";
 import { VerificationBadge, type VerificationStatus } from "./verification-badge";
 import { PremiumChip, type PremiumCategory } from "./premium-chip";
@@ -20,6 +21,9 @@ export function CandidateCard({
   person,
   verificationStatus = "unverified",
   premiumCategory = "none",
+  canSave = false,
+  saved = false,
+  returnTo = "/hire",
   href,
 }: CandidateCardProps) {
   return (
@@ -34,6 +38,21 @@ export function CandidateCard({
             <span className={styles.metaItem}><Briefcase size={14} aria-hidden="true" /> {person.years} {person.years === 1 ? "year" : "years"}</span>
           </div>
         </div>
+        {canSave ? (
+          <form action={setCandidateSaved} className={styles.saveForm}>
+            <input type="hidden" name="candidateId" value={person.id} />
+            <input type="hidden" name="saved" value={String(!saved)} />
+            <input type="hidden" name="returnTo" value={returnTo} />
+            <button
+              type="submit"
+              className={`${styles.saveButton} ${saved ? styles.saved : ""}`}
+              aria-label={`${saved ? "Remove saved" : "Save"} ${person.name}`}
+              aria-pressed={saved}
+            >
+              <Heart size={16} aria-hidden="true" fill={saved ? "currentColor" : "none"} />
+            </button>
+          </form>
+        ) : null}
       </div>
       <p className={styles.headline}>{person.headline}</p>
       {person.skills.length > 0 ? (

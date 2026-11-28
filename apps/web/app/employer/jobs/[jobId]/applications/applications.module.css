@@ -1,9 +1,9 @@
 .application {
   margin-top: 1rem;
   padding: 1.2rem;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: white;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
 }
 
 .header {
@@ -16,18 +16,18 @@
 
 .header h2 { margin: 0; font-size: 1.35rem; }
 .header p,
-.date { color: var(--ink-soft); font-size: .92rem; }
+.date { color: var(--color-charcoal-soft); font-size: .92rem; }
 
 .header span {
   padding: .2rem .6rem;
-  border-radius: 999px;
-  background: #e6eee8;
-  color: var(--green);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  color: var(--color-forest);
   text-transform: capitalize;
 }
 
 .message { margin-top: 1rem; white-space: pre-wrap; }
 .date { margin-top: .8rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .8rem; }
-.actions button { min-height: 40px; padding: 0 .85rem; border: 1px solid var(--green); border-radius: 7px; background: var(--green); color: white; font-weight: 700; cursor: pointer; }
-.actions form + form button { background: white; color: var(--green); }
+.actions button { min-height: 40px; padding: 0 .85rem; border: 1px solid var(--color-forest); border-radius: var(--radius-md); background: var(--color-forest); color: var(--color-white); font-weight: var(--font-weight-bold); cursor: pointer; }
+.actions form + form button { background: var(--color-white); color: var(--color-forest); }

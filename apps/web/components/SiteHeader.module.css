@@ -24,15 +24,15 @@
 }
 
 .hr {
-  color: var(--clay);
+  color: var(--color-copper);
   font-weight: 800;
   width: 36px;
   height: 36px;
   display: grid;
   place-items: center;
   border-radius: 9px;
-  background: var(--clay);
-  color: var(--green-dark);
+  background: var(--color-copper);
+  color: var(--color-forest-dark);
   font-size: 1.25rem;
   letter-spacing: -0.04em;
   line-height: 1;
@@ -98,12 +98,12 @@
 
 .signIn {
   border: 0;
-  background: var(--clay);
-  color: var(--green-dark);
+  background: var(--color-copper);
+  color: var(--color-forest-dark);
 }
 
 .getStarted {
-  border: 1.5px solid var(--clay);
+  border: 1.5px solid var(--color-copper);
   color: white;
   background: transparent;
 }
@@ -130,7 +130,7 @@
   min-height: 40px;
   padding: 0 0.95rem;
   border-radius: 8px;
-  border: 1.5px solid var(--clay);
+  border: 1.5px solid var(--color-copper);
   color: white;
   background: transparent;
   font-weight: 700;
@@ -149,10 +149,10 @@
   z-index: 20;
   min-width: 250px;
   padding: 0.8rem 0.9rem;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: white;
-  box-shadow: 0 16px 40px rgba(20, 40, 80, 0.12);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
+  box-shadow: var(--shadow-lg);
 }
 
 .menuGroup {
@@ -163,7 +163,7 @@
 }
 
 .menuGroup strong {
-  color: var(--ink-soft);
+  color: var(--color-charcoal-soft);
   font-size: 0.72rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -174,8 +174,8 @@
   padding: 0.35rem 0;
   border: 0;
   background: transparent;
-  color: var(--navy);
-  font-weight: 700;
+  color: var(--color-forest);
+  font-weight: var(--font-weight-bold);
   text-align: left;
   cursor: pointer;
 }

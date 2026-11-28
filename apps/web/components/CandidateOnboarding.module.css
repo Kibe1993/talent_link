@@ -8,9 +8,9 @@
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
-  background: var(--bg-raised);
-  border: 1px solid var(--line);
-  border-radius: 16px;
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
   padding: 1.25rem;
 }
 
@@ -29,8 +29,8 @@
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  font-weight: 700;
-  color: var(--navy);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-forest);
 }
 
 .panel input,
@@ -40,12 +40,12 @@
 .row select {
   min-height: 44px;
   padding: 0.55rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: white;
-  color: var(--ink);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  color: var(--color-charcoal);
   font: inherit;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .panel textarea {
@@ -58,7 +58,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
   padding-top: 0.75rem;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--color-border);
 }
 
 .actions {
@@ -71,30 +71,30 @@
 .add {
   min-height: 44px;
   padding: 0 1rem;
-  border-radius: 10px;
-  border: 1px solid var(--green);
-  background: var(--green);
-  color: white;
-  font-weight: 700;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-forest);
+  background: var(--color-forest);
+  color: var(--color-white);
+  font-weight: var(--font-weight-bold);
   cursor: pointer;
 }
 
 .secondary,
 .add {
-  background: white;
-  color: var(--green);
+  background: var(--color-white);
+  color: var(--color-forest);
 }
 
 .error {
   margin: 0;
-  color: var(--danger);
-  font-weight: 700;
+  color: var(--color-danger);
+  font-weight: var(--font-weight-bold);
 }
 
 .notice {
   margin: 0;
-  color: var(--green);
-  font-weight: 700;
+  color: var(--color-forest);
+  font-weight: var(--font-weight-bold);
 }
 
 .chips {
@@ -106,34 +106,34 @@
 .chips button {
   min-height: 36px;
   padding: 0 0.7rem;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: white;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: var(--color-white);
   cursor: pointer;
 }
 
 .stepTitle {
   margin: 0.5rem 0 0;
-  font-family: var(--font-sans), "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
   font-size: 1.1rem;
-  font-weight: 750;
-  color: var(--navy);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-forest);
   letter-spacing: 0;
 }
 
 .subTitle {
   margin: 0.75rem 0 0;
-  font-family: var(--font-sans), "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
   font-size: 0.95rem;
-  font-weight: 700;
-  color: var(--ink-soft);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-charcoal-soft);
   letter-spacing: 0;
 }
 
 .questionList {
   margin: 0.5rem 0 0;
   padding-left: 1.5rem;
-  color: var(--ink-soft);
+  color: var(--color-charcoal-soft);
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
@@ -150,37 +150,37 @@
   flex-direction: column;
   gap: 0.35rem;
   padding: 1rem;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: white;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
   cursor: pointer;
   text-align: left;
   transition: border-color 0.15s ease;
 }
 
 .reviewCard:hover {
-  border-color: var(--green);
+  border-color: var(--color-forest);
 }
 
 .reviewCard h4 {
   margin: 0;
-  font-family: var(--font-sans), "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
   font-size: 0.95rem;
-  font-weight: 700;
-  color: var(--navy);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-forest);
   letter-spacing: 0;
 }
 
 .reviewCard p {
   margin: 0;
-  color: var(--ink-soft);
+  color: var(--color-charcoal-soft);
   font-size: 0.88rem;
 }
 
 .editLink {
-  color: var(--blue);
+  color: var(--color-sage);
   font-size: 0.82rem;
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
 }
 
 .publishSection {
@@ -189,17 +189,17 @@
   gap: 0.85rem;
   margin-top: 0.5rem;
   padding-top: 1rem;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--color-border);
 }
 
 .publishButton {
   min-height: 48px;
   padding: 0 1.5rem;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 0;
-  background: var(--green);
-  color: white;
-  font-weight: 750;
+  background: var(--color-forest);
+  color: var(--color-white);
+  font-weight: var(--font-weight-bold);
   font-size: 1.05rem;
   cursor: pointer;
 }

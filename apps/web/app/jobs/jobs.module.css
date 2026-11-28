@@ -7,10 +7,11 @@
   min-height: 42px;
   align-items: center;
   padding: 0 .95rem;
-  border-radius: 8px;
-  background: var(--green);
-  color: white;
-  font-weight: 700;
+  border-radius: var(--radius-md);
+  background: var(--color-forest);
+  color: var(--color-white);
+  font-weight: var(--font-weight-bold);
+  text-decoration: none;
 }
 
 .filters {
@@ -20,17 +21,17 @@
   align-items: end;
   margin: 1.5rem 0 .8rem;
   padding: 1rem;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: white;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
 }
 
 .filters label {
   display: grid;
   gap: .35rem;
-  color: var(--ink-soft);
+  color: var(--color-charcoal-soft);
   font-size: .9rem;
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
 }
 
 .filters input,
@@ -38,33 +39,33 @@
   width: 100%;
   min-height: 44px;
   padding: .5rem .7rem;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: white;
-  color: var(--ink);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  color: var(--color-charcoal);
 }
 
 .filters button {
   min-height: 44px;
   padding: 0 1rem;
   border: 0;
-  border-radius: 7px;
-  background: var(--clay);
-  color: var(--green-dark);
-  font-weight: 750;
+  border-radius: var(--radius-md);
+  background: var(--color-copper);
+  color: var(--color-forest-dark);
+  font-weight: var(--font-weight-bold);
   cursor: pointer;
 }
 
 .filters a {
   grid-column: 1 / -1;
-  color: var(--green);
+  color: var(--color-forest);
   font-size: .9rem;
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold);
 }
 
 .resultCount {
   margin: .6rem 0;
-  color: var(--ink-soft);
+  color: var(--color-charcoal-soft);
   font-size: .92rem;
 }
 

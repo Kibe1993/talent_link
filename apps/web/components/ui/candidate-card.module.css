@@ -20,6 +20,37 @@
   align-items: flex-start;
 }
 
+.saveForm {
+  margin: 0;
+}
+
+.saveButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: var(--border-1);
+  border-radius: var(--radius-md);
+  background-color: var(--color-white);
+  color: var(--color-charcoal-soft);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  flex-shrink: 0;
+}
+
+.saveButton:hover {
+  background-color: var(--color-surface-muted);
+  color: var(--color-copper);
+  border-color: var(--color-copper);
+}
+
+.saveButton.saved {
+  color: var(--color-copper);
+  border-color: var(--color-copper);
+  background-color: var(--color-surface-muted);
+}
+
 .identity {
   display: flex;
   flex-direction: column;

@@ -116,7 +116,7 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  color: var(--ink);
+  color: var(--color-charcoal);
   background: var(--bg);
   font-family: var(--font-sans), Inter, "Segoe UI", sans-serif;
   font-size: 1rem;
@@ -133,7 +133,7 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 3px solid var(--blue);
+  outline: 3px solid var(--color-sage);
   outline-offset: 2px;
 }
 

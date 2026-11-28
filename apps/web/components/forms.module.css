@@ -16,8 +16,8 @@
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  font-weight: 700;
-  color: var(--navy);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-forest);
 }
 
 .form .checkbox {
@@ -41,10 +41,10 @@
   width: 100%;
   min-height: 46px;
   padding: 0.55rem 0.7rem;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: white;
-  color: var(--navy);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  color: var(--color-forest);
 }
 
 .form textarea,
@@ -54,8 +54,8 @@
 }
 
 .hint {
-  color: var(--ink-soft);
-  font-weight: 500;
+  color: var(--color-charcoal-soft);
+  font-weight: var(--font-weight-medium);
   font-size: 0.92rem;
 }
 
@@ -70,15 +70,15 @@
   flex-direction: column;
   gap: 0.25rem;
   padding: 0.9rem;
-  border: 1.5px solid var(--line);
-  border-radius: 14px;
-  background: white;
-  font-weight: 500;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
+  font-weight: var(--font-weight-medium);
 }
 
 .role:has(input:checked) {
-  border-color: var(--blue);
-  background: #eef3ef;
+  border-color: var(--color-sage);
+  background: var(--color-surface-muted);
 }
 
 .role input {
@@ -95,10 +95,10 @@
 .submit {
   min-height: 48px;
   border: 0;
-  border-radius: 10px;
-  background: var(--blue);
-  color: white;
-  font-weight: 750;
+  border-radius: var(--radius-md);
+  background: var(--color-forest);
+  color: var(--color-white);
+  font-weight: var(--font-weight-bold);
   cursor: pointer;
 }
 
@@ -109,9 +109,9 @@
 
 .error {
   padding: 0.75rem 0.85rem;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: #fdecec;
-  color: var(--danger);
+  color: var(--color-danger);
 }
 
 .demo {
@@ -119,9 +119,9 @@
   flex-direction: column;
   gap: 0.35rem;
   padding: 0.9rem 1rem;
-  border-radius: 12px;
-  background: #f6f1e8;
-  color: var(--navy);
+  border-radius: var(--radius-lg);
+  background: var(--color-ivory);
+  color: var(--color-forest);
 }
 
 .demo code {
@@ -129,8 +129,8 @@
 }
 
 .link {
-  color: var(--blue);
-  font-weight: 700;
+  color: var(--color-sage);
+  font-weight: var(--font-weight-bold);
 }
 
 @media (max-width: 720px) {
