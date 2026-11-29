@@ -17,12 +17,12 @@ import {
   Clock,
 } from "lucide-react";
 import shell from "@/components/shell.module.css";
+import { DashboardShell, type DashboardNavItem } from "@/components/shared/DashboardShell";
 import styles from "./page.module.css";
 import { requireCandidate } from "@/lib/marketplace/accounts";
 import { getViewer, ownProfile } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { computeCompletion, isStale, daysSinceUpdate } from "@/lib/marketplace/completion";
-import { Sidebar, type SidebarItem } from "@/components/ui/sidebar";
 import { StatTile } from "@/components/ui/stat-tile";
 import { Card } from "@/components/ui/card";
 import { VerificationBadge } from "@/components/ui/verification-badge";
@@ -32,7 +32,7 @@ import type { ProfileStatus, VerificationStatus, PremiumCategory } from "@/lib/m
 
 export const dynamic = "force-dynamic";
 
-const SIDEBAR_ITEMS: SidebarItem[] = [
+const SIDEBAR_ITEMS: DashboardNavItem[] = [
   { href: "/candidate/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/candidate/profile", label: "My Profile", icon: User },
   { href: "/candidate/documents", label: "CV and Documents", icon: FileText },
@@ -43,7 +43,7 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   { href: "/candidate/verification", label: "Verification", icon: ShieldCheck },
   { href: "/candidate/notifications", label: "Notifications", icon: Bell },
   { href: "/account", label: "Settings", icon: Settings },
-  { href: "/account", label: "Logout", icon: LogOut },
+  { href: "/account", label: "Logout", icon: LogOut, pinned: true },
 ];
 
 const STATUS_LABELS: Record<ProfileStatus, string> = {
@@ -76,8 +76,7 @@ export default async function CandidateDashboardPage({ searchParams }: { searchP
     : profile?.profileStatus ?? (profile ? "published" : "draft");
 
   return (
-    <div className={styles.layout}>
-      <Sidebar items={SIDEBAR_ITEMS} title="Candidate" />
+    <DashboardShell items={SIDEBAR_ITEMS} name={viewer!.name}>
       <div className={styles.main}>
         <div className={styles.header}>
           <h1 className={shell.title}>Dashboard</h1>
@@ -91,10 +90,10 @@ export default async function CandidateDashboardPage({ searchParams }: { searchP
         ) : null}
 
         <div className={styles.statsRow}>
-          <StatTile label="Profile completion" value={`${completion}%`} />
-          <StatTile label="Profile views" value={0} />
-          <StatTile label="Applications" value={applications.length} />
-          <StatTile label="Employer interest" value={0} />
+          <StatTile icon={<User size={20} aria-hidden="true" />} label="Profile completion" value={`${completion}%`} />
+          <StatTile icon={<Eye size={20} aria-hidden="true" />} label="Profile views" value={0} />
+          <StatTile icon={<Briefcase size={20} aria-hidden="true" />} label="Applications" value={applications.length} />
+          <StatTile icon={<Bell size={20} aria-hidden="true" />} label="Employer interest" value={0} />
         </div>
 
         <div className={styles.contentGrid}>
@@ -201,7 +200,7 @@ export default async function CandidateDashboardPage({ searchParams }: { searchP
           </Card>
         </div>
       </div>
-    </div>
+    </DashboardShell>
   );
 }
 

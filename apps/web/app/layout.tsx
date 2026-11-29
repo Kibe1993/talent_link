@@ -1,28 +1,40 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { ClerkProvider } from "@clerk/nextjs";
 import { ClientProviders } from "@/components/ClientProviders";
 import { AuthQueryModal } from "@/components/AuthQueryModal";
+import { RouteChrome } from "@/components/RouteChrome";
+import { AuthNavbar } from "@/components/shared/AuthNavbar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { clerkConfigured } from "@/lib/config";
-import { t } from "@/lib/messages";
 import "./globals.css";
 import "react-toastify/dist/ReactToastify.css";
 import "@fontsource-variable/inter";
 
 export const metadata: Metadata = {
-  title: t("meta.title"),
-  description: t("meta.description"),
+  title: {
+    default: "Talent Link | Find talent. Create opportunity.",
+    template: "%s | Talent Link",
+  },
+  description: "Connect skilled professionals, artisans, and employers across Kenya with Talent Link.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#FBF4E9",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const shell = (
-    <>
-      <SiteHeader />
-      <main className="site-main">{children}</main>
-      <SiteFooter />
-    </>
+    <RouteChrome
+      publicHeader={<SiteHeader />}
+      authHeader={<AuthNavbar loginHref="/sign-in" />}
+      publicFooter={<SiteFooter />}
+    >
+      {children}
+    </RouteChrome>
   );
 
   return (

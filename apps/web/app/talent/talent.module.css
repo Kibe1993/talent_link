@@ -16,7 +16,7 @@
 
 .layout {
   display: grid;
-  grid-template-columns: 1fr 320px;
+  grid-template-columns: minmax(0, 1fr) 19rem;
   gap: 1.5rem;
   align-items: flex-start;
 }
@@ -312,7 +312,7 @@
   text-underline-offset: 3px;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .layout {
     grid-template-columns: 1fr;
   }

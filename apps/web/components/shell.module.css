@@ -1,5 +1,5 @@
 .page {
-  width: min(80%, 100% - 2rem);
+  width: min(100% - 2rem, 76rem);
   margin: 0 auto;
   padding: 2.5rem 0 4rem;
   display: flex;

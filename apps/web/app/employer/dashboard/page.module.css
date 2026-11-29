@@ -1,294 +1,51 @@
-.layout {
-  display: flex;
-  gap: 2rem;
-  width: min(92%, 1200px);
-  margin: 0 auto;
-  padding: 2rem 0 4rem;
-  align-items: flex-start;
-}
-
-.main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-
-.header {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.statsRow {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
-  gap: 1rem;
-}
-
-.contentGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  gap: 1rem;
-}
-
-.cardTitle {
-  margin: 0 0 0.75rem;
-  font-size: var(--font-size-lg);
-  color: var(--color-forest);
-}
-
-.accessCard,
-.profileCard,
-.actionsCard,
-.jobsCard,
-.paymentsCard {
-  grid-column: span 1;
-}
-
-.packageInfo {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin-bottom: 0.75rem;
-}
-
-.packageInfo svg {
-  color: var(--color-sage);
-  flex-shrink: 0;
-}
-
-.packageName {
-  margin: 0;
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-forest);
-  text-transform: capitalize;
-}
-
-.packageExpiry {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-soft);
-}
-
-.packageExpiry svg {
-  color: var(--color-text-soft);
-}
-
-.noPackage {
-  margin-bottom: 0.75rem;
-}
-
-.noPackageText {
-  margin: 0 0 0.5rem;
-  color: var(--color-text-soft);
-  font-weight: var(--font-weight-medium);
-}
-
-.pricingLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  color: var(--color-sage);
-  font-weight: var(--font-weight-semibold);
-  font-size: var(--font-size-sm);
-  text-decoration: none;
-}
-
-.pricingLink:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.accessNote {
-  margin: 0;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--color-border);
-  color: var(--color-text-soft);
-  font-size: var(--font-size-xs);
-  line-height: 1.5;
-}
-
-.completionText {
-  margin: 0 0 0.5rem;
-  color: var(--color-text-soft);
-  font-size: var(--font-size-sm);
-}
-
-.completionBar {
-  height: 8px;
-  border-radius: 999px;
-  background: var(--color-surface-muted);
-  overflow: hidden;
-  margin-bottom: 1rem;
-}
-
-.completionFill {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--color-sage);
-  transition: width 0.3s ease;
-}
-
-.updateButton {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.55rem 1rem;
-  border-radius: 10px;
-  background: var(--color-forest);
-  color: var(--color-white);
-  font-weight: var(--font-weight-semibold);
-  font-size: var(--font-size-sm);
-  text-decoration: none;
-  transition: background 0.15s ease;
-}
-
-.updateButton:hover {
-  background: var(--color-forest-dark);
-}
-
-.actionsList {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.actionLink {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.65rem 0.8rem;
-  border-radius: 10px;
-  border: 1px solid var(--color-border);
-  color: var(--color-charcoal);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  text-decoration: none;
-  transition: background 0.15s ease, border-color 0.15s ease;
-}
-
-.actionLink:hover {
-  background: var(--color-surface-muted);
-  border-color: var(--color-sage);
-}
-
-.actionLink svg {
-  color: var(--color-sage);
-  flex-shrink: 0;
-}
-
-.jobsList {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-
-.jobItem {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--color-border);
-  font-size: var(--font-size-sm);
-}
-
-.jobItem:last-child {
-  border-bottom: none;
-}
-
-.jobLink {
-  font-weight: var(--font-weight-medium);
-  color: var(--color-charcoal);
-  text-decoration: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.jobLink:hover {
-  color: var(--color-sage);
-  text-decoration: underline;
-}
-
-.jobDate {
-  color: var(--color-text-soft);
-  font-size: var(--font-size-xs);
-  flex-shrink: 0;
-}
-
-.paymentsList {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-
-.paymentItem {
-  display: grid;
-  grid-template-columns: 1fr auto auto auto;
-  gap: 0.5rem;
-  align-items: center;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--color-border);
-  font-size: var(--font-size-sm);
-}
-
-.paymentItem:last-child {
-  border-bottom: none;
-}
-
-.paymentPlan {
-  font-weight: var(--font-weight-medium);
-  color: var(--color-charcoal);
-  text-transform: capitalize;
-}
-
-.paymentStatus {
-  color: var(--color-sage);
-  font-weight: var(--font-weight-medium);
-}
-
-.paymentAmount {
-  color: var(--color-charcoal);
-}
-
-.paymentDate {
-  color: var(--color-text-soft);
-  font-size: var(--font-size-xs);
-}
-
-.textLink {
-  display: inline-flex;
-  align-items: center;
-  color: var(--color-sage);
-  font-weight: var(--font-weight-semibold);
-  font-size: var(--font-size-sm);
-  text-decoration: none;
-  margin-top: 0.5rem;
-}
-
-.textLink:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-@media (max-width: 768px) {
-  .layout {
-    flex-direction: column;
-    gap: 1rem;
-  }
-}
+.layout { width: 100%; margin: 0; padding: 0; }
+.main { display: flex; width: min(100%, 72rem); min-width: 0; margin-inline: auto; flex-direction: column; gap: 1.5rem; }
+.header { display: flex; flex-direction: column; gap: 0.4rem; }
+.header h1 { font-family: var(--font-serif), Georgia, serif; font-size: clamp(1.9rem, 3vw, 2.5rem); line-height: 1.15; }
+.header p { color: var(--color-text-muted); }
+.statsRow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+.contentGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 1rem; }
+.accessCard, .profileCard, .actionsCard, .jobsCard, .paymentsCard { min-width: 0; }
+.searchCard { display: flex; flex-direction: column; gap: 0.9rem; }
+.searchHeading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.searchHeading .cardTitle { margin: 0; }
+.searchHeading p { color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.searchForm { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(10rem, 1fr) auto; align-items: end; gap: 0.75rem; }
+.searchField { display: flex; min-width: 0; flex-direction: column; gap: 0.4rem; color: var(--color-text-heading); font-size: var(--font-size-xs); font-weight: var(--font-weight-semibold); }
+.searchField input, .searchField select { width: 100%; min-height: 2.75rem; padding: 0.6rem 0.75rem; border: 1px solid var(--color-input-border); border-radius: var(--radius-input); background: var(--color-card); color: var(--color-text-body); font: inherit; font-size: var(--font-size-sm); }
+.searchButton { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: 0.45rem; padding: 0.6rem 1.1rem; border: 0; border-radius: var(--radius-button); background: var(--color-accent); color: var(--color-card); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); cursor: pointer; }
+.searchButton:hover { background: var(--color-accent-hover); }
+.cardTitle { margin: 0 0 1rem; color: var(--color-text-heading); font-family: var(--font-serif), Georgia, serif; font-size: 1.3rem; }
+.packageInfo { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 0.8rem; }
+.packageInfo > svg { flex: none; color: var(--color-primary); }
+.packageName { color: var(--color-text-heading); font-weight: var(--font-weight-semibold); text-transform: capitalize; }
+.packageExpiry { display: flex; align-items: center; gap: 0.35rem; color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.packageExpiry svg { color: var(--color-text-muted); }
+.noPackage { margin-bottom: 0.8rem; }
+.noPackageText { margin-bottom: 0.45rem; color: var(--color-text-muted); font-weight: var(--font-weight-medium); }
+.pricingLink { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--color-primary); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); }
+.pricingLink:hover, .textLink:hover { text-decoration: underline; text-underline-offset: 3px; }
+.accessNote { padding-top: 0.8rem; border-top: 1px solid var(--color-border); color: var(--color-text-muted); font-size: var(--font-size-xs); line-height: 1.55; }
+.completionText { margin: 0 0 0.55rem; color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.completionBar { height: 0.55rem; margin-bottom: 1rem; overflow: hidden; border-radius: var(--radius-pill); background: var(--color-primary-soft); }
+.completionFill { height: 100%; border-radius: inherit; background: var(--color-success); transition: width 0.3s ease; }
+.updateButton { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: 0.45rem; padding: 0.55rem 1rem; border-radius: var(--radius-button); background: var(--color-primary); color: var(--color-card); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); transition: background 0.15s ease, transform 0.15s ease; }
+.updateButton:hover { transform: translateY(-1px); background: var(--color-primary-dark); }
+.actionsList { display: grid; gap: 0.55rem; margin: 0; padding: 0; list-style: none; }
+.actionLink { display: flex; min-height: 2.8rem; align-items: center; gap: 0.65rem; padding: 0.65rem 0.8rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); color: var(--color-text-body); font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); transition: border-color 0.15s ease, background 0.15s ease; }
+.actionLink:hover { border-color: var(--color-primary); background: var(--color-primary-soft); }
+.actionLink svg { flex: none; color: var(--color-primary); }
+.jobsList, .paymentsList { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 0; list-style: none; }
+.jobItem { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.8rem 0; border-bottom: 1px solid var(--color-border); font-size: var(--font-size-sm); }
+.jobItem:last-child, .paymentItem:last-child { border-bottom: 0; }
+.jobLink { overflow: hidden; color: var(--color-text-heading); font-weight: var(--font-weight-semibold); text-overflow: ellipsis; white-space: nowrap; }
+.jobLink:hover { color: var(--color-primary); text-decoration: underline; }
+.jobDate, .paymentDate { flex: none; color: var(--color-text-muted); font-size: var(--font-size-xs); }
+.paymentItem { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 0.65rem; padding: 0.8rem 0; border-bottom: 1px solid var(--color-border); font-size: var(--font-size-sm); }
+.paymentPlan { color: var(--color-text-heading); font-weight: var(--font-weight-semibold); text-transform: capitalize; }
+.paymentStatus { color: var(--color-success); font-weight: var(--font-weight-semibold); text-transform: capitalize; }
+.paymentAmount { color: var(--color-text-body); white-space: nowrap; }
+.textLink { display: inline-flex; margin-top: 0.7rem; color: var(--color-primary); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); }
+@media (max-width: 1023px) { .statsRow { grid-template-columns: repeat(2, minmax(0, 1fr)); } .searchForm { grid-template-columns: repeat(2, minmax(0, 1fr)); } .searchButton { grid-column: 1 / -1; } }
+@media (max-width: 767px) { .contentGrid { grid-template-columns: 1fr; } .searchForm { grid-template-columns: 1fr; } .searchButton { grid-column: auto; } .searchHeading { align-items: flex-start; flex-direction: column; gap: 0.35rem; } .paymentItem { grid-template-columns: minmax(0, 1fr) auto; } .paymentAmount, .paymentDate { grid-column: 2; } }
+@media (prefers-reduced-motion: reduce) { .updateButton, .completionFill, .actionLink { transition: none; } }

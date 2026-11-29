@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Menu, X } from "lucide-react";
+import { Logo } from "@/components/shared/Logo";
 import styles from "./sidebar.module.css";
 
 export type SidebarItem = {
@@ -21,25 +22,66 @@ export type SidebarProps = {
 export function Sidebar({ items, title }: SidebarProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const controls = sidebarRef.current?.querySelectorAll<HTMLElement>("a[href], button:not([disabled])");
+    const firstControl = controls?.[0];
+    const lastControl = controls?.[controls.length - 1];
+    firstControl?.focus();
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMobileOpen(false);
+        toggleRef.current?.focus();
+      } else if (event.key === "Tab" && firstControl && lastControl) {
+        if (event.shiftKey && document.activeElement === firstControl) {
+          event.preventDefault();
+          lastControl.focus();
+        } else if (!event.shiftKey && document.activeElement === lastControl) {
+          event.preventDefault();
+          firstControl.focus();
+        }
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [mobileOpen]);
+
+  function closeMenu() {
+    setMobileOpen(false);
+    toggleRef.current?.focus();
+  }
 
   return (
     <>
       <button
         className={styles.mobileToggle}
-        onClick={() => setMobileOpen(true)}
-        aria-label="Open navigation"
+        ref={toggleRef}
+        onClick={() => setMobileOpen((open) => !open)}
+        aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
+        aria-expanded={mobileOpen}
+        aria-controls="app-sidebar"
       >
         <Menu size={20} />
       </button>
       <aside
+        id="app-sidebar"
+        ref={sidebarRef}
         className={[styles.sidebar, mobileOpen ? styles.mobileOpen : ""].filter(Boolean).join(" ")}
+        role={mobileOpen ? "dialog" : undefined}
+        aria-modal={mobileOpen ? true : undefined}
         aria-label={title ?? "Sidebar navigation"}
       >
+        <div className={styles.brand}><Logo /></div>
         <div className={styles.mobileHeader}>
           {title ? <span className={styles.title}>{title}</span> : null}
           <button
             className={styles.mobileClose}
-            onClick={() => setMobileOpen(false)}
+            onClick={closeMenu}
             aria-label="Close navigation"
           >
             <X size={20} />
@@ -63,7 +105,14 @@ export function Sidebar({ items, title }: SidebarProps) {
           })}
         </nav>
       </aside>
-      {mobileOpen ? <div className={styles.backdrop} onClick={() => setMobileOpen(false)} aria-hidden="true" /> : null}
+      {mobileOpen ? (
+        <button
+          className={styles.backdrop}
+          type="button"
+          aria-label="Close navigation"
+          onClick={closeMenu}
+        />
+      ) : null}
     </>
   );
 }

@@ -17,16 +17,19 @@ export default async function AuthAccountPage({ params }: { params: Promise<{ ac
   if (viewer) {
     redirect(`/auth/${account}/continue`);
   }
-  const title = account === "employer" ? "Hire talent" : "Find work";
+  const title = account === "employer" ? "Register as an employer" : "Create your candidate account";
   const lead =
     account === "employer"
       ? "Continue to create or open an employer account. A subscription is not required to look through public profiles."
       : "Continue to create or open a candidate account. You will add your professional profile next.";
 
   return (
-    <div className={shell.page}>
-      <h1 className={shell.title}>{title}</h1>
-      <p className={shell.lead}>{lead}</p>
+    <div className={`${shell.page} ${styles.authPage}`}>
+      <div className={styles.intro}>
+        <p className={styles.eyebrow}>TALENT LINK / {account === "employer" ? "EMPLOYERS" : "CANDIDATES"}</p>
+        <h1 className={shell.title}>{title}</h1>
+        <p className={shell.lead}>{lead}</p>
+      </div>
       {clerkConfigured ? (
         <div className={styles.clerk}>
           <SignIn
