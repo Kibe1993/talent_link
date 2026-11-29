@@ -1,7 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import Link from "next/link";
 import { ShieldCheck, ShieldX, Users, Building2, FileCheck, CreditCard, ScrollText, Package, Tag } from "lucide-react";
-import { Sidebar } from "@/components/ui/sidebar";
+import { DashboardShell } from "@/components/shared/DashboardShell";
 import { StatTile } from "@/components/ui/stat-tile";
 import { EmptyState } from "@/components/ui/empty-state";
 import { apiUrl, readProblem } from "@/lib/api";
@@ -57,11 +57,15 @@ export default async function AdminPage() {
   }
 
   return (
-    <div className={styles.layout}>
-      <Sidebar items={adminNavItems} title="Admin" />
+    <DashboardShell items={adminNavItems} name="Platform admin" initials="AD">
       <div className={styles.main}>
-        <h1 className={styles.title}>Dashboard</h1>
-        <p className={styles.lead}>Marketplace overview and management.</p>
+        <div className={styles.header}>
+          <div>
+            <p className={styles.eyebrow}>TALENT LINK / ADMINISTRATION</p>
+            <h1 className={styles.title}>Platform overview</h1>
+          </div>
+          <p className={styles.lead}>Monitor marketplace activity and manage platform operations.</p>
+        </div>
         <div className={styles.stats}>
           <StatTile icon={<Users size={20} aria-hidden="true" />} label="Candidates" value="—" />
           <StatTile icon={<Building2 size={20} aria-hidden="true" />} label="Employers" value="—" />
@@ -112,7 +116,7 @@ export default async function AdminPage() {
           <p>Stats will populate when the Go API admin endpoints are available. The dashboard structure is ready.</p>
         </div>
       </div>
-    </div>
+    </DashboardShell>
   );
 }
 

@@ -106,7 +106,7 @@ export default async function TalentPage({
         </div>
 
         <aside className={styles.sideCol}>
-          <Card className={styles.contactCard}>
+          <Card className={`${styles.contactCard} ${person.locked ? styles.lockedContact : styles.unlockedContact}`}>
             {person.locked ? (
               <div className={styles.lockedSection}>
                 <div className={styles.lockedHeader}>

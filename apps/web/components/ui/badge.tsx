@@ -1,8 +1,8 @@
 import { type ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import { Check, Crown, type LucideIcon } from "lucide-react";
 import styles from "./badge.module.css";
 
-export type BadgeTone = "success" | "warning" | "info" | "danger" | "neutral" | "copper";
+export type BadgeTone = "success" | "verified" | "warning" | "info" | "danger" | "neutral" | "copper" | "bronze" | "silver" | "gold";
 
 export type BadgeProps = {
   tone?: BadgeTone;
@@ -15,7 +15,13 @@ export function Badge({ tone = "neutral", children, icon: Icon, className }: Bad
   const classes = [styles.badge, styles[tone], className ?? ""].filter(Boolean).join(" ");
   return (
     <span className={classes}>
-      {Icon ? <Icon size={14} aria-hidden="true" /> : null}
+      {tone === "verified" ? (
+        <Check size={12} aria-hidden="true" />
+      ) : tone === "bronze" || tone === "silver" || tone === "gold" ? (
+        <Crown size={12} aria-hidden="true" />
+      ) : Icon ? (
+        <Icon size={14} aria-hidden="true" />
+      ) : null}
       {children}
     </span>
   );

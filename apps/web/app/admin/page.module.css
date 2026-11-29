@@ -1,141 +1,24 @@
-.page {
-  width: min(90%, 1200px);
-  margin: 0 auto;
-  padding: var(--space-9) 0 var(--space-12);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-
-.title {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: var(--font-size-2xl);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-forest);
-}
-
-.lead {
-  margin: 0;
-  color: var(--color-charcoal-soft);
-  font-size: var(--font-size-md);
-  line-height: var(--line-height-relaxed);
-}
-
-.layout {
-  display: grid;
-  grid-template-columns: 240px 1fr;
-  gap: var(--space-6);
-  align-items: start;
-}
-
-.main {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  min-width: 0;
-}
-
-.stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
-  gap: var(--space-4);
-}
-
-.section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.heading {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-forest);
-}
-
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-  gap: var(--space-4);
-}
-
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-5);
-  background-color: var(--color-white);
-  border: var(--border-1);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  color: var(--color-charcoal);
-  text-decoration: none;
-  transition: box-shadow 0.15s ease, border-color 0.15s ease;
-}
-
-.card:hover {
-  box-shadow: var(--shadow-md);
-  border-color: var(--color-copper);
-}
-
-.card h3 {
-  margin: 0;
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-forest);
-}
-
-.card p {
-  margin: 0;
-  font-size: var(--font-size-sm);
-  color: var(--color-charcoal-soft);
-  line-height: var(--line-height-relaxed);
-}
-
-.notice {
-  padding: var(--space-4) var(--space-5);
-  background-color: var(--color-surface-muted);
-  border-radius: var(--radius-lg);
-  color: var(--color-charcoal-soft);
-  font-size: var(--font-size-sm);
-}
-
-.notice p {
-  margin: 0;
-}
-
-.state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-9) var(--space-5);
-  text-align: center;
-  background-color: var(--color-white);
-  border: var(--border-1);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-sm);
-}
-
-.state h2 {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: var(--font-size-lg);
-  color: var(--color-forest);
-}
-
-.state p {
-  margin: 0;
-  max-width: 60ch;
-  color: var(--color-charcoal-soft);
-  line-height: var(--line-height-relaxed);
-}
-
-@media (max-width: 900px) {
-  .layout {
-    grid-template-columns: 1fr;
-  }
-}
+.page { display: flex; width: min(100% - 2rem, 72rem); min-height: calc(100vh - 4rem); margin: 0 auto; flex-direction: column; justify-content: center; gap: var(--space-6); }
+.title { margin: 0; color: var(--color-text-heading); font-family: var(--font-serif), Georgia, serif; font-size: clamp(2rem, 3vw, 2.6rem); line-height: 1.12; }
+.lead { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-base); line-height: 1.6; }
+.layout { width: 100%; margin: 0; padding: 0; }
+.main { display: flex; width: min(100%, 72rem); min-width: 0; margin-inline: auto; flex-direction: column; gap: var(--space-6); }
+.header { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); }
+.eyebrow { margin: 0 0 0.45rem; color: var(--color-primary); font-size: var(--font-size-xs); font-weight: var(--font-weight-bold); letter-spacing: 0.1em; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
+.section { display: flex; flex-direction: column; gap: var(--space-4); }
+.heading { margin: 0; color: var(--color-text-heading); font-family: var(--font-serif), Georgia, serif; font-size: var(--font-size-xl); }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.card { display: flex; min-height: 10rem; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-card); box-shadow: var(--shadow-card); color: var(--color-text-body); transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease; }
+.card:hover { transform: translateY(-2px); border-color: var(--color-primary); box-shadow: var(--shadow-raised); }
+.card > svg { color: var(--color-primary); }
+.card h3 { margin: 0; color: var(--color-text-heading); font-family: var(--font-serif), Georgia, serif; font-size: var(--font-size-lg); }
+.card p { color: var(--color-text-muted); font-size: var(--font-size-sm); line-height: 1.55; }
+.notice { padding: var(--space-4) var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface-tint); color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.state { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-9) var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-card); box-shadow: var(--shadow-card); text-align: center; }
+.state > svg { color: var(--color-primary); }
+.state h2 { color: var(--color-text-heading); font-family: var(--font-serif), Georgia, serif; font-size: var(--font-size-xl); }
+.state p { max-width: 60ch; color: var(--color-text-muted); line-height: 1.6; }
+@media (max-width: 1023px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .header { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 767px) { .page { width: min(100% - 2rem, 72rem); } .stats, .cards { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } }

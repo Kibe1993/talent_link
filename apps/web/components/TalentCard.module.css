@@ -11,7 +11,7 @@
 }
 
 .card:hover {
-  border-color: #cfc6b8;
+  border-color: var(--color-border);
 }
 
 .top {

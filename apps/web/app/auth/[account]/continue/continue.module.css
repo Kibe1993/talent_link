@@ -1,0 +1,15 @@
+.page { display: grid; width: min(100% - 2rem, 80rem); min-height: calc(100vh - 4rem); grid-template-columns: minmax(17rem, 0.78fr) minmax(0, 1.22fr); gap: clamp(1.25rem, 3vw, 3rem); align-items: stretch; margin: 0 auto; padding: 2rem 0 3rem; }
+.visual { position: sticky; top: 1.5rem; min-height: 36rem; overflow: hidden; border-radius: var(--radius-card); background: var(--color-primary); box-shadow: var(--shadow-raised); }
+.photo { object-fit: cover; object-position: 68% center; }
+.visual::after { position: absolute; inset: 0; content: ""; background: linear-gradient(180deg, transparent 25%, color-mix(in srgb, var(--color-primary-dark) 92%, transparent) 100%); }
+.visualCopy { position: absolute; z-index: 1; right: 1.75rem; bottom: 1.75rem; left: 1.75rem; display: flex; flex-direction: column; gap: 0.65rem; color: var(--color-card); }
+.eyebrow, .formEyebrow { margin: 0; color: var(--color-accent); font-size: var(--font-size-xs); font-weight: var(--font-weight-bold); letter-spacing: 0.12em; }
+.visualCopy h2 { max-width: 16ch; color: var(--color-card); font-family: var(--font-serif), Georgia, serif; font-size: clamp(1.65rem, 2.5vw, 2.5rem); line-height: 1.12; }
+.visualCopy > p:last-child { max-width: 42ch; color: color-mix(in srgb, var(--color-card) 85%, transparent); font-size: var(--font-size-sm); line-height: 1.6; }
+.formPanel { min-width: 0; padding: 0.4rem 0; }
+.intro { display: flex; flex-direction: column; gap: 0.55rem; margin-bottom: 1.25rem; }
+.formEyebrow { color: var(--color-primary); }
+.intro h1 { font-family: var(--font-serif), Georgia, serif; font-size: clamp(1.8rem, 3vw, 2.5rem); }
+.intro > p:last-child { max-width: 58ch; color: var(--color-text-muted); font-size: var(--font-size-sm); line-height: 1.6; }
+@media (max-width: 1023px) { .page { grid-template-columns: minmax(14rem, 0.6fr) minmax(0, 1.4fr); } .visual { min-height: 32rem; } }
+@media (max-width: 767px) { .page { width: min(100% - 1.25rem, 44rem); grid-template-columns: 1fr; padding-top: 1rem; } .visual { position: relative; top: auto; min-height: 16rem; } .photo { object-position: 68% 38%; } .visualCopy { right: 1.2rem; bottom: 1.2rem; left: 1.2rem; } .visualCopy h2 { max-width: 22ch; font-size: 1.55rem; } }

@@ -16,7 +16,7 @@
 
 .layout {
   display: grid;
-  grid-template-columns: 1fr 320px;
+  grid-template-columns: minmax(0, 1fr) 19rem;
   gap: 1.5rem;
   align-items: flex-start;
 }
@@ -292,6 +292,21 @@
   border-color: var(--color-sage);
 }
 
+.profileCard { overflow: hidden; border: 0; border-radius: 20px; background: var(--color-primary); box-shadow: none; }
+.profileCard .name, .profileCard .headline, .profileCard .metaItem { color: var(--color-card); }
+.profileCard .metaItem svg { color: var(--color-accent); }
+.profileCard .ratePill { background: var(--color-accent-soft); color: var(--color-primary); }
+.aboutCard, .detailsCard { border: 0; border-radius: 0; background: transparent; box-shadow: none; padding-inline: 0; }
+.aboutCard .bio:first-letter { color: var(--color-primary); font-family: var(--font-serif), Georgia, serif; font-size: 1.5em; }
+.skillsCard { border: 0; border-radius: 24px; background: var(--color-primary-soft); box-shadow: none; }
+.skill { border: 1px solid color-mix(in srgb, var(--color-primary) 20%, transparent); border-radius: 999px; background: var(--color-card); }
+.contactCard.lockedContact { position: sticky; top: 1rem; overflow: hidden; border: 1px solid rgb(255 255 255 / 70%); border-radius: 20px; background: linear-gradient(145deg, color-mix(in srgb, var(--color-accent-soft) 94%, transparent), color-mix(in srgb, var(--color-accent) 22%, var(--color-card))); box-shadow: var(--shadow-raised); backdrop-filter: blur(12px); }
+.lockedContact .lockedSection { position: relative; z-index: 1; }
+.lockedContact .sectionTitle { color: var(--color-primary); }
+.lockedContact .pricingLink { min-height: 48px; background: var(--color-accent); }
+.lockedContact .pricingLink:hover { background: var(--color-accent-hover); }
+.unlockedContact { border: 1px solid var(--color-border); border-radius: 14px; box-shadow: var(--shadow-sm); }
+
 .contactLink svg {
   color: var(--color-sage);
   flex-shrink: 0;
@@ -312,7 +327,7 @@
   text-underline-offset: 3px;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .layout {
     grid-template-columns: 1fr;
   }

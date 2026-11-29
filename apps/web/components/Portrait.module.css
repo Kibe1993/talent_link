@@ -6,7 +6,7 @@
   color: white;
   font-weight: 750;
   object-fit: cover;
-  background: #1e4b93;
+  background: var(--color-primary-active);
 }
 
 .card {

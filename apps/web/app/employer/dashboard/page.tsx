@@ -18,20 +18,21 @@ import {
 import shell from "@/components/shell.module.css";
 import styles from "./page.module.css";
 import { requireEmployer } from "@/lib/marketplace/accounts";
+import { counties } from "@/lib/marketplace/catalog";
 import { employerReadiness } from "@/lib/marketplace/onboarding";
 import { one } from "@/lib/marketplace/params";
 import { getViewer, listJobs } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
-import { Sidebar, type SidebarItem } from "@/components/ui/sidebar";
+import { DashboardShell, type DashboardNavItem } from "@/components/shared/DashboardShell";
 import { StatTile } from "@/components/ui/stat-tile";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export const dynamic = "force-dynamic";
 
-const SIDEBAR_ITEMS: SidebarItem[] = [
+const SIDEBAR_ITEMS: DashboardNavItem[] = [
   { href: "/employer/dashboard", label: "Overview", icon: LayoutDashboard },
-  { href: "/find-talent", label: "Find Talent", icon: Search },
+  { href: "/employer/search", label: "Search Talent", icon: Search },
   { href: "/employer/saved", label: "Saved Candidates", icon: Bookmark },
   { href: "/employer/unlocked", label: "Unlocked Contacts", icon: KeyRound },
   { href: "/jobs", label: "Job Listings", icon: Briefcase },
@@ -39,7 +40,7 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   { href: "/employer/profile", label: "Company Profile", icon: Building2 },
   { href: "/employer/notifications", label: "Notifications", icon: Bell },
   { href: "/account", label: "Settings", icon: Settings },
-  { href: "/account", label: "Logout", icon: LogOut },
+  { href: "/account", label: "Logout", icon: LogOut, pinned: true },
 ];
 
 export default async function EmployerDashboardPage({
@@ -61,8 +62,7 @@ export default async function EmployerDashboardPage({
   const readiness = employerReadiness(profile ?? { organization: "", county: "", about: "" });
 
   return (
-    <div className={styles.layout}>
-      <Sidebar items={SIDEBAR_ITEMS} title="Employer" />
+    <DashboardShell items={SIDEBAR_ITEMS} name={viewer!.name}>
       <div className={styles.main}>
         <div className={styles.header}>
           <h1 className={shell.title}>Dashboard</h1>
@@ -76,11 +76,32 @@ export default async function EmployerDashboardPage({
         ) : null}
 
         <div className={styles.statsRow}>
-          <StatTile label="Saved candidates" value={savedIds.length} />
-          <StatTile label="Unlocked contacts" value={0} />
-          <StatTile label="Job listings" value={jobs.length} />
-          <StatTile label="Payments" value={payments.length} />
+          <StatTile className={styles.statSolid} icon={<Bookmark size={20} aria-hidden="true" />} label="Saved candidates" value={savedIds.length} trend={{ direction: "up", delta: "Sample" }} />
+          <StatTile className={styles.statTint} icon={<KeyRound size={20} aria-hidden="true" />} label="Unlocked contacts" value={0} trend={{ direction: "up", delta: "Sample" }} />
+          <StatTile className={styles.statOutline} icon={<Briefcase size={20} aria-hidden="true" />} label="Job listings" value={jobs.length} trend={{ direction: "up", delta: "Sample" }} />
+          <StatTile className={styles.statTint} icon={<CreditCard size={20} aria-hidden="true" />} label="Payments" value={payments.length} trend={{ direction: "up", delta: "Sample" }} />
         </div>
+
+        <Card className={styles.searchCard}>
+          <div className={styles.searchHeading}>
+            <h2 className={styles.cardTitle}>Search talent</h2>
+            <p>Find skilled professionals across Kenya.</p>
+          </div>
+          <form action="/employer/search" method="get" className={styles.searchForm}>
+            <label className={styles.searchField}>
+              Skills, role or keywords
+              <input name="q" placeholder="e.g. accountant, plumbing" />
+            </label>
+            <label className={styles.searchField}>
+              County
+              <select name="county" defaultValue="">
+                <option value="">All counties</option>
+                {counties.map((county) => <option key={county}>{county}</option>)}
+              </select>
+            </label>
+            <button className={styles.searchButton} type="submit"><Search size={17} aria-hidden="true" />Search</button>
+          </form>
+        </Card>
 
         <div className={styles.contentGrid}>
           <Card className={styles.accessCard}>
@@ -196,6 +217,6 @@ export default async function EmployerDashboardPage({
           </Card>
         </div>
       </div>
-    </div>
+    </DashboardShell>
   );
 }

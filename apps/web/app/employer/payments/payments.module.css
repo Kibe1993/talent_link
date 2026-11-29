@@ -44,7 +44,7 @@
 }
 
 .status[data-status="paid"] { background: var(--color-surface-muted); color: var(--color-success); }
-.status[data-status="failed"] { background: #f6e7e5; color: var(--color-danger); }
+.status[data-status="failed"] { background: var(--color-danger-soft); color: var(--color-danger); }
 
 .actions {
   display: flex;

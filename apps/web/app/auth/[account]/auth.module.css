@@ -1,16 +1,21 @@
-.clerk {
-  display: flex;
-  justify-content: flex-start;
-}
-
-.fallback {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-}
-
-@media (max-width: 800px) {
-  .fallback {
-    grid-template-columns: 1fr;
-  }
-}
+.authPage { display: grid; width: 100%; max-width: none; min-height: calc(100vh - 4rem); grid-template-columns: minmax(300px, .9fr) minmax(0, 1.1fr); gap: 0; padding: 0; background: var(--color-background); }
+.intro { display: flex; min-height: 100%; flex-direction: column; justify-content: center; gap: 1rem; padding: clamp(2rem, 5vw, 5rem); background: var(--color-primary); color: var(--color-card); }
+.eyebrow { margin: 0; color: var(--color-accent); font-size: var(--font-size-xs); font-weight: var(--font-weight-bold); letter-spacing: .14em; }
+.intro h1 { max-width: 12ch; color: var(--color-card); font-family: var(--font-serif), Georgia, serif; font-size: clamp(2.25rem, 4vw, 3.5rem); line-height: 1.08; }
+.intro > p:last-of-type { max-width: 44ch; color: rgb(255 255 255 / 84%); line-height: 1.7; }
+.benefits { display: flex; flex-direction: column; gap: .7rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.benefits li { display: flex; align-items: flex-start; gap: .8rem; padding: .9rem; border: 1px solid rgb(255 255 255 / 22%); border-radius: 14px; background: rgb(255 255 255 / 9%); backdrop-filter: blur(8px); }
+.benefits li > span { color: var(--color-accent); font-size: .74rem; font-weight: 800; }
+.benefits li div { display: flex; flex-direction: column; gap: .2rem; }
+.benefits strong { color: var(--color-card); font-size: .9rem; }
+.benefits small { color: rgb(255 255 255 / 76%); font-size: .78rem; line-height: 1.5; }
+.formPanel { display: flex; min-width: 0; align-items: center; justify-content: center; padding: clamp(1.5rem, 5vw, 5rem); }
+.clerk { display: flex; width: min(100%, 30rem); justify-content: center; }
+.fallback { display: grid; width: min(100%, 52rem); grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 2rem; }
+.fallback > * { min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.fallback form { display: flex; flex-direction: column; gap: .8rem; }
+.fallback label { display: flex; flex-direction: column; gap: .4rem; color: var(--color-text-heading); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); }
+.fallback input, .fallback select, .fallback textarea { width: 100%; min-height: 2.75rem; padding: .6rem .15rem; border: 0; border-bottom: 1px solid var(--color-input-border); border-radius: 0; background: transparent; color: var(--color-text-body); font: inherit; font-size: var(--font-size-sm); }
+.fallback input:focus, .fallback select:focus, .fallback textarea:focus { border-bottom-color: var(--color-primary); outline: 0; box-shadow: 0 1px 0 var(--color-primary); }
+.fallback button { min-height: 2.75rem; border: 0; border-radius: var(--radius-button); background: var(--color-primary); color: var(--color-card); font-weight: var(--font-weight-semibold); cursor: pointer; }
+@media (max-width: 767px) { .authPage { grid-template-columns: 1fr; } .intro { min-height: auto; padding: 2.5rem 1.5rem; } .benefits { display: grid; grid-template-columns: 1fr; } .formPanel { padding: 2rem 1.25rem 3rem; } .fallback { grid-template-columns: 1fr; gap: 2.25rem; } }

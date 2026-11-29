@@ -124,7 +124,7 @@
 .success {
   padding: var(--space-4);
   border-radius: var(--radius-md);
-  background: #e8f7ef;
+  background: var(--color-success-soft);
   color: var(--color-success);
   font-weight: var(--font-weight-semibold);
 }
@@ -132,7 +132,7 @@
 .error {
   padding: var(--space-4);
   border-radius: var(--radius-md);
-  background: #fdf0f0;
+  background: var(--color-danger-soft);
   color: var(--color-danger);
   font-weight: var(--font-weight-semibold);
 }
@@ -182,12 +182,22 @@
 }
 
 @media (max-width: 640px) {
-  .grid {
-    grid-template-columns: 1fr;
-  }
-
-  .links {
-    flex-direction: column;
-    gap: var(--space-3);
-  }
+  .grid { grid-template-columns: 1fr; }
+  .links { flex-direction: column; gap: var(--space-3); }
 }
+
+.page { width: min(100% - 3rem, 78rem); gap: 1.25rem; padding: 5rem 0; }
+.eyebrow { color: var(--color-primary-active); letter-spacing: .14em; }
+.title { color: var(--color-text-heading); font-size: clamp(2.4rem, 5vw, 3.6rem); }
+.section { padding-top: 2rem; }
+.sectionTitle { font-size: 1.75rem; }
+.grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-items: stretch; gap: 1rem; margin-top: 1rem; }
+.whyPanel { position: relative; min-height: 350px; display: flex; align-items: flex-end; overflow: hidden; margin: 1rem 0; padding: 2rem; border-radius: 20px; background: linear-gradient(90deg, color-mix(in srgb, var(--color-primary-dark) 92%, transparent), color-mix(in srgb, var(--color-primary-dark) 42%, transparent)), url('/hero-handshake.jpg') 36% center / cover; color: var(--color-card); }
+.whyCopy { max-width: 550px; }
+.whyCopy .eyebrow { color: var(--color-accent); }
+.whyCopy h2 { color: var(--color-card); font-family: var(--font-serif), Georgia, serif; font-size: clamp(2rem, 4vw, 3rem); line-height: 1.1; }
+.whyCopy ul { display: flex; flex-direction: column; gap: .75rem; margin: 1.25rem 0 0; padding: 0; list-style: none; }
+.whyCopy li { display: flex; align-items: center; gap: .6rem; color: rgb(255 255 255 / 90%); }
+.whyCopy li svg { flex: none; color: var(--color-accent); }
+.noteSection { border-top: 0; border-radius: 8px; background: var(--color-surface-tint); padding: 1.5rem; }
+@media (max-width: 768px) { .page { width: min(100% - 1.5rem, 48rem); padding: 3rem 0; } .grid { display: flex; margin-right: -1rem; overflow-x: auto; padding: .4rem 1rem 1rem .1rem; scroll-snap-type: x mandatory; } .grid > * { min-width: min(84vw, 350px); scroll-snap-align: start; } .grid > [data-tier="silver"] { transform: none; } .whyPanel { min-height: 390px; padding: 1.25rem; background-position: 30% center; } }

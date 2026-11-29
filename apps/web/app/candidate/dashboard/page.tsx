@@ -17,13 +17,12 @@ import {
   Clock,
 } from "lucide-react";
 import shell from "@/components/shell.module.css";
+import { DashboardShell, type DashboardNavItem } from "@/components/shared/DashboardShell";
 import styles from "./page.module.css";
 import { requireCandidate } from "@/lib/marketplace/accounts";
 import { getViewer, ownProfile } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { computeCompletion, isStale, daysSinceUpdate } from "@/lib/marketplace/completion";
-import { Sidebar, type SidebarItem } from "@/components/ui/sidebar";
-import { StatTile } from "@/components/ui/stat-tile";
 import { Card } from "@/components/ui/card";
 import { VerificationBadge } from "@/components/ui/verification-badge";
 import { PremiumChip } from "@/components/ui/premium-chip";
@@ -32,7 +31,7 @@ import type { ProfileStatus, VerificationStatus, PremiumCategory } from "@/lib/m
 
 export const dynamic = "force-dynamic";
 
-const SIDEBAR_ITEMS: SidebarItem[] = [
+const SIDEBAR_ITEMS: DashboardNavItem[] = [
   { href: "/candidate/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/candidate/profile", label: "My Profile", icon: User },
   { href: "/candidate/documents", label: "CV and Documents", icon: FileText },
@@ -43,7 +42,7 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   { href: "/candidate/verification", label: "Verification", icon: ShieldCheck },
   { href: "/candidate/notifications", label: "Notifications", icon: Bell },
   { href: "/account", label: "Settings", icon: Settings },
-  { href: "/account", label: "Logout", icon: LogOut },
+  { href: "/account", label: "Logout", icon: LogOut, pinned: true },
 ];
 
 const STATUS_LABELS: Record<ProfileStatus, string> = {
@@ -76,8 +75,7 @@ export default async function CandidateDashboardPage({ searchParams }: { searchP
     : profile?.profileStatus ?? (profile ? "published" : "draft");
 
   return (
-    <div className={styles.layout}>
-      <Sidebar items={SIDEBAR_ITEMS} title="Candidate" />
+    <DashboardShell items={SIDEBAR_ITEMS} name={viewer!.name}>
       <div className={styles.main}>
         <div className={styles.header}>
           <h1 className={shell.title}>Dashboard</h1>
@@ -90,26 +88,27 @@ export default async function CandidateDashboardPage({ searchParams }: { searchP
           <p role="status" className={shell.status}>Your application has been submitted.</p>
         ) : null}
 
-        <div className={styles.statsRow}>
-          <StatTile label="Profile completion" value={`${completion}%`} />
-          <StatTile label="Profile views" value={0} />
-          <StatTile label="Applications" value={applications.length} />
-          <StatTile label="Employer interest" value={0} />
+        <div className={styles.statsRow} aria-label="Profile activity">
+          <div className={styles.activityStat}><span>Profile views</span><strong>0</strong></div>
+          <div className={styles.activityStat}><span>Applications</span><strong>{applications.length}</strong></div>
+          <div className={styles.activityStat}><span>Employer interest</span><strong>0</strong></div>
         </div>
 
         <div className={styles.contentGrid}>
           <Card className={styles.completionCard}>
             <h2 className={styles.cardTitle}>Profile completion</h2>
-            <div className={styles.completionBar}>
-              <div className={styles.completionFill} style={{ width: `${completion}%` }} />
+            <div className={styles.completionVisual}>
+              <div className={styles.completionRing} role="img" aria-label={`Profile ${completion}% complete`} style={{ background: `conic-gradient(var(--color-accent) ${completion}%, rgb(255 255 255 / 24%) ${completion}%)` }}>
+                <span>{completion}%</span>
+              </div>
+              <p className={styles.completionText}>
+                {completion === 100
+                  ? "Your profile is complete. Great work!"
+                  : completion >= 70
+                    ? "Your profile is mostly complete. Add the remaining details to maximise visibility."
+                    : "Complete your profile to improve your chances of being found by employers."}
+              </p>
             </div>
-            <p className={styles.completionText}>
-              {completion === 100
-                ? "Your profile is complete. Great work!"
-                : completion >= 70
-                  ? "Your profile is mostly complete. Add the remaining details to maximise visibility."
-                  : "Complete your profile to improve your chances of being found by employers."}
-            </p>
             <Link href="/candidate/profile" className={styles.updateButton}>
               Update Profile
               <ArrowUpRight size={16} aria-hidden="true" />
@@ -201,7 +200,7 @@ export default async function CandidateDashboardPage({ searchParams }: { searchP
           </Card>
         </div>
       </div>
-    </div>
+    </DashboardShell>
   );
 }
 
