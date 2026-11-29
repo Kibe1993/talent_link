@@ -7,7 +7,7 @@ export type EmploymentType = "full-time" | "part-time" | "casual" | "contract" |
 export const employmentTypes: EmploymentType[] = ["full-time", "part-time", "casual", "contract", "internship", "attachment"];
 export type ApplicationStatus = "submitted" | "reviewed" | "declined";
 
-export type PlanId = "monthly" | "annual";
+export type PlanId = "bronze" | "silver" | "gold";
 
 export type MembershipStatus = "active" | "inactive";
 

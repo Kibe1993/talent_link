@@ -6,13 +6,21 @@ function positiveIntegerSetting(name: string, fallback: number, max: number) {
 }
 
 export const planAmounts: Record<PlanId, number> = {
-  monthly: positiveIntegerSetting("EMPLOYER_MONTHLY_AMOUNT_KES", 4999, 100_000_000),
-  annual: positiveIntegerSetting("EMPLOYER_ANNUAL_AMOUNT_KES", 39999, 100_000_000),
+  bronze: positiveIntegerSetting("EMPLOYER_BRONZE_AMOUNT_KES", 1000, 100_000_000),
+  silver: positiveIntegerSetting("EMPLOYER_SILVER_AMOUNT_KES", 2500, 100_000_000),
+  gold: positiveIntegerSetting("EMPLOYER_GOLD_AMOUNT_KES", 5000, 100_000_000),
 };
 
 export const planDays: Record<PlanId, number> = {
-  monthly: positiveIntegerSetting("EMPLOYER_MONTHLY_ACCESS_DAYS", 30, 3650),
-  annual: positiveIntegerSetting("EMPLOYER_ANNUAL_ACCESS_DAYS", 365, 3650),
+  bronze: positiveIntegerSetting("EMPLOYER_BRONZE_ACCESS_DAYS", 30, 3650),
+  silver: positiveIntegerSetting("EMPLOYER_SILVER_ACCESS_DAYS", 90, 3650),
+  gold: positiveIntegerSetting("EMPLOYER_GOLD_ACCESS_DAYS", 180, 3650),
+};
+
+export const planContactUnlockLimit: Record<PlanId, number> = {
+  bronze: 5,
+  silver: 20,
+  gold: -1,
 };
 
 const dayMs = 24 * 60 * 60 * 1000;
@@ -49,7 +57,7 @@ export function isProvider(value: string): value is PaymentProvider {
 }
 
 export function isPlan(value: string): value is PlanId {
-  return value === "monthly" || value === "annual";
+  return value === "bronze" || value === "silver" || value === "gold";
 }
 
 export function settle(payment: Payment, result: "approved" | "declined", paidAt: string): Payment {

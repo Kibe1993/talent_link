@@ -81,7 +81,7 @@ describe("account memberships", () => {
     expect(employer.ok).toBe(false);
     expect(requireCandidate(candidate.ok ? candidate.user : null).ok).toBe(true);
     expect(requireEmployer(candidate.ok ? candidate.user : null).reason).toBe("missing");
-    expect((await market.startPayment(signedIn!, { plan: "monthly", provider: "mpesa", phone: "0712000111" }, "sandbox", "http://localhost")).ok).toBe(false);
+    expect((await market.startPayment(signedIn!, { plan: "bronze", provider: "mpesa", phone: "0712000111" }, "sandbox", "http://localhost")).ok).toBe(false);
   });
 
   it("keeps a second membership explicit and switches without mixing permissions", async () => {

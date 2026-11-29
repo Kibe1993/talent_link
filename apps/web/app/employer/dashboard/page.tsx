@@ -14,6 +14,7 @@ import {
   ArrowUpRight,
   Package,
   Clock,
+  BarChart3,
 } from "lucide-react";
 import shell from "@/components/shell.module.css";
 import styles from "./page.module.css";
@@ -32,6 +33,7 @@ export const dynamic = "force-dynamic";
 
 const SIDEBAR_ITEMS: DashboardNavItem[] = [
   { href: "/employer/dashboard", label: "Overview", icon: LayoutDashboard },
+  { href: "/employer/dashboard/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/employer/search", label: "Search Talent", icon: Search },
   { href: "/employer/saved", label: "Saved Candidates", icon: Bookmark },
   { href: "/employer/unlocked", label: "Unlocked Contacts", icon: KeyRound },
@@ -76,10 +78,10 @@ export default async function EmployerDashboardPage({
         ) : null}
 
         <div className={styles.statsRow}>
-          <StatTile className={styles.statSolid} icon={<Bookmark size={20} aria-hidden="true" />} label="Saved candidates" value={savedIds.length} trend={{ direction: "up", delta: "Sample" }} />
-          <StatTile className={styles.statTint} icon={<KeyRound size={20} aria-hidden="true" />} label="Unlocked contacts" value={0} trend={{ direction: "up", delta: "Sample" }} />
-          <StatTile className={styles.statOutline} icon={<Briefcase size={20} aria-hidden="true" />} label="Job listings" value={jobs.length} trend={{ direction: "up", delta: "Sample" }} />
-          <StatTile className={styles.statTint} icon={<CreditCard size={20} aria-hidden="true" />} label="Payments" value={payments.length} trend={{ direction: "up", delta: "Sample" }} />
+          <StatTile className={styles.statSolid} icon={<Bookmark size={20} aria-hidden="true" />} label="Saved candidates" value={savedIds.length} />
+          <StatTile className={styles.statTint} icon={<KeyRound size={20} aria-hidden="true" />} label="Unlocked contacts" value={0} />
+          <StatTile className={styles.statOutline} icon={<Briefcase size={20} aria-hidden="true" />} label="Job listings" value={jobs.length} />
+          <StatTile className={styles.statTint} icon={<CreditCard size={20} aria-hidden="true" />} label="Payments" value={payments.length} />
         </div>
 
         <Card className={styles.searchCard}>

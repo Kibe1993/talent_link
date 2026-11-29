@@ -239,7 +239,7 @@ describe("marketplace store", () => {
 
     const started = await market.startPayment(
       employer!,
-      { plan: "monthly", provider: "mpesa", phone: "254712000111" },
+      { plan: "bronze", provider: "mpesa", phone: "254712000111" },
       "sandbox",
       "http://localhost:3000",
     );
@@ -265,7 +265,7 @@ describe("marketplace store", () => {
     const firstExpiry = (await market.viewer(employer!.id))?.subscriptionExpiresAt;
     const again = await market.startPayment(
       employer!,
-      { plan: "monthly", provider: "paypal", phone: "" },
+      { plan: "bronze", provider: "paypal", phone: "" },
       "sandbox",
       "http://localhost:3000",
     );

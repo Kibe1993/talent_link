@@ -7,19 +7,21 @@ describe("payment pipeline", () => {
     expect(normalizeKenyaPhone("0712 000 111")).toBe("254712000111");
     expect(normalizeKenyaPhone("+254712000111")).toBe("254712000111");
     expect(normalizeKenyaPhone("07123")).toBeNull();
-    expect(planAmounts.monthly).toBe(4999);
-    expect(planAmounts.annual).toBe(39999);
-    expect(planDays.monthly).toBe(30);
-    expect(planDays.annual).toBe(365);
+    expect(planAmounts.bronze).toBe(1000);
+    expect(planAmounts.silver).toBe(2500);
+    expect(planAmounts.gold).toBe(5000);
+    expect(planDays.bronze).toBe(30);
+    expect(planDays.silver).toBe(90);
+    expect(planDays.gold).toBe(180);
   });
 
   it("does not activate a package until the provider approves", () => {
     const pending: Payment = {
       id: "pay-1",
       userId: "user-employer",
-      plan: "monthly",
+      plan: "bronze",
       provider: "paypal",
-      amount: 4999,
+      amount: 1000,
       currency: "KES",
       phone: null,
       status: "pending",
@@ -36,8 +38,8 @@ describe("payment pipeline", () => {
 
   it("grants contact access only while an active subscription is inside its paid period", () => {
     const start = "2026-01-01T00:00:00.000Z";
-    expect(subscriptionExpiry(start, "monthly")).toBe("2026-01-31T00:00:00.000Z");
-    expect(subscriptionExpiry(start, "annual")).toBe("2027-01-01T00:00:00.000Z");
+    expect(subscriptionExpiry(start, "bronze")).toBe("2026-01-31T00:00:00.000Z");
+    expect(subscriptionExpiry(start, "gold")).toBe("2026-06-30T00:00:00.000Z");
     const active = { status: "active" as const, expiresAt: "2026-02-01T00:00:00.000Z" };
     expect(subscriptionIsActive(active, Date.parse("2026-01-15T00:00:00.000Z"))).toBe(true);
     expect(subscriptionIsActive(active, Date.parse("2026-02-01T00:00:00.000Z"))).toBe(false);

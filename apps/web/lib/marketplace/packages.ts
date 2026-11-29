@@ -1,4 +1,4 @@
-import { planAmounts, planDays } from "./payments";
+import { planAmounts, planContactUnlockLimit, planDays } from "./payments";
 import type { PlanId } from "./types";
 
 export type PackageType = "employer-access" | "candidate-screening";
@@ -19,29 +19,40 @@ export type PackageGroup = {
   packages: Package[];
 };
 
+const packageNames: Record<PlanId, string> = {
+  bronze: "Bronze",
+  silver: "Silver",
+  gold: "Gold",
+};
+
 const employerFeatures: Record<PlanId, string[]> = {
-  monthly: [
-    "Full candidate profile access",
-    "Unlimited contact unlocks",
-    "Saved candidate lists",
-    "Job posting",
+  bronze: [
+    "View basic profiles",
+    "Save candidates",
+    "Contact up to 5",
   ],
-  annual: [
-    "Full candidate profile access",
-    "Unlimited contact unlocks",
-    "Saved candidate lists",
-    "Job posting",
+  silver: [
+    "View detailed profiles",
+    "Save candidates",
+    "Contact up to 20",
     "Priority support",
+  ],
+  gold: [
+    "View detailed profiles",
+    "Save candidates",
+    "Unlimited contacts",
+    "Featured posting",
+    "Dedicated support",
   ],
 };
 
 function envEmployerPackages(): Package[] {
   return (Object.keys(planAmounts) as PlanId[]).map((planId) => ({
     id: `employer-${planId}`,
-    name: planId === "monthly" ? "Monthly Access" : "Annual Access",
+    name: packageNames[planId],
     priceKes: planAmounts[planId],
     accessDurationDays: planDays[planId],
-    contactUnlockLimit: -1,
+    contactUnlockLimit: planContactUnlockLimit[planId],
     permittedFeatures: employerFeatures[planId],
     packageType: "employer-access",
     active: true,

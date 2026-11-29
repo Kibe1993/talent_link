@@ -4,6 +4,8 @@ import { Search } from "lucide-react";
 import { adminNavItems } from "../nav";
 import styles from "../page.module.css";
 
+export const dynamic = "force-dynamic";
+
 export default function AdminCandidatesPage() {
   return (
     <div className={styles.layout}>

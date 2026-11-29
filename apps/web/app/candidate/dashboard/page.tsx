@@ -64,6 +64,7 @@ export default async function CandidateDashboardPage({ searchParams }: { searchP
   const profile = await ownProfile(viewer!);
   const applications = await marketplace.applicationsForCandidate(viewer!.id);
   const params = await searchParams;
+  const shortlistedCount = profile ? await marketplace.shortlistedCountFor(profile.id) : 0;
 
   const completion = computeCompletion(profile);
   const stale = isStale(profile);
@@ -91,7 +92,7 @@ export default async function CandidateDashboardPage({ searchParams }: { searchP
         <div className={styles.statsRow} aria-label="Profile activity">
           <div className={styles.activityStat}><span>Profile views</span><strong>0</strong></div>
           <div className={styles.activityStat}><span>Applications</span><strong>{applications.length}</strong></div>
-          <div className={styles.activityStat}><span>Employer interest</span><strong>0</strong></div>
+          <div className={styles.activityStat}><span>Shortlisted by</span><strong>{shortlistedCount}</strong></div>
         </div>
 
         <div className={styles.contentGrid}>

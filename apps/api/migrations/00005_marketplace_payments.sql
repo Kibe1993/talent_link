@@ -62,28 +62,40 @@ ALTER TABLE entitlements
     ADD CONSTRAINT entitlements_package_id_fk FOREIGN KEY (package_id) REFERENCES packages (id),
     ADD CONSTRAINT entitlements_payment_id_fk FOREIGN KEY (payment_id) REFERENCES payments (id) ON DELETE SET NULL;
 
--- Seed default employer-access packages from current env fallback values.
--- Monthly Access: 4999 KES, 30 days, unlimited contact unlocks.
+-- Seed default employer-access packages: Bronze, Silver, Gold tiers.
+-- Bronze: 1,000 KES, 30 days, 5 contact unlocks.
 INSERT INTO packages (name, description, price_cents, access_duration_days, contact_unlock_limit, permitted_features, package_type)
 VALUES (
-    'Monthly Access',
-    'Full marketplace access for 30 days. One-time payment.',
-    499900,
+    'Bronze',
+    'Entry access for 30 days. One-time payment. Up to 5 contact unlocks.',
+    100000,
     30,
-    -1,
-    ARRAY['Full candidate profile access', 'Unlimited contact unlocks', 'Saved candidate lists', 'Job posting'],
+    5,
+    ARRAY['View basic profiles', 'Save candidates', 'Contact up to 5'],
     'employer-access'
 );
 
--- Annual Access: 39999 KES, 365 days, unlimited contact unlocks, priority support.
+-- Silver: 2,500 KES, 90 days, 20 contact unlocks.
 INSERT INTO packages (name, description, price_cents, access_duration_days, contact_unlock_limit, permitted_features, package_type)
 VALUES (
-    'Annual Access',
-    'Full marketplace access for 365 days. One-time payment. Best value.',
-    3999900,
-    365,
+    'Silver',
+    'Extended access for 90 days. One-time payment. Up to 20 contact unlocks.',
+    250000,
+    90,
+    20,
+    ARRAY['View detailed profiles', 'Save candidates', 'Contact up to 20', 'Priority support'],
+    'employer-access'
+);
+
+-- Gold: 5,000 KES, 180 days, unlimited contact unlocks.
+INSERT INTO packages (name, description, price_cents, access_duration_days, contact_unlock_limit, permitted_features, package_type)
+VALUES (
+    'Gold',
+    'Full access for 180 days. One-time payment. Unlimited contact unlocks. Best value.',
+    500000,
+    180,
     -1,
-    ARRAY['Full candidate profile access', 'Unlimited contact unlocks', 'Saved candidate lists', 'Job posting', 'Priority support'],
+    ARRAY['View detailed profiles', 'Save candidates', 'Unlimited contacts', 'Featured posting', 'Dedicated support'],
     'employer-access'
 );
 

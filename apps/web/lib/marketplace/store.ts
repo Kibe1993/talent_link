@@ -370,6 +370,14 @@ export function openMarketplace(root: string) {
       });
     },
 
+    async shortlistedCountFor(candidateId: string) {
+      return withLock(root, async () => {
+        const db = await load(root);
+        const employerIds = new Set(db.savedCandidates.filter((item) => item.candidateId === candidateId).map((item) => item.employerId));
+        return employerIds.size;
+      });
+    },
+
     async profile(id: string) {
       return withLock(root, async () => {
         const db = await load(root);

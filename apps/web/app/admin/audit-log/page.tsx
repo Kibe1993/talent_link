@@ -4,6 +4,8 @@ import { ScrollText } from "lucide-react";
 import { adminNavItems } from "../nav";
 import styles from "../page.module.css";
 
+export const dynamic = "force-dynamic";
+
 export default function AdminAuditLogPage() {
   return (
     <div className={styles.layout}>

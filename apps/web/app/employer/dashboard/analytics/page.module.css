@@ -1,0 +1,40 @@
+.main { display: flex; width: min(100%, 72rem); min-width: 0; margin-inline: auto; flex-direction: column; gap: 1.5rem; }
+.header { display: flex; flex-direction: column; gap: 0.4rem; }
+.header h1 { font-family: var(--font-serif), Georgia, serif; font-size: clamp(1.9rem, 3vw, 2.5rem); line-height: 1.15; }
+.header p { color: var(--color-text-muted); }
+.section { display: flex; flex-direction: column; gap: 0.75rem; }
+.sectionTitle { margin: 0; color: var(--color-text-heading); font-family: var(--font-serif), Georgia, serif; font-size: 1.3rem; }
+.statsRow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
+.statSolid, .statTint, .statOutline { min-height: 150px; border-radius: 20px; box-shadow: none; }
+.statSolid { border: 0; background: var(--color-primary); }
+.statSolid :global([class*="value"]), .statSolid :global([class*="label"]) { color: var(--color-card); }
+.statSolid :global([class*="icon"]) { background: rgb(217 129 58 / 20%); color: var(--color-accent); }
+.statTint { border: 0; background: var(--color-primary-soft); }
+.statOutline { border: 1.5px solid var(--color-primary); background: transparent; }
+.usageCard { border: 0; border-radius: 20px; background: var(--color-primary-soft); box-shadow: none; }
+.usageGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.usageItem { display: flex; flex-direction: column; gap: 0.3rem; padding: 1rem; border-radius: 12px; background: var(--color-card); }
+.usageItem > svg { color: var(--color-primary); }
+.usageLabel { color: var(--color-text-muted); font-size: var(--font-size-xs); font-weight: var(--font-weight-semibold); text-transform: uppercase; letter-spacing: 0.05em; }
+.usageValue { color: var(--color-text-heading); font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); text-transform: capitalize; }
+.noPackageCard { border: 0; border-radius: 20px; background: var(--color-primary-soft); box-shadow: none; }
+.trendsCard { border: 0; border-radius: 20px; background: var(--color-card); box-shadow: none; }
+.trendsEmpty { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; padding: 2.5rem 1.5rem; text-align: center; }
+.trendsEmpty > svg { color: var(--color-text-muted); }
+.trendsTitle { margin: 0; color: var(--color-text-heading); font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); }
+.trendsText { margin: 0; max-width: 50ch; color: var(--color-text-muted); font-size: var(--font-size-sm); line-height: 1.6; }
+.trendsAction { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.5rem; padding: 0.55rem 1.1rem; border-radius: var(--radius-button); background: var(--color-primary); color: var(--color-card); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); transition: background 0.15s ease; }
+.trendsAction:hover { background: var(--color-primary-dark); }
+.paymentsCard { border-radius: 8px; box-shadow: none; }
+.paymentsList { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 0; list-style: none; }
+.paymentItem { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 0.65rem; padding: 0.8rem 0; border-bottom: 1px solid var(--color-border); font-size: var(--font-size-sm); }
+.paymentItem:last-child { border-bottom: 0; }
+.paymentPlan { color: var(--color-text-heading); font-weight: var(--font-weight-semibold); text-transform: capitalize; }
+.paymentStatus { color: var(--color-success); font-weight: var(--font-weight-semibold); text-transform: capitalize; }
+.paymentAmount { color: var(--color-text-body); white-space: nowrap; }
+.paymentDate { flex: none; color: var(--color-text-muted); font-size: var(--font-size-xs); }
+.backLink { display: flex; }
+.backLink a { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--color-primary); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); }
+.backLink a:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 1023px) { .statsRow { grid-template-columns: repeat(2, minmax(0, 1fr)); } .usageGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 767px) { .statsRow { grid-template-columns: 1fr; } .usageGrid { grid-template-columns: 1fr; } .paymentItem { grid-template-columns: minmax(0, 1fr) auto; } .paymentAmount, .paymentDate { grid-column: 2; } }
