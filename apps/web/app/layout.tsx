@@ -10,7 +10,6 @@ import { t } from "@/lib/messages";
 import "./globals.css";
 import "react-toastify/dist/ReactToastify.css";
 import "@fontsource-variable/inter";
-import "@fontsource-variable/newsreader";
 
 export const metadata: Metadata = {
   title: t("meta.title"),
@@ -36,9 +35,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             signUpFallbackRedirectUrl="/"
             appearance={{
               variables: {
-                colorPrimary: "#1e4d42",
-                colorBackground: "#fffcf8",
-                borderRadius: "0.75rem",
+                colorPrimary: "var(--color-primary)",
+                colorBackground: "var(--color-card)",
+                borderRadius: "var(--radius-input)",
               },
             }}
           >

@@ -1,17 +1,16 @@
 .footer {
-  border-top: 1px solid var(--color-border);
-  background: var(--color-white);
+  background: var(--color-primary);
+  color: color-mix(in srgb, var(--color-card) 72%, transparent);
 }
 
 .inner {
-  width: min(80%, 100% - 2rem);
+  width: min(calc(100% - 2rem), 80rem);
   margin: 0 auto;
   padding: 1.5rem 0 2rem;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 1rem 2rem;
-  color: var(--color-charcoal-soft);
 }
 
 .links {
@@ -21,5 +20,9 @@
 }
 
 .links a:hover {
-  color: var(--color-forest);
+  color: var(--color-card);
+}
+
+.links a:focus-visible {
+  outline-color: var(--color-accent);
 }

@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { Menu, X } from "lucide-react";
+import { ChevronDown, Menu, X } from "lucide-react";
 import styles from "./SiteHeader.module.css";
 
-export function NavLinks({ items, label }: { items: { href: string; label: string }[]; label: string }) {
+export function NavLinks({ items, label }: { items: { href: string; label: string; dropdown?: boolean }[]; label: string }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
 
@@ -20,7 +20,8 @@ export function NavLinks({ items, label }: { items: { href: string; label: strin
           const active = item.href === "/" ? path === "/" : path === item.href || path.startsWith(`${item.href}/`);
           return (
             <Link key={item.href} href={item.href} onClick={() => setOpen(false)} className={active ? styles.active : undefined} aria-current={active ? "page" : undefined}>
-              {item.label}
+              <span>{item.label}</span>
+              {item.dropdown ? <ChevronDown className={styles.navChevron} size={14} aria-hidden="true" /> : null}
             </Link>
           );
         })}

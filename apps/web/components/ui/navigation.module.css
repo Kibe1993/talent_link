@@ -82,7 +82,7 @@
 }
 
 .registerLink:hover {
-  background-color: #b07a45;
+  background-color: var(--color-accent-hover);
 }
 
 .mobileToggle {

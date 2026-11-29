@@ -124,7 +124,7 @@
 .success {
   padding: var(--space-4);
   border-radius: var(--radius-md);
-  background: #e8f7ef;
+  background: var(--color-success-soft);
   color: var(--color-success);
   font-weight: var(--font-weight-semibold);
 }
@@ -132,7 +132,7 @@
 .error {
   padding: var(--space-4);
   border-radius: var(--radius-md);
-  background: #fdf0f0;
+  background: var(--color-danger-soft);
   color: var(--color-danger);
   font-weight: var(--font-weight-semibold);
 }

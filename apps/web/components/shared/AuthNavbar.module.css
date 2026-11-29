@@ -1,0 +1,44 @@
+.bar {
+  background: var(--color-primary);
+}
+
+.inner {
+  display: flex;
+  width: min(calc(100% - 2rem), 80rem);
+  min-height: 4rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-inline: auto;
+}
+
+.prompt {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: color-mix(in srgb, var(--color-card) 76%, transparent);
+  font-size: var(--font-size-sm);
+}
+
+.login {
+  color: var(--color-card);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+  text-decoration-color: var(--color-accent);
+  text-underline-offset: 0.25rem;
+}
+
+.login:hover {
+  color: var(--color-accent-soft);
+}
+
+@media (max-width: 30rem) {
+  .inner {
+    min-height: 3.75rem;
+  }
+
+  .prompt {
+    gap: 0.35rem;
+    font-size: var(--font-size-xs);
+  }
+}
