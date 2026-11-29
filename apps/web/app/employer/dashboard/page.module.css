@@ -54,6 +54,7 @@
 .statSolid { border: 0; background: var(--color-primary); }
 .statSolid :global([class*="value"]), .statSolid :global([class*="label"]) { color: var(--color-card); }
 .statSolid :global([class*="icon"]) { background: rgb(217 129 58 / 20%); color: var(--color-accent); }
+.statSolid :global([class*="trend"]) { background: rgb(255 255 255 / 14%); color: var(--color-card); }
 .statTint { border: 0; background: var(--color-primary-soft); }
 .statOutline { border: 1.5px solid var(--color-primary); background: transparent; }
 .searchCard { border: 0; border-radius: 24px; background: var(--color-accent-soft); box-shadow: none; }

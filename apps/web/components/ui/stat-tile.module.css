@@ -3,5 +3,5 @@
 .icon :global(svg) { width: 1.2rem; height: 1.2rem; }
 .label { order: 2; color: var(--color-text-muted); font-size: var(--font-size-sm); line-height: 1.35; }
 .value { order: 1; color: var(--color-text-heading); font-family: var(--font-serif), Georgia, serif; font-size: 1.8rem; font-weight: var(--font-weight-bold); line-height: 1.05; }
-.trend { order: 3; color: var(--color-success); font-size: var(--font-size-xs); font-weight: var(--font-weight-semibold); }
+.trend { order: 3; width: fit-content; padding: .2rem .45rem; border-radius: var(--radius-pill); background: var(--color-primary-soft); color: var(--color-success); font-size: var(--font-size-xs); font-weight: var(--font-weight-semibold); }
 .trendDown { color: var(--color-danger); }

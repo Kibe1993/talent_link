@@ -76,10 +76,10 @@ export default async function EmployerDashboardPage({
         ) : null}
 
         <div className={styles.statsRow}>
-          <StatTile className={styles.statSolid} icon={<Bookmark size={20} aria-hidden="true" />} label="Saved candidates" value={savedIds.length} />
-          <StatTile className={styles.statTint} icon={<KeyRound size={20} aria-hidden="true" />} label="Unlocked contacts" value={0} />
-          <StatTile className={styles.statOutline} icon={<Briefcase size={20} aria-hidden="true" />} label="Job listings" value={jobs.length} />
-          <StatTile className={styles.statTint} icon={<CreditCard size={20} aria-hidden="true" />} label="Payments" value={payments.length} />
+          <StatTile className={styles.statSolid} icon={<Bookmark size={20} aria-hidden="true" />} label="Saved candidates" value={savedIds.length} trend={{ direction: "up", delta: "Sample" }} />
+          <StatTile className={styles.statTint} icon={<KeyRound size={20} aria-hidden="true" />} label="Unlocked contacts" value={0} trend={{ direction: "up", delta: "Sample" }} />
+          <StatTile className={styles.statOutline} icon={<Briefcase size={20} aria-hidden="true" />} label="Job listings" value={jobs.length} trend={{ direction: "up", delta: "Sample" }} />
+          <StatTile className={styles.statTint} icon={<CreditCard size={20} aria-hidden="true" />} label="Payments" value={payments.length} trend={{ direction: "up", delta: "Sample" }} />
         </div>
 
         <Card className={styles.searchCard}>
