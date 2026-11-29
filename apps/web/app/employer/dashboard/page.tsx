@@ -76,10 +76,10 @@ export default async function EmployerDashboardPage({
         ) : null}
 
         <div className={styles.statsRow}>
-          <StatTile icon={<Bookmark size={20} aria-hidden="true" />} label="Saved candidates" value={savedIds.length} />
-          <StatTile icon={<KeyRound size={20} aria-hidden="true" />} label="Unlocked contacts" value={0} />
-          <StatTile icon={<Briefcase size={20} aria-hidden="true" />} label="Job listings" value={jobs.length} />
-          <StatTile icon={<CreditCard size={20} aria-hidden="true" />} label="Payments" value={payments.length} />
+          <StatTile className={styles.statSolid} icon={<Bookmark size={20} aria-hidden="true" />} label="Saved candidates" value={savedIds.length} />
+          <StatTile className={styles.statTint} icon={<KeyRound size={20} aria-hidden="true" />} label="Unlocked contacts" value={0} />
+          <StatTile className={styles.statOutline} icon={<Briefcase size={20} aria-hidden="true" />} label="Job listings" value={jobs.length} />
+          <StatTile className={styles.statTint} icon={<CreditCard size={20} aria-hidden="true" />} label="Payments" value={payments.length} />
         </div>
 
         <Card className={styles.searchCard}>

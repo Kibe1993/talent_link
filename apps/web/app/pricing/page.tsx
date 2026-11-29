@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AuthLink } from "@/components/AuthLink";
+import { Check } from "lucide-react";
 import { PackageCard } from "@/components/ui/package-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { listPackageGroups } from "@/lib/marketplace/packages";
@@ -64,7 +65,7 @@ export default async function PricingPage({
             <p className={styles.sectionLead}>{labels.lead}</p>
             {hasPackages ? (
               <div className={styles.grid}>
-                {group.packages.map((pkg) => {
+                {group.packages.map((pkg, index) => {
                   const planId = pkg.id.replace("employer-", "");
                   const showCheckout = group.packageType === "employer-access" && isEmployer && paymentsAvailable;
                   const footer = showCheckout ? (
@@ -96,6 +97,7 @@ export default async function PricingPage({
                       oneTimeMessage={ONE_TIME_MESSAGE}
                       footer={footer}
                       current={viewer?.plan === planId}
+                      visualTier={index === 0 ? "bronze" : index === 1 ? "silver" : index === 2 ? "gold" : undefined}
                     />
                   );
                 })}
@@ -124,6 +126,18 @@ export default async function PricingPage({
           </section>
         );
       })}
+
+      <section className={styles.whyPanel}>
+        <div className={styles.whyCopy}>
+          <p className={styles.eyebrow}>Why choose Talent Link?</p>
+          <h2>Connections that move work forward.</h2>
+          <ul>
+            <li><Check size={17} aria-hidden="true" /> Reach skilled people across Kenya</li>
+            <li><Check size={17} aria-hidden="true" /> Clear, one-time access packages</li>
+            <li><Check size={17} aria-hidden="true" /> A trusted way to make the right connection</li>
+          </ul>
+        </div>
+      </section>
 
       <section className={styles.noteSection}>
         <h2 className={styles.sectionTitle}>Important notes</h2>

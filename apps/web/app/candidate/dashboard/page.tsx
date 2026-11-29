@@ -23,7 +23,6 @@ import { requireCandidate } from "@/lib/marketplace/accounts";
 import { getViewer, ownProfile } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { computeCompletion, isStale, daysSinceUpdate } from "@/lib/marketplace/completion";
-import { StatTile } from "@/components/ui/stat-tile";
 import { Card } from "@/components/ui/card";
 import { VerificationBadge } from "@/components/ui/verification-badge";
 import { PremiumChip } from "@/components/ui/premium-chip";
@@ -89,26 +88,27 @@ export default async function CandidateDashboardPage({ searchParams }: { searchP
           <p role="status" className={shell.status}>Your application has been submitted.</p>
         ) : null}
 
-        <div className={styles.statsRow}>
-          <StatTile icon={<User size={20} aria-hidden="true" />} label="Profile completion" value={`${completion}%`} />
-          <StatTile icon={<Eye size={20} aria-hidden="true" />} label="Profile views" value={0} />
-          <StatTile icon={<Briefcase size={20} aria-hidden="true" />} label="Applications" value={applications.length} />
-          <StatTile icon={<Bell size={20} aria-hidden="true" />} label="Employer interest" value={0} />
+        <div className={styles.statsRow} aria-label="Profile activity">
+          <div className={styles.activityStat}><span>Profile views</span><strong>0</strong></div>
+          <div className={styles.activityStat}><span>Applications</span><strong>{applications.length}</strong></div>
+          <div className={styles.activityStat}><span>Employer interest</span><strong>0</strong></div>
         </div>
 
         <div className={styles.contentGrid}>
           <Card className={styles.completionCard}>
             <h2 className={styles.cardTitle}>Profile completion</h2>
-            <div className={styles.completionBar}>
-              <div className={styles.completionFill} style={{ width: `${completion}%` }} />
+            <div className={styles.completionVisual}>
+              <div className={styles.completionRing} role="img" aria-label={`Profile ${completion}% complete`} style={{ background: `conic-gradient(var(--color-accent) ${completion}%, rgb(255 255 255 / 24%) ${completion}%)` }}>
+                <span>{completion}%</span>
+              </div>
+              <p className={styles.completionText}>
+                {completion === 100
+                  ? "Your profile is complete. Great work!"
+                  : completion >= 70
+                    ? "Your profile is mostly complete. Add the remaining details to maximise visibility."
+                    : "Complete your profile to improve your chances of being found by employers."}
+              </p>
             </div>
-            <p className={styles.completionText}>
-              {completion === 100
-                ? "Your profile is complete. Great work!"
-                : completion >= 70
-                  ? "Your profile is mostly complete. Add the remaining details to maximise visibility."
-                  : "Complete your profile to improve your chances of being found by employers."}
-            </p>
             <Link href="/candidate/profile" className={styles.updateButton}>
               Update Profile
               <ArrowUpRight size={16} aria-hidden="true" />

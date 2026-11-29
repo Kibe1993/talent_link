@@ -29,7 +29,13 @@ export default async function AuthAccountPage({ params }: { params: Promise<{ ac
         <p className={styles.eyebrow}>TALENT LINK / {account === "employer" ? "EMPLOYERS" : "CANDIDATES"}</p>
         <h1 className={shell.title}>{title}</h1>
         <p className={shell.lead}>{lead}</p>
+        <ul className={styles.benefits}>
+          <li><span>01</span><div><strong>Trusted connections</strong><small>Meet verified professionals and employers.</small></div></li>
+          <li><span>02</span><div><strong>Built for Kenya</strong><small>Discover opportunities across all 47 counties.</small></div></li>
+          <li><span>03</span><div><strong>One profile, more possibilities</strong><small>Showcase your skills and move forward.</small></div></li>
+        </ul>
       </div>
+      <div className={styles.formPanel}>
       {clerkConfigured ? (
         <div className={styles.clerk}>
           <SignIn
@@ -48,6 +54,7 @@ export default async function AuthAccountPage({ params }: { params: Promise<{ ac
           <RegisterForm role={account} />
         </div>
       )}
+      </div>
     </div>
   );
 }

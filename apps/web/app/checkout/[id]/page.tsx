@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import shell from "@/components/shell.module.css";
+import { CheckCircle2 } from "lucide-react";
 import { completeSandbox } from "@/lib/marketplace/actions";
 import { one } from "@/lib/marketplace/params";
 import { getViewer } from "@/lib/marketplace/queries";
@@ -31,14 +32,22 @@ export default async function CheckoutPage({
   const paymentUnavailable = process.env.NODE_ENV === "production" && !payment.providerRef && payment.status === "pending";
 
   return (
-    <div className={shell.page}>
-      <h1 className={shell.title}>{t("checkout.title")}</h1>
+    <div className={`${shell.page} ${styles.page}`}>
+      <h1 className={shell.title}>{payment.status === "paid" ? "Payment complete" : t("checkout.title")}</h1>
       <p className={shell.lead}>
         {payment.provider === "paypal" ? t("checkout.paypal") : t("checkout.mpesa")} · Ksh {payment.amount.toLocaleString("en-KE")} · {payment.plan}
       </p>
       {one(query.error) === "1" ? <p className={shell.panel}>{t("checkout.failed")}</p> : null}
       {payment.status === "paid" ? (
-        <p className={shell.status}>{t("checkout.paid")}</p>
+        <section className={styles.success} role="status">
+          <span className={styles.successIcon}><CheckCircle2 size={42} aria-hidden="true" /></span>
+          <h2>{t("checkout.paid")}</h2>
+          <p>Your payment has been received. Your employer access is ready.</p>
+          <div className={styles.successActions}>
+            <Link href="/hire" className={styles.primaryAction}>{t("account.hire")}</Link>
+            <Link href="/employer/dashboard" className={styles.secondaryAction}>Go to dashboard</Link>
+          </div>
+        </section>
       ) : sandbox ? (
         <div className={shell.panel}>
           <p>{t("checkout.sandbox")}</p>
@@ -57,7 +66,6 @@ export default async function CheckoutPage({
           <Link href={`/checkout/${payment.id}`}>{t("checkout.refresh")}</Link>
         </div>
       )}
-      {payment.status === "paid" ? <Link href="/hire">{t("account.hire")}</Link> : null}
     </div>
   );
 }

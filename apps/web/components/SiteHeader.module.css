@@ -3,6 +3,20 @@
   top: 0;
   z-index: 30;
   background: var(--color-primary);
+  box-shadow: 0 8px 24px rgb(12 46 33 / 12%);
+  transition: background .2s ease, box-shadow .2s ease;
+}
+
+:global(.home-header) .bar {
+  position: fixed;
+  inset: 0 0 auto;
+  background: transparent;
+  box-shadow: none;
+}
+
+:global(.home-header.is-scrolled) .bar {
+  background: var(--color-primary);
+  box-shadow: 0 8px 24px rgb(12 46 33 / 20%);
 }
 
 .inner {

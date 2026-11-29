@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 
 export function RouteChrome({
@@ -15,6 +16,21 @@ export function RouteChrome({
   children: ReactNode;
 }) {
   const pathname = usePathname() ?? "/";
+  const [scrolled, setScrolled] = useState(false);
+  const isHome = pathname === "/";
+
+  useEffect(() => {
+    if (!isHome) return;
+
+    const updateScroll = () => setScrolled(window.scrollY > 40);
+    const frame = window.requestAnimationFrame(updateScroll);
+    window.addEventListener("scroll", updateScroll, { passive: true });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", updateScroll);
+    };
+  }, [isHome]);
+
   const dashboardRoute =
     pathname === "/candidate/dashboard" ||
     pathname === "/employer/dashboard" ||
@@ -24,7 +40,7 @@ export function RouteChrome({
 
   return (
     <>
-      {dashboardRoute ? null : authRoute ? authHeader : publicHeader}
+      {dashboardRoute ? null : authRoute ? authHeader : isHome ? <div className={scrolled ? "home-header is-scrolled" : "home-header"}>{publicHeader}</div> : publicHeader}
       <main className="site-main">{children}</main>
       {dashboardRoute || authRoute ? null : publicFooter}
     </>

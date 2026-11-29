@@ -51,6 +51,7 @@ export default async function EmployerSearchPage({
   const people = await searchTalent(filterValues);
   const savedIds = new Set(await marketplace.savedCandidateIdsFor(viewer!.id));
   const hasActiveFilters = Object.values(filterValues).some(Boolean);
+  const listView = one(params.view) === "list";
 
   return (
     <DashboardShell items={NAV_ITEMS} name={viewer!.name}>
@@ -64,11 +65,15 @@ export default async function EmployerSearchPage({
           </p>
         </div>
 
-        <p className={styles.count}>
-          {people.length === 1
-            ? "1 candidate found"
-            : `${people.length} candidates found`}
-        </p>
+        <div className={styles.resultsToolbar}>
+          <p className={styles.count}>
+            {people.length === 1 ? "1 candidate found" : `${people.length} candidates found`}
+          </p>
+          <div className={styles.viewToggle} aria-label="Results view">
+            <Link href={`/employer/search?${new URLSearchParams({ ...filterValues, view: "grid" })}`} aria-current={!listView ? "page" : undefined} className={!listView ? styles.viewActive : undefined}>Grid</Link>
+            <Link href={`/employer/search?${new URLSearchParams({ ...filterValues, view: "list" })}`} aria-current={listView ? "page" : undefined} className={listView ? styles.viewActive : undefined}>List</Link>
+          </div>
+        </div>
 
         {people.length === 0 ? (
           <div className={styles.emptyState}>
@@ -88,14 +93,16 @@ export default async function EmployerSearchPage({
             ) : null}
           </div>
         ) : (
-          <div className={styles.grid}>
-            {people.map((person) => (
-              <CandidateCard
-                key={person.id}
-                person={person}
-                href={`/employer/candidates/${person.id}`}
-                saved={savedIds.has(person.id)}
-              />
+          <div className={listView ? styles.listGrid : styles.grid}>
+            {people.map((person, index) => (
+              <div key={person.id} className={index % 4 === 3 ? styles.featuredResult : undefined}>
+                {index % 4 === 3 ? <span className={styles.topMatch}>Top Match</span> : null}
+                <CandidateCard
+                  person={person}
+                  href={`/employer/candidates/${person.id}`}
+                  saved={savedIds.has(person.id)}
+                />
+              </div>
             ))}
           </div>
         )}
