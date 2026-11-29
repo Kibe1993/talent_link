@@ -1,15 +1,18 @@
+import type { ReactNode } from "react";
 import styles from "./stat-tile.module.css";
 
 export type StatTileProps = {
   label: string;
   value: number | string;
+  icon?: ReactNode;
   trend?: { direction: "up" | "down"; delta: string };
 };
 
-export function StatTile({ label, value, trend }: StatTileProps) {
+export function StatTile({ label, value, icon, trend }: StatTileProps) {
   const displayValue = typeof value === "number" ? value.toString() : value;
   return (
     <div className={styles.tile}>
+      {icon ? <span className={styles.icon}>{icon}</span> : null}
       <span className={styles.label}>{label}</span>
       <span className={styles.value}>{displayValue}</span>
       {trend ? (

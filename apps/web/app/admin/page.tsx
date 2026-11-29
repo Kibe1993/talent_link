@@ -1,18 +1,40 @@
 import { auth } from "@clerk/nextjs/server";
-import { ShieldCheck, ShieldX } from "lucide-react";
-import shell from "@/components/shell.module.css";
+import Link from "next/link";
+import { ShieldCheck, ShieldX, Users, Building2, FileCheck, CreditCard, ScrollText, Package, Tag } from "lucide-react";
+import { Sidebar } from "@/components/ui/sidebar";
+import { StatTile } from "@/components/ui/stat-tile";
+import { EmptyState } from "@/components/ui/empty-state";
 import { apiUrl, readProblem } from "@/lib/api";
 import { clerkConfigured } from "@/lib/config";
+import { adminNavItems } from "./nav";
+import styles from "./page.module.css";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {
   if (!clerkConfigured) {
-    return <div className={shell.page}><h1 className={shell.title}>Administration</h1><p className={shell.note}>Clerk and the Go API must be configured before administrator access can be checked.</p></div>;
+    return (
+      <div className={styles.page}>
+        <h1 className={styles.title}>Administration</h1>
+        <EmptyState
+          title="Authentication not configured"
+          description="Clerk and the Go API must be configured before administrator access can be checked."
+        />
+      </div>
+    );
   }
+
   const { getToken } = await auth();
   const token = await getToken();
-  if (!token) return <AdminState allowed={false} message="Sign in to check administrator access." />;
+  if (!token) {
+    return (
+      <div className={styles.page}>
+        <h1 className={styles.title}>Administration</h1>
+        <AdminState allowed={false} message="Sign in to check administrator access." />
+      </div>
+    );
+  }
+
   let allowed = false;
   let message = "The Go API could not be reached. Administrator access was not granted.";
   try {
@@ -22,21 +44,85 @@ export default async function AdminPage() {
       message = problem?.status === 403 ? "This account does not have the administrator role." : problem?.detail ?? "Administrator access could not be checked.";
     } else {
       allowed = true;
-      message = "Administrator access is confirmed. Marketplace management screens are not implemented yet; the current Go API only exposes the access check.";
     }
   } catch { /* Keep the fail-closed message. */ }
-  return <AdminState allowed={allowed} message={message} />;
+
+  if (!allowed) {
+    return (
+      <div className={styles.page}>
+        <h1 className={styles.title}>Administration</h1>
+        <AdminState allowed={false} message={message} />
+      </div>
+    );
+  }
+
+  return (
+    <div className={styles.layout}>
+      <Sidebar items={adminNavItems} title="Admin" />
+      <div className={styles.main}>
+        <h1 className={styles.title}>Dashboard</h1>
+        <p className={styles.lead}>Marketplace overview and management.</p>
+        <div className={styles.stats}>
+          <StatTile icon={<Users size={20} aria-hidden="true" />} label="Candidates" value="—" />
+          <StatTile icon={<Building2 size={20} aria-hidden="true" />} label="Employers" value="—" />
+          <StatTile icon={<FileCheck size={20} aria-hidden="true" />} label="Pending verifications" value="—" />
+          <StatTile icon={<CreditCard size={20} aria-hidden="true" />} label="Payments" value="—" />
+        </div>
+        <div className={styles.section}>
+          <h2 className={styles.heading}>Management</h2>
+          <div className={styles.cards}>
+            <Link className={styles.card} href="/admin/candidates">
+              <Users size={22} aria-hidden="true" />
+              <h3>Candidates</h3>
+              <p>Search, review documents, verify, manage premium.</p>
+            </Link>
+            <Link className={styles.card} href="/admin/employers">
+              <Building2 size={22} aria-hidden="true" />
+              <h3>Employers</h3>
+              <p>View payment history, suspend or restore accounts.</p>
+            </Link>
+            <Link className={styles.card} href="/admin/verification">
+              <FileCheck size={22} aria-hidden="true" />
+              <h3>Verification queue</h3>
+              <p>Review pending verification submissions.</p>
+            </Link>
+            <Link className={styles.card} href="/admin/payments">
+              <CreditCard size={22} aria-hidden="true" />
+              <h3>Payments</h3>
+              <p>All platform payments and reconciliation.</p>
+            </Link>
+            <Link className={styles.card} href="/admin/packages">
+              <Package size={22} aria-hidden="true" />
+              <h3>Packages</h3>
+              <p>Manage pricing packages and features.</p>
+            </Link>
+            <Link className={styles.card} href="/admin/categories">
+              <Tag size={22} aria-hidden="true" />
+              <h3>Categories</h3>
+              <p>Manage industries and occupations.</p>
+            </Link>
+            <Link className={styles.card} href="/admin/audit-log">
+              <ScrollText size={22} aria-hidden="true" />
+              <h3>Audit log</h3>
+              <p>Immutable record of all admin actions.</p>
+            </Link>
+          </div>
+        </div>
+        <div className={styles.notice}>
+          <p>Stats will populate when the Go API admin endpoints are available. The dashboard structure is ready.</p>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function AdminState({ allowed, message }: { allowed: boolean; message: string }) {
   const Icon = allowed ? ShieldCheck : ShieldX;
   return (
-    <div className={shell.page}>
-      <h1 className={shell.title}>Administration</h1>
-      <section className={shell.panel}>
-        <h2><Icon size={22} aria-hidden="true" /> {allowed ? "Access confirmed" : "Access unavailable"}</h2>
-        <p role={allowed ? "status" : "alert"}>{message}</p>
-      </section>
+    <div className={styles.state}>
+      <Icon size={28} aria-hidden="true" />
+      <h2>{allowed ? "Access confirmed" : "Access unavailable"}</h2>
+      <p role={allowed ? "status" : "alert"}>{message}</p>
     </div>
   );
 }
