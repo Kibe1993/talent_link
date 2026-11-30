@@ -24,40 +24,34 @@ export function AccountMenu({
     );
   }
 
+  const dashboardHref = viewer.isAdmin
+    ? "/admin"
+    : viewer.role === "employer"
+      ? "/employer/dashboard"
+      : "/candidate/dashboard";
+
+  const dashboardLabel = viewer.isAdmin
+    ? t("nav.admin")
+    : t("nav.dashboard");
+
   return (
-    <details className={styles.menu}>
-      <summary>
-        {viewer.role === "employer"
-          ? t("nav.asEmployer")
-          : viewer.role === "candidate"
-            ? t("nav.asCandidate")
-            : t("nav.accounts")}
-      </summary>
-      <div className={styles.menuPanel}>
-        <SignedIn viewer={viewer} clerk={clerk} />
-      </div>
-    </details>
+    <div className={styles.actions}>
+      <Link className={styles.dashboard} href={dashboardHref}>
+        {dashboardLabel}
+      </Link>
+      {!clerk ? (
+        <details className={styles.menu}>
+          <summary>{viewer.name}</summary>
+          <div className={styles.menuPanel}>
+            <SignedIn viewer={viewer} />
+          </div>
+        </details>
+      ) : null}
+    </div>
   );
 }
 
-function SignedOut() {
-  return (
-    <>
-      <div className={styles.menuGroup}>
-        <strong>{t("nav.forCandidates")}</strong>
-        <Link href="/sign-in/candidate">{t("nav.candidateSignIn")}</Link>
-        <Link href="/get-started/candidate">{t("nav.joinCandidate")}</Link>
-      </div>
-      <div className={styles.menuGroup}>
-        <strong>{t("nav.forEmployers")}</strong>
-        <Link href="/sign-in/employer">{t("nav.employerSignIn")}</Link>
-        <Link href="/get-started/employer">{t("nav.joinEmployer")}</Link>
-      </div>
-    </>
-  );
-}
-
-function SignedIn({ viewer, clerk }: { viewer: Viewer; clerk: boolean }) {
+function SignedIn({ viewer }: { viewer: Viewer }) {
   const other = viewer.memberships.find((account) => account !== viewer.role);
   return (
     <>
@@ -85,11 +79,9 @@ function SignedIn({ viewer, clerk }: { viewer: Viewer; clerk: boolean }) {
           </button>
         </form>
       ) : null}
-      {clerk ? null : (
-        <form action={signOut}>
-          <button type="submit">{t("nav.signOut")}</button>
-        </form>
-      )}
+      <form action={signOut}>
+        <button type="submit">{t("nav.signOut")}</button>
+      </form>
     </>
   );
 }

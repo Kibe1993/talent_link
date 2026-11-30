@@ -22,14 +22,23 @@ export async function getViewer(): Promise<Viewer | null> {
     const clerkUser = await currentUser();
     const email = clerkUser?.primaryEmailAddress?.emailAddress ?? clerkUser?.emailAddresses[0]?.emailAddress ?? "";
     const name = clerkUser?.fullName || clerkUser?.firstName || email;
-    return marketplace.syncClerk({ clerkId: userId, email, name });
+    const viewer = await marketplace.syncClerk({ clerkId: userId, email, name });
+    if (!viewer) {
+      return null;
+    }
+    const isAdmin = (clerkUser?.publicMetadata as Record<string, unknown> | undefined)?.role === "admin";
+    return { ...viewer, isAdmin };
   }
 
   const userId = await readSessionUserId();
   if (!userId) {
     return null;
   }
-  return marketplace.viewer(userId);
+  const viewer = await marketplace.viewer(userId);
+  if (!viewer) {
+    return null;
+  }
+  return { ...viewer, isAdmin: false };
 }
 
 export async function searchTalent(query: TalentQuery) {

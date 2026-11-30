@@ -32,7 +32,8 @@
     "candidateDashboard": "Candidate dashboard",
     "employerDashboard": "Employer dashboard",
     "switchCandidate": "Switch to candidate",
-    "switchEmployer": "Switch to employer"
+    "switchEmployer": "Switch to employer",
+    "admin": "Admin"
   },
   "home": {
     "heroTitle": "The right talent.",

@@ -14,6 +14,7 @@ function mkViewer(partial: Partial<Viewer> & Pick<Viewer, "role" | "subscribed">
     subscribed: partial.subscribed,
     plan: partial.plan ?? null,
     subscriptionExpiresAt: null,
+    isAdmin: partial.isAdmin ?? false,
   };
 }
 

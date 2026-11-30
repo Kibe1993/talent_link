@@ -122,6 +122,7 @@ function toViewer(user: Database["users"][number], db: Database, now = Date.now(
     subscribed: Boolean(live),
     plan: live?.plan ?? null,
     subscriptionExpiresAt: live?.expiresAt ?? null,
+    isAdmin: false,
   };
 }
 

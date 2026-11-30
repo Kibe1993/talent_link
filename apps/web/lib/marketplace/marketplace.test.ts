@@ -26,6 +26,7 @@ function viewer(partial: Partial<Viewer> & Pick<Viewer, "role" | "subscribed">):
     subscribed: partial.subscribed,
     plan: partial.plan ?? null,
     subscriptionExpiresAt: partial.subscriptionExpiresAt ?? null,
+    isAdmin: partial.isAdmin ?? false,
   };
 }
 

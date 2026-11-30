@@ -44,6 +44,7 @@ export type Viewer = SessionUser & {
   subscribed: boolean;
   plan: PlanId | null;
   subscriptionExpiresAt: string | null;
+  isAdmin: boolean;
 };
 
 export type SkillLevel = "" | "beginner" | "intermediate" | "advanced" | "expert";

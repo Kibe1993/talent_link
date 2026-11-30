@@ -84,6 +84,7 @@
 .signIn,
 .getStarted,
 .account,
+.dashboard,
 .signOut {
   display: inline-flex;
   align-items: center;
@@ -120,6 +121,18 @@
 .account {
   color: var(--color-card);
   font-weight: var(--font-weight-semibold);
+}
+
+.dashboard {
+  border: 1px solid var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-card);
+  text-decoration: none;
+}
+
+.dashboard:hover {
+  border-color: var(--color-accent-hover);
+  background: var(--color-accent-hover);
 }
 
 .signOut {
