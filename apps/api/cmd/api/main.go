@@ -18,6 +18,7 @@ import (
 	"hrassistant/api/internal/counties"
 	db "hrassistant/api/internal/db/sqlc"
 	"hrassistant/api/internal/httpapi"
+	"hrassistant/api/internal/marketplace"
 	"hrassistant/api/internal/users"
 )
 
@@ -56,6 +57,18 @@ func run() error {
 
 	queries := db.New(pool)
 	userService := users.NewService(users.NewPostgres(pool, queries))
+	marketplaceRepo := marketplace.NewPostgres(queries)
+	packagesService := marketplace.NewPackagesService(marketplaceRepo)
+	eventsService := marketplace.NewEventsService(marketplaceRepo)
+	employersService := marketplace.NewEmployersService(marketplaceRepo, eventsService)
+	candidatesService := marketplace.NewCandidatesService(marketplaceRepo, eventsService, marketplaceRepo)
+	eventsHandler := httpapi.NewEventsHandler(eventsService, eventsService, employersService)
+	entitlementsService := marketplace.NewEntitlementsService(pool, queries)
+	entitlementsHandler := httpapi.NewEntitlementsHandler(entitlementsService, entitlementsService, entitlementsService, employersService)
+	candidatesHandler := httpapi.NewCandidatesHandler(candidatesService, candidatesService, eventsService)
+	employersHandler := httpapi.NewEmployersHandler(employersService, employersService, employersService)
+	messagesService := marketplace.NewMessagesService(marketplaceRepo)
+	messagesHandler := httpapi.NewMessagesHandler(messagesService, messagesService, messagesService, messagesService, employersService, candidatesService)
 
 	var verifier auth.TokenVerifier
 	if cfg.ClerkJWKSURL != "" {
@@ -70,11 +83,17 @@ func run() error {
 	}
 
 	deps := httpapi.Dependencies{
-		WebOrigin: cfg.WebOrigin,
-		DB:        pool,
-		Counties:  counties.NewPostgres(queries),
-		Verifier:  verifier,
-		Users:     userService,
+		WebOrigin:    cfg.WebOrigin,
+		DB:           pool,
+		Counties:     counties.NewPostgres(queries),
+		Packages:     packagesService,
+		Events:       eventsHandler,
+		Entitlements: entitlementsHandler,
+		Candidates:   candidatesHandler,
+		Employers:    employersHandler,
+		Messages:     messagesHandler,
+		Verifier:     verifier,
+		Users:        userService,
 	}
 	if cfg.ClerkWebhookSecret != "" {
 		webhookVerifier, err := httpapi.NewSvixVerifier(cfg.ClerkWebhookSecret)

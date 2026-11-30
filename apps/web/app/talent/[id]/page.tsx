@@ -13,6 +13,7 @@ import { categoryTitle } from "@/lib/marketplace/catalog";
 import { one } from "@/lib/marketplace/params";
 import { getViewer, talentProfile } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
+import { recordProfileView } from "@/lib/marketplace/actions";
 import { t } from "@/lib/messages";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +34,10 @@ export default async function TalentPage({
   }
 
   const profile = await marketplace.profile(id);
+
+  if (viewer?.role === "employer") {
+    await recordProfileView(id);
+  }
 
   return (
     <div className={shell.page}>

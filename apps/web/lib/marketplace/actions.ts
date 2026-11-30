@@ -427,3 +427,110 @@ export async function completeEmployerOnboarding(_prev: ActionState, formData: F
   }
   redirect("/employer/dashboard?saved=1");
 }
+const EVENT_RECORD_TIMEOUT_MS = 2_000;
+
+async function postEvent(path: string, body: Record<string, unknown>): Promise<void> {
+  const { marketplaceSource, marketplaceApiBaseUrl } = await import("@/lib/config");
+  if (marketplaceSource() !== "api") {
+    return;
+  }
+  try {
+    const { auth } = await import("@clerk/nextjs/server");
+    const session = await auth();
+    if (!session?.userId) {
+      return;
+    }
+    const token = await session.getToken();
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), EVENT_RECORD_TIMEOUT_MS);
+    await fetch(`${marketplaceApiBaseUrl()}${path}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+  } catch (err) {
+    console.error("event.record_failed", path, err);
+  }
+}
+
+export async function recordProfileView(candidateId: string): Promise<void> {
+  await postEvent("/v1/events/profile-view", { candidateId });
+}
+
+export async function recordSearchEvent(
+  query: string,
+  filters: Record<string, unknown>,
+  resultCount: number,
+): Promise<void> {
+  await postEvent("/v1/events/search", { query, filters, resultCount });
+}
+export type SendMessageResult =
+  | { ok: true; messageId: string }
+  | { ok: false; code: "candidate_not_unlocked" | "no_active_entitlement" | "invalid" | "server" };
+
+export async function sendMessage(candidateId: string, subject: string, body: string): Promise<SendMessageResult> {
+  const { marketplaceSource, marketplaceApiBaseUrl } = await import("@/lib/config");
+  if (marketplaceSource() !== "api") {
+    return { ok: false, code: "server" };
+  }
+  try {
+    const { auth } = await import("@clerk/nextjs/server");
+    const session = await auth();
+    if (!session?.userId) {
+      return { ok: false, code: "server" };
+    }
+    const token = await session.getToken();
+    const resp = await fetch(`${marketplaceApiBaseUrl()}/v1/messages`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ candidateId, subject, body }),
+    });
+    if (resp.status === 201) {
+      const data = await resp.json();
+      return { ok: true, messageId: data.id as string };
+    }
+    if (resp.status === 403) {
+      const problem = await resp.json().catch(() => null);
+      const code = problem?.code ?? "candidate_not_unlocked";
+      return { ok: false, code: code === "no_active_entitlement" ? "no_active_entitlement" : "candidate_not_unlocked" };
+    }
+    if (resp.status === 400) {
+      return { ok: false, code: "invalid" };
+    }
+    return { ok: false, code: "server" };
+  } catch {
+    return { ok: false, code: "server" };
+  }
+}
+
+export async function markMessageAsRead(messageId: string): Promise<void> {
+  const { marketplaceSource, marketplaceApiBaseUrl } = await import("@/lib/config");
+  if (marketplaceSource() !== "api") {
+    return;
+  }
+  try {
+    const { auth } = await import("@clerk/nextjs/server");
+    const session = await auth();
+    if (!session?.userId) {
+      return;
+    }
+    const token = await session.getToken();
+    await fetch(`${marketplaceApiBaseUrl()}/v1/messages/${messageId}/read`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+  } catch (err) {
+    console.error("message.mark_read_failed", err);
+  }
+}

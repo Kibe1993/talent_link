@@ -15,6 +15,7 @@ import {
   Package,
   Clock,
   BarChart3,
+  Mail,
 } from "lucide-react";
 import shell from "@/components/shell.module.css";
 import styles from "./page.module.css";
@@ -22,7 +23,7 @@ import { requireEmployer } from "@/lib/marketplace/accounts";
 import { counties } from "@/lib/marketplace/catalog";
 import { employerReadiness } from "@/lib/marketplace/onboarding";
 import { one } from "@/lib/marketplace/params";
-import { getViewer, listJobs } from "@/lib/marketplace/queries";
+import { getViewer, listJobs, employerDashboardAggregate } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { DashboardShell, type DashboardNavItem } from "@/components/shared/DashboardShell";
 import { StatTile } from "@/components/ui/stat-tile";
@@ -37,6 +38,7 @@ const SIDEBAR_ITEMS: DashboardNavItem[] = [
   { href: "/employer/search", label: "Search Talent", icon: Search },
   { href: "/employer/saved", label: "Saved Candidates", icon: Bookmark },
   { href: "/employer/unlocked", label: "Unlocked Contacts", icon: KeyRound },
+  { href: "/employer/messages", label: "Messages", icon: Mail },
   { href: "/jobs", label: "Job Listings", icon: Briefcase },
   { href: "/employer/payments", label: "Payments and Access", icon: CreditCard },
   { href: "/employer/profile", label: "Company Profile", icon: Building2 },
@@ -60,7 +62,7 @@ export default async function EmployerDashboardPage({
   const profile = await marketplace.employerProfile(viewer!.id);
   const payments = await marketplace.paymentsFor(viewer!.id);
   const jobs = (await listJobs()).filter((job) => job.employerId === viewer!.id);
-  const savedIds = await marketplace.savedCandidateIdsFor(viewer!.id);
+  const aggregate = await employerDashboardAggregate(viewer!);
   const readiness = employerReadiness(profile ?? { organization: "", county: "", about: "" });
 
   return (
@@ -78,9 +80,9 @@ export default async function EmployerDashboardPage({
         ) : null}
 
         <div className={styles.statsRow}>
-          <StatTile className={styles.statSolid} icon={<Bookmark size={20} aria-hidden="true" />} label="Saved candidates" value={savedIds.length} />
-          <StatTile className={styles.statTint} icon={<KeyRound size={20} aria-hidden="true" />} label="Unlocked contacts" value={0} />
-          <StatTile className={styles.statOutline} icon={<Briefcase size={20} aria-hidden="true" />} label="Job listings" value={jobs.length} />
+          <StatTile className={styles.statSolid} icon={<Bookmark size={20} aria-hidden="true" />} label="Saved candidates" value={aggregate.savedCandidatesCount} />
+          <StatTile className={styles.statTint} icon={<KeyRound size={20} aria-hidden="true" />} label="Unlocked contacts" value={aggregate.unlockedContactsCount} />
+          <StatTile className={styles.statOutline} icon={<Briefcase size={20} aria-hidden="true" />} label="Job listings" value={aggregate.jobListingsCount} />
           <StatTile className={styles.statTint} icon={<CreditCard size={20} aria-hidden="true" />} label="Payments" value={payments.length} />
         </div>
 
@@ -108,7 +110,18 @@ export default async function EmployerDashboardPage({
         <div className={styles.contentGrid}>
           <Card className={styles.accessCard}>
             <h2 className={styles.cardTitle}>Access package</h2>
-            {viewer!.subscribed ? (
+            {aggregate.activeEntitlement ? (
+              <div className={styles.packageInfo}>
+                <Package size={20} aria-hidden="true" />
+                <div>
+                  <p className={styles.packageName}>{aggregate.activeEntitlement.tier}</p>
+                  <p className={styles.packageExpiry}>
+                    <Clock size={14} aria-hidden="true" />
+                    {aggregate.activeEntitlement.daysRemaining} days remaining
+                  </p>
+                </div>
+              </div>
+            ) : viewer!.subscribed ? (
               <div className={styles.packageInfo}>
                 <Package size={20} aria-hidden="true" />
                 <div>

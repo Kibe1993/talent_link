@@ -25,6 +25,14 @@
 .trendsText { margin: 0; max-width: 50ch; color: var(--color-text-muted); font-size: var(--font-size-sm); line-height: 1.6; }
 .trendsAction { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.5rem; padding: 0.55rem 1.1rem; border-radius: var(--radius-button); background: var(--color-primary); color: var(--color-card); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); transition: background 0.15s ease; }
 .trendsAction:hover { background: var(--color-primary-dark); }
+.trendsData { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; padding: 1.5rem; }
+.trendGroup { display: flex; flex-direction: column; gap: 0.5rem; }
+.trendTitle { margin: 0; color: var(--color-text-heading); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); text-transform: uppercase; letter-spacing: 0.05em; }
+.trendList { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 0; list-style: none; }
+.trendPoint { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.5rem 0; border-bottom: 1px solid var(--color-border); font-size: var(--font-size-sm); }
+.trendPoint:last-child { border-bottom: 0; }
+.trendDate { color: var(--color-text-muted); }
+.trendCount { color: var(--color-text-heading); font-weight: var(--font-weight-bold); }
 .paymentsCard { border-radius: 8px; box-shadow: none; }
 .paymentsList { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 0; list-style: none; }
 .paymentItem { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 0.65rem; padding: 0.8rem 0; border-bottom: 1px solid var(--color-border); font-size: var(--font-size-sm); }
@@ -36,5 +44,5 @@
 .backLink { display: flex; }
 .backLink a { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--color-primary); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); }
 .backLink a:hover { text-decoration: underline; text-underline-offset: 3px; }
-@media (max-width: 1023px) { .statsRow { grid-template-columns: repeat(2, minmax(0, 1fr)); } .usageGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1023px) { .statsRow { grid-template-columns: repeat(2, minmax(0, 1fr)); } .usageGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .trendsData { grid-template-columns: 1fr; } }
 @media (max-width: 767px) { .statsRow { grid-template-columns: 1fr; } .usageGrid { grid-template-columns: 1fr; } .paymentItem { grid-template-columns: minmax(0, 1fr) auto; } .paymentAmount, .paymentDate { grid-column: 2; } }

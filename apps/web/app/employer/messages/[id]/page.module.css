@@ -1,0 +1,11 @@
+.main { display: flex; width: min(100%, 72rem); min-width: 0; margin-inline: auto; flex-direction: column; gap: 1.5rem; }
+.backLink { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--color-primary); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); text-decoration: none; }
+.backLink:hover { text-decoration: underline; text-underline-offset: 3px; }
+.messageCard { border: 0; border-radius: 20px; background: var(--color-card); box-shadow: none; padding: 2rem; }
+.messageHeader { display: flex; flex-direction: column; gap: 0.75rem; border-bottom: 1px solid var(--color-border); padding-bottom: 1.5rem; }
+.messageSubject { margin: 0; color: var(--color-text-heading); font-family: var(--font-serif), Georgia, serif; font-size: 1.5rem; }
+.messageMeta { display: flex; align-items: center; gap: 1rem; }
+.messageFrom { color: var(--color-text-body); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); }
+.messageDate { color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.messageBody { padding-top: 1.5rem; }
+.messageBody p { margin: 0; color: var(--color-text-body); line-height: 1.7; white-space: pre-wrap; word-break: break-word; }

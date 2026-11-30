@@ -8,6 +8,7 @@ import { requireEmployer } from "@/lib/marketplace/accounts";
 import { one } from "@/lib/marketplace/params";
 import { getViewer, searchTalent } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
+import { recordSearchEvent } from "@/lib/marketplace/actions";
 import { FilterSidebar, type FilterValues } from "@/components/ui/filter-sidebar";
 import { CandidateCard } from "@/components/ui/candidate-card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -52,6 +53,11 @@ export default async function EmployerSearchPage({
   const savedIds = new Set(await marketplace.savedCandidateIdsFor(viewer!.id));
   const hasActiveFilters = Object.values(filterValues).some(Boolean);
   const listView = one(params.view) === "list";
+
+  if (hasActiveFilters) {
+    const { category, field, qualification, county, availability } = filterValues;
+    await recordSearchEvent(filterValues.q, { category, field, qualification, county, availability }, people.length);
+  }
 
   return (
     <DashboardShell items={NAV_ITEMS} name={viewer!.name}>

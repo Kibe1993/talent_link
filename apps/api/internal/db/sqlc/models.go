@@ -37,3 +37,97 @@ type UserRole struct {
 	Role      string
 	CreatedAt pgtype.Timestamptz
 }
+type Package struct {
+	ID                 uuid.UUID
+	Name               string
+	Description        string
+	PriceCents         int32
+	Currency           string
+	AccessDurationDays int32
+	ContactUnlockLimit int32
+	PermittedFeatures  []string
+	PackageType        string
+	Active             bool
+	CreatedAt          pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
+}
+
+type EmployerProfile struct {
+	ID               uuid.UUID
+	UserID           uuid.UUID
+	CountyID         *uuid.UUID
+	IndustryID       *uuid.UUID
+	Organization     string
+	About            string
+	BusinessEmail    string
+	ContactName      string
+	ContactTitle     string
+	ContactPhone     string
+	BusinessLocation string
+	Website          string
+	LogoStorageKey   *string
+	AccountStatus    string
+	Details          *[]byte
+	CreatedAt        pgtype.Timestamptz
+	UpdatedAt        pgtype.Timestamptz
+}
+type CandidateProfile struct {
+	ID                 uuid.UUID
+	UserID             uuid.UUID
+	CountyID           *uuid.UUID
+	IndustryID         *uuid.UUID
+	OccupationID       *uuid.UUID
+	Name               string
+	Headline           string
+	Field              string
+	Qualification      string
+	Years              int32
+	Availability       string
+	RateLabel          string
+	Bio                string
+	Skills             []string
+	Phone              string
+	Email              string
+	ProfileStatus      string
+	Visibility         string
+	VerificationStatus string
+	PremiumCategory    string
+	ProfileCompletion  int32
+	Details            *[]byte
+	LastUpdatedAt      pgtype.Timestamptz
+	CreatedAt          pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
+}
+type SearchEvent struct {
+	ID          uuid.UUID
+	EmployerID  uuid.UUID
+	Query       string
+	Filters     []byte
+	ResultCount int32
+	SearchedAt  pgtype.Timestamptz
+}
+type Entitlement struct {
+	ID          uuid.UUID
+	EmployerID  uuid.UUID
+	PackageID   *uuid.UUID
+	PaymentID   *uuid.UUID
+	AmountCents int32
+	Currency    string
+	Status      string
+	UnlocksUsed int32
+	UnlockLimit int32
+	StartsAt    pgtype.Timestamptz
+	ExpiresAt   *pgtype.Timestamptz
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+}
+type Message struct {
+	ID          uuid.UUID
+	EmployerID  uuid.UUID
+	CandidateID uuid.UUID
+	SenderRole  string
+	Subject     string
+	Body        string
+	Read        bool
+	CreatedAt   pgtype.Timestamptz
+}

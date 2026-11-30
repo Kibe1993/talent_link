@@ -23,6 +23,12 @@ type Dependencies struct {
 	WebOrigin       string
 	DB              databasePinger
 	Counties        countyLister
+	Packages        packageLister
+	Events          *eventsHandler
+	Entitlements    *entitlementsHandler
+	Candidates      *candidatesHandler
+	Employers       *employersHandler
+	Messages        *messagesHandler
 	Verifier        auth.TokenVerifier
 	Users           UserDirectory
 	WebhookVerifier webhookVerifier
@@ -37,7 +43,7 @@ func NewRouter(deps Dependencies) http.Handler {
 	router.Use(requestLogger)
 	router.Use(cors.Handler(cors.Options{
 		AllowedOrigins: []string{deps.WebOrigin},
-		AllowedMethods: []string{http.MethodGet, http.MethodPost, http.MethodOptions},
+		AllowedMethods: []string{http.MethodGet, http.MethodPost, http.MethodPatch, http.MethodOptions},
 		AllowedHeaders: []string{"Accept", "Authorization", "Content-Type", "Svix-Id", "Svix-Timestamp", "Svix-Signature"},
 		MaxAge:         300,
 	}))
@@ -51,11 +57,26 @@ func NewRouter(deps Dependencies) http.Handler {
 	router.Route("/v1", func(router chi.Router) {
 		router.Get("/health", health)
 		router.Get("/counties", listCounties(deps.Counties))
+		router.Get("/packages", newPackagesHandler(deps.Packages).list)
+		router.With(optionalAuthenticate(deps.Verifier, deps.Users)).Get("/candidates/{id}", deps.Candidates.getByID)
 		router.Group(func(router chi.Router) {
 			router.Use(authLimit.Middleware)
 			router.Use(authenticate(deps.Verifier, deps.Users))
 			router.Get("/me", me)
 			router.With(requireAdmin).Get("/admin/ping", adminPing)
+			router.With(requireRole("candidate")).Get("/candidates/dashboard", deps.Candidates.getDashboard)
+			router.With(requireRole("employer")).Post("/events/profile-view", deps.Events.recordProfileView)
+			router.With(requireRole("employer")).Post("/events/search", deps.Events.recordSearch)
+			router.With(requireRole("employer")).Post("/entitlements/unlock", deps.Entitlements.unlock)
+			router.With(requireRole("employer")).Get("/entitlements/active", deps.Entitlements.getActive)
+			router.With(requireRole("employer")).Get("/entitlements/unlocked", deps.Entitlements.listUnlocked)
+			router.With(requireRole("employer")).Get("/employers/dashboard", deps.Employers.getDashboard)
+			router.With(requireRole("employer")).Get("/employers/analytics", deps.Employers.getAnalytics)
+			router.With(requireRole("employer")).Get("/employers/analytics/trends", deps.Employers.getTrends)
+			router.With(requireRole("employer")).Post("/messages", deps.Messages.send)
+			router.Get("/messages", deps.Messages.list)
+			router.Get("/messages/unread-count", deps.Messages.getUnreadCount)
+			router.Patch("/messages/{id}/read", deps.Messages.markAsRead)
 		})
 		router.With(webhookLimit.Middleware).Post("/webhooks/clerk", clerkWebhook(deps.WebhookVerifier, deps.Users))
 	})

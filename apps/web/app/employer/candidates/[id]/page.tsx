@@ -8,7 +8,7 @@ import { categoryTitle } from "@/lib/marketplace/catalog";
 import { one } from "@/lib/marketplace/params";
 import { getViewer, talentProfile } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
-import { setCandidateSaved } from "@/lib/marketplace/actions";
+import { setCandidateSaved, recordProfileView } from "@/lib/marketplace/actions";
 import { Portrait } from "@/components/Portrait";
 import { Card } from "@/components/ui/card";
 import { VerificationBadge } from "@/components/ui/verification-badge";
@@ -40,6 +40,8 @@ export default async function EmployerCandidatePage({
   const savedIds = new Set(await marketplace.savedCandidateIdsFor(viewer!.id));
   const isSaved = savedIds.has(id);
   const profile = await marketplace.profile(id);
+
+  await recordProfileView(id);
 
   return (
     <div className={shell.page}>

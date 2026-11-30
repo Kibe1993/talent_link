@@ -50,19 +50,37 @@ func authenticate(verifier auth.TokenVerifier, syncer accountSyncer) func(http.H
 	}
 }
 
+// optionalAuthenticate authenticates the caller if a token is present,
+// but allows the request through without a principal for public endpoints.
+func optionalAuthenticate(verifier auth.TokenVerifier, syncer accountSyncer) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			token, ok := bearerToken(r.Header.Get("Authorization"))
+			if !ok {
+				next.ServeHTTP(w, r)
+				return
+			}
+			if verifier == nil || syncer == nil {
+				next.ServeHTTP(w, r)
+				return
+			}
+			identity, err := verifier.Verify(r.Context(), token)
+			if err != nil {
+				next.ServeHTTP(w, r)
+				return
+			}
+			profile, err := syncer.Sync(r.Context(), identity)
+			if err != nil {
+				next.ServeHTTP(w, r)
+				return
+			}
+			next.ServeHTTP(w, r.WithContext(withPrincipal(r.Context(), profile)))
+		})
+	}
+}
+
 func requireAdmin(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		profile, ok := principalFrom(r.Context())
-		if !ok {
-			respond.Error(w, http.StatusUnauthorized, "unauthorized", "Unauthorized", "A valid session token is required.")
-			return
-		}
-		if err := users.Authorize(profile.Roles, users.RoleAdmin); err != nil {
-			respond.Error(w, http.StatusForbidden, "forbidden", "Forbidden", "This action requires an administrator.")
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
+	return requireRole(users.RoleAdmin)(next)
 }
 
 func bearerToken(header string) (string, bool) {

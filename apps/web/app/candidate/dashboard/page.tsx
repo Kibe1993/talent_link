@@ -15,12 +15,13 @@ import {
   ArrowUpRight,
   AlertCircle,
   Clock,
+  Mail,
 } from "lucide-react";
 import shell from "@/components/shell.module.css";
 import { DashboardShell, type DashboardNavItem } from "@/components/shared/DashboardShell";
 import styles from "./page.module.css";
 import { requireCandidate } from "@/lib/marketplace/accounts";
-import { getViewer, ownProfile } from "@/lib/marketplace/queries";
+import { getViewer, ownProfile, candidateDashboardAggregate } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { computeCompletion, isStale, daysSinceUpdate } from "@/lib/marketplace/completion";
 import { Card } from "@/components/ui/card";
@@ -64,7 +65,7 @@ export default async function CandidateDashboardPage({ searchParams }: { searchP
   const profile = await ownProfile(viewer!);
   const applications = await marketplace.applicationsForCandidate(viewer!.id);
   const params = await searchParams;
-  const shortlistedCount = profile ? await marketplace.shortlistedCountFor(profile.id) : 0;
+  const aggregate = await candidateDashboardAggregate(viewer!);
 
   const completion = computeCompletion(profile);
   const stale = isStale(profile);
@@ -90,9 +91,10 @@ export default async function CandidateDashboardPage({ searchParams }: { searchP
         ) : null}
 
         <div className={styles.statsRow} aria-label="Profile activity">
-          <div className={styles.activityStat}><span>Profile views</span><strong>0</strong></div>
-          <div className={styles.activityStat}><span>Applications</span><strong>{applications.length}</strong></div>
-          <div className={styles.activityStat}><span>Shortlisted by</span><strong>{shortlistedCount}</strong></div>
+          <div className={styles.activityStat}><span>Profile views</span><strong>{aggregate.profileViews}</strong></div>
+          <div className={styles.activityStat}><span>Applications</span><strong>{aggregate.applications}</strong></div>
+          <div className={styles.activityStat}><span>Shortlisted by</span><strong>{aggregate.shortlistedBy}</strong></div>
+          <div className={styles.activityStat}><span>Unread messages</span><strong>{aggregate.unreadMessages}</strong></div>
         </div>
 
         <div className={styles.contentGrid}>
@@ -175,6 +177,10 @@ export default async function CandidateDashboardPage({ searchParams }: { searchP
               <Link href="/find-work" className={styles.actionLink}>
                 <Briefcase size={18} aria-hidden="true" />
                 <span>Browse Opportunities</span>
+              </Link>
+              <Link href="/candidate/messages" className={styles.actionLink}>
+                <Mail size={18} aria-hidden="true" />
+                <span>Messages{aggregate.unreadMessages > 0 ? ` (${aggregate.unreadMessages} unread)` : ""}</span>
               </Link>
             </div>
           </Card>
