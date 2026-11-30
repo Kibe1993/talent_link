@@ -113,6 +113,7 @@ func (s *EntitlementsService) Unlock(ctx context.Context, employerID, candidateI
 	}
 
 	if ent.UnlockLimit != -1 && ent.UnlocksUsed >= ent.UnlockLimit {
+		slog.Info("entitlement.unlock_blocked", "employer_id", employerID, "candidate_id", candidateID, "reason", "unlock_limit_reached", "unlocks_used", ent.UnlocksUsed, "unlock_limit", ent.UnlockLimit)
 		return UnlockResult{}, ErrUnlockLimitReached
 	}
 
