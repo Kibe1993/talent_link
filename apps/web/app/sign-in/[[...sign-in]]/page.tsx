@@ -39,6 +39,9 @@ export default async function SignInPage({
           <p>
             <Link href="/sign-in/employer">{t("nav.employerSignIn")}</Link>
           </p>
+          <p>
+            <Link href="/admin">Admin portal</Link>
+          </p>
         </div>
       </div>
     );

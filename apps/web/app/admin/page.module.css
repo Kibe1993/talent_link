@@ -1,4 +1,10 @@
 .page { display: flex; width: min(100% - 2rem, 72rem); min-height: calc(100vh - 4rem); margin: 0 auto; flex-direction: column; justify-content: center; gap: var(--space-6); }
+.denied { display: flex; min-height: calc(100vh - 4rem); align-items: center; justify-content: center; padding: var(--space-6) 1rem; }
+.deniedCard { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); max-width: 28rem; padding: var(--space-8) var(--space-6); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-card); box-shadow: var(--shadow-card); text-align: center; }
+.deniedCard > svg { color: var(--color-primary); }
+.deniedText { margin: 0; color: var(--color-text-muted); line-height: 1.6; }
+.signInLink { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 1.5rem; border: 1px solid var(--color-accent); border-radius: var(--radius-button); background: var(--color-accent); color: var(--color-card); font-size: 0.875rem; font-weight: var(--font-weight-semibold); text-decoration: none; }
+.signInLink:hover { background: var(--color-accent-hover); border-color: var(--color-accent-hover); }
 .title { margin: 0; color: var(--color-text-heading); font-family: var(--font-serif), Georgia, serif; font-size: clamp(2rem, 3vw, 2.6rem); line-height: 1.12; }
 .lead { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-base); line-height: 1.6; }
 .layout { width: 100%; margin: 0; padding: 0; }

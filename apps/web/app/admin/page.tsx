@@ -1,9 +1,9 @@
 import { auth } from "@clerk/nextjs/server";
 import Link from "next/link";
-import { ShieldCheck, ShieldX, Users, Building2, FileCheck, CreditCard, ScrollText, Package, Tag } from "lucide-react";
+import { ShieldX, Users, Building2, FileCheck, CreditCard, ScrollText, Package, Tag } from "lucide-react";
 import { DashboardShell } from "@/components/shared/DashboardShell";
+import { SiteHeader } from "@/components/SiteHeader";
 import { StatTile } from "@/components/ui/stat-tile";
-import { EmptyState } from "@/components/ui/empty-state";
 import { apiUrl, readProblem } from "@/lib/api";
 import { clerkConfigured } from "@/lib/config";
 import { adminNavItems } from "./nav";
@@ -14,13 +14,16 @@ export const dynamic = "force-dynamic";
 export default async function AdminPage() {
   if (!clerkConfigured) {
     return (
-      <div className={styles.page}>
-        <h1 className={styles.title}>Administration</h1>
-        <EmptyState
-          title="Authentication not configured"
-          description="Clerk and the Go API must be configured before administrator access can be checked."
-        />
-      </div>
+      <>
+        <SiteHeader />
+        <div className={styles.denied}>
+          <div className={styles.deniedCard}>
+            <ShieldX size={32} aria-hidden="true" />
+            <h1 className={styles.title}>Administration</h1>
+            <p className={styles.deniedText}>Authentication is not configured. Clerk and the Go API must be configured before administrator access can be checked.</p>
+          </div>
+        </div>
+      </>
     );
   }
 
@@ -28,10 +31,17 @@ export default async function AdminPage() {
   const token = await getToken();
   if (!token) {
     return (
-      <div className={styles.page}>
-        <h1 className={styles.title}>Administration</h1>
-        <AdminState allowed={false} message="Sign in to check administrator access." />
-      </div>
+      <>
+        <SiteHeader />
+        <div className={styles.denied}>
+          <div className={styles.deniedCard}>
+            <ShieldX size={32} aria-hidden="true" />
+            <h1 className={styles.title}>Admin portal</h1>
+            <p className={styles.deniedText}>Sign in to check administrator access.</p>
+            <Link className={styles.signInLink} href="/sign-in">Sign in</Link>
+          </div>
+        </div>
+      </>
     );
   }
 
@@ -49,10 +59,17 @@ export default async function AdminPage() {
 
   if (!allowed) {
     return (
-      <div className={styles.page}>
-        <h1 className={styles.title}>Administration</h1>
-        <AdminState allowed={false} message={message} />
-      </div>
+      <>
+        <SiteHeader />
+        <div className={styles.denied}>
+          <div className={styles.deniedCard}>
+            <ShieldX size={32} aria-hidden="true" />
+            <h1 className={styles.title}>Access unavailable</h1>
+            <p className={styles.deniedText}>{message}</p>
+            <Link className={styles.signInLink} href="/">Back to home</Link>
+          </div>
+        </div>
+      </>
     );
   }
 
@@ -120,13 +137,3 @@ export default async function AdminPage() {
   );
 }
 
-function AdminState({ allowed, message }: { allowed: boolean; message: string }) {
-  const Icon = allowed ? ShieldCheck : ShieldX;
-  return (
-    <div className={styles.state}>
-      <Icon size={28} aria-hidden="true" />
-      <h2>{allowed ? "Access confirmed" : "Access unavailable"}</h2>
-      <p role={allowed ? "status" : "alert"}>{message}</p>
-    </div>
-  );
-}
