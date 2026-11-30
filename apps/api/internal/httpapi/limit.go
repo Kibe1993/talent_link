@@ -45,7 +45,24 @@ func (l *Limiter) Allow(key string) bool {
 		return false
 	}
 	if _, exists := l.hits[key]; !exists && len(l.hits) >= l.maxKeys {
-		l.hits = map[string][]time.Time{}
+		var oldestKey string
+		var oldestHit time.Time
+		first := true
+		for k, hits := range l.hits {
+			if len(hits) == 0 {
+				delete(l.hits, k)
+				continue
+			}
+			earliest := hits[0]
+			if first || earliest.Before(oldestHit) {
+				oldestKey = k
+				oldestHit = earliest
+				first = false
+			}
+		}
+		if oldestKey != "" {
+			delete(l.hits, oldestKey)
+		}
 	}
 	l.hits[key] = append(recent, now)
 	return true

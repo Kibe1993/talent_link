@@ -57,6 +57,7 @@ func (h *entitlementsHandler) unlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body unlockRequest
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		respond.InvalidBody(w, "The request body is not valid JSON.")
 		return

@@ -77,7 +77,10 @@ func (s *CandidatesService) GetByID(ctx context.Context, id uuid.UUID, viewerID 
 		return s.employerView(ctx, profile, *viewerID)
 	}
 
-	return toResponse(profile, nil, nil, nil), nil
+	resp := toResponse(profile, nil, nil, nil)
+	resp.Skills = []string{}
+	resp.ExperienceYears = 0
+	return resp, nil
 }
 
 func (s *CandidatesService) employerView(ctx context.Context, profile CandidateProfile, employerUserID uuid.UUID) (CandidateProfileResponse, error) {

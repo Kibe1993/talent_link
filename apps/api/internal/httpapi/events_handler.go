@@ -46,6 +46,7 @@ func (h *eventsHandler) recordProfileView(w http.ResponseWriter, r *http.Request
 		return
 	}
 	var body profileViewRequest
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		respond.InvalidBody(w, "The request body is not valid JSON.")
 		return
@@ -74,12 +75,21 @@ func (h *eventsHandler) recordSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body searchEventRequest
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		respond.InvalidBody(w, "The request body is not valid JSON.")
 		return
 	}
 	if body.Query == "" {
 		respond.InvalidBody(w, "The query must not be empty.")
+		return
+	}
+	if len(body.Query) > 200 {
+		respond.InvalidBody(w, "The query must be at most 200 characters.")
+		return
+	}
+	if len(body.Filters) > 10 {
+		respond.InvalidBody(w, "The filters map must have at most 10 keys.")
 		return
 	}
 	if body.ResultCount < 0 {

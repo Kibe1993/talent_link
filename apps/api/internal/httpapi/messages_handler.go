@@ -69,6 +69,7 @@ func (h *messagesHandler) send(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body sendMessageRequest
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		respond.InvalidBody(w, "The request body is not valid JSON.")
 		return
@@ -132,13 +133,11 @@ func (h *messagesHandler) list(w http.ResponseWriter, r *http.Request) {
 	}
 
 	unreadOnly := r.URL.Query().Get("unread") == "true"
-	role := r.URL.Query().Get("role")
-	if role == "" {
-		for _, rl := range profile.Roles {
-			if rl == "employer" || rl == "candidate" {
-				role = rl
-				break
-			}
+	role := ""
+	for _, rl := range profile.Roles {
+		if rl == "employer" || rl == "candidate" {
+			role = rl
+			break
 		}
 	}
 

@@ -10,9 +10,18 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
   }
 
   const { clerkMiddleware, createRouteMatcher } = await import("@clerk/nextjs/server");
-  const isDashboard = createRouteMatcher(["/dashboard(.*)"]);
+  const isProtected = createRouteMatcher([
+    "/dashboard(.*)",
+    "/candidate(.*)",
+    "/employer(.*)",
+    "/admin(.*)",
+    "/account(.*)",
+    "/checkout(.*)",
+    "/jobs/new(.*)",
+    "/testimony(.*)",
+  ]);
   const handler = clerkMiddleware(async (auth) => {
-    if (isDashboard(request)) {
+    if (isProtected(request)) {
       await auth.protect();
     }
   });

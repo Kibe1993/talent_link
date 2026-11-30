@@ -52,6 +52,8 @@ func authenticate(verifier auth.TokenVerifier, syncer accountSyncer) func(http.H
 
 // optionalAuthenticate authenticates the caller if a token is present,
 // but allows the request through without a principal for public endpoints.
+// If a token IS present but invalid, the request is rejected with 401
+// rather than silently downgrading to anonymous.
 func optionalAuthenticate(verifier auth.TokenVerifier, syncer accountSyncer) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -61,17 +63,18 @@ func optionalAuthenticate(verifier auth.TokenVerifier, syncer accountSyncer) fun
 				return
 			}
 			if verifier == nil || syncer == nil {
-				next.ServeHTTP(w, r)
+				respond.Error(w, http.StatusServiceUnavailable, "auth_not_configured", "Authentication is not configured", "Set CLERK_JWKS_URL and CLERK_ISSUER, then restart the API.")
 				return
 			}
 			identity, err := verifier.Verify(r.Context(), token)
 			if err != nil {
-				next.ServeHTTP(w, r)
+				respond.Error(w, http.StatusUnauthorized, "unauthorized", "Unauthorized", "A valid session token is required.")
 				return
 			}
 			profile, err := syncer.Sync(r.Context(), identity)
 			if err != nil {
-				next.ServeHTTP(w, r)
+				slog.Error("sync user (optional)", "err", err, "request_id", middleware.GetReqID(r.Context()))
+				respond.Error(w, http.StatusUnauthorized, "unauthorized", "Unauthorized", "A valid session token is required.")
 				return
 			}
 			next.ServeHTTP(w, r.WithContext(withPrincipal(r.Context(), profile)))
