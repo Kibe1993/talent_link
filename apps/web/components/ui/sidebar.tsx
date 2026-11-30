@@ -2,16 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Logo } from "@/components/shared/Logo";
+import { navIconMap } from "./icon-map";
+import type { IconId } from "@/lib/nav-icons";
 import styles from "./sidebar.module.css";
 
 export type SidebarItem = {
   href: string;
   label: string;
-  icon: LucideIcon;
+  icon: IconId;
 };
 
 export type SidebarProps = {
@@ -90,7 +91,7 @@ export function Sidebar({ items, title }: SidebarProps) {
         <nav className={styles.nav}>
           {items.map((item) => {
             const active = pathname === item.href || pathname.startsWith(item.href + "/");
-            const Icon = item.icon;
+            const Icon = navIconMap[item.icon];
             return (
               <Link
                 key={item.href}

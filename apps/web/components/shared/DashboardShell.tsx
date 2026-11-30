@@ -3,17 +3,17 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { LucideIcon } from "lucide-react";
 import { Bell, ChevronDown, Menu, X } from "lucide-react";
 import { Logo } from "./Logo";
+import { navIconMap } from "@/components/ui/icon-map";
+import type { IconId } from "@/lib/nav-icons";
 import styles from "./DashboardShell.module.css";
 
 export type DashboardNavItem = {
   href: string;
   label: string;
-  icon: LucideIcon;
+  icon: IconId;
   pinned?: boolean;
-  onSelect?: () => void;
 };
 
 type DashboardShellProps = {
@@ -66,7 +66,7 @@ export function DashboardShell({ items, name, initials, children }: DashboardShe
   }
 
   function renderItem(item: DashboardNavItem) {
-    const Icon = item.icon;
+    const Icon = navIconMap[item.icon];
     const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
     const className = [styles.navItem, active ? styles.active : ""].filter(Boolean).join(" ");
     const content = (
@@ -75,22 +75,6 @@ export function DashboardShell({ items, name, initials, children }: DashboardShe
         <span>{item.label}</span>
       </>
     );
-
-    if (item.onSelect) {
-      return (
-        <button
-          className={className}
-          key={item.href}
-          type="button"
-          onClick={() => {
-            item.onSelect?.();
-            setMobileOpen(false);
-          }}
-        >
-          {content}
-        </button>
-      );
-    }
 
     return (
       <Link

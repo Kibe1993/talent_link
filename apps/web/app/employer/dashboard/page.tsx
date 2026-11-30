@@ -1,21 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
-  LayoutDashboard,
   Search,
   Bookmark,
   KeyRound,
   Briefcase,
   CreditCard,
-  Building2,
-  Bell,
-  Settings,
-  LogOut,
   ArrowUpRight,
   Package,
   Clock,
-  BarChart3,
-  Mail,
 } from "lucide-react";
 import shell from "@/components/shell.module.css";
 import styles from "./page.module.css";
@@ -33,18 +26,18 @@ import { EmptyState } from "@/components/ui/empty-state";
 export const dynamic = "force-dynamic";
 
 const SIDEBAR_ITEMS: DashboardNavItem[] = [
-  { href: "/employer/dashboard", label: "Overview", icon: LayoutDashboard },
-  { href: "/employer/dashboard/analytics", label: "Analytics", icon: BarChart3 },
-  { href: "/employer/search", label: "Search Talent", icon: Search },
-  { href: "/employer/saved", label: "Saved Candidates", icon: Bookmark },
-  { href: "/employer/unlocked", label: "Unlocked Contacts", icon: KeyRound },
-  { href: "/employer/messages", label: "Messages", icon: Mail },
-  { href: "/jobs", label: "Job Listings", icon: Briefcase },
-  { href: "/employer/payments", label: "Payments and Access", icon: CreditCard },
-  { href: "/employer/profile", label: "Company Profile", icon: Building2 },
-  { href: "/employer/notifications", label: "Notifications", icon: Bell },
-  { href: "/account", label: "Settings", icon: Settings },
-  { href: "/account", label: "Logout", icon: LogOut, pinned: true },
+  { href: "/employer/dashboard", label: "Overview", icon: "layout-dashboard" },
+  { href: "/employer/dashboard/analytics", label: "Analytics", icon: "bar-chart-3" },
+  { href: "/employer/search", label: "Search Talent", icon: "search" },
+  { href: "/employer/saved", label: "Saved Candidates", icon: "bookmark" },
+  { href: "/employer/unlocked", label: "Unlocked Contacts", icon: "key-round" },
+  { href: "/employer/messages", label: "Messages", icon: "mail" },
+  { href: "/jobs", label: "Job Listings", icon: "briefcase" },
+  { href: "/employer/payments", label: "Payments and Access", icon: "credit-card" },
+  { href: "/employer/profile", label: "Company Profile", icon: "building-2" },
+  { href: "/employer/notifications", label: "Notifications", icon: "bell" },
+  { href: "/account", label: "Settings", icon: "settings" },
+  { href: "/account", label: "Logout", icon: "log-out", pinned: true },
 ];
 
 export default async function EmployerDashboardPage({

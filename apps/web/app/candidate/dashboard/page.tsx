@@ -1,17 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
-  LayoutDashboard,
   User,
   FileText,
-  Video,
   Briefcase,
   SlidersHorizontal,
   Eye,
-  ShieldCheck,
-  Bell,
-  Settings,
-  LogOut,
   ArrowUpRight,
   AlertCircle,
   Clock,
@@ -33,17 +27,17 @@ import type { ProfileStatus, VerificationStatus, PremiumCategory } from "@/lib/m
 export const dynamic = "force-dynamic";
 
 const SIDEBAR_ITEMS: DashboardNavItem[] = [
-  { href: "/candidate/dashboard", label: "Overview", icon: LayoutDashboard },
-  { href: "/candidate/profile", label: "My Profile", icon: User },
-  { href: "/candidate/documents", label: "CV and Documents", icon: FileText },
-  { href: "/candidate/videos", label: "Video Introduction", icon: Video },
-  { href: "/candidate/profile", label: "Skills and Experience", icon: Briefcase },
-  { href: "/candidate/profile", label: "Work Preferences", icon: SlidersHorizontal },
-  { href: "/candidate/visibility", label: "Profile Visibility", icon: Eye },
-  { href: "/candidate/verification", label: "Verification", icon: ShieldCheck },
-  { href: "/candidate/notifications", label: "Notifications", icon: Bell },
-  { href: "/account", label: "Settings", icon: Settings },
-  { href: "/account", label: "Logout", icon: LogOut, pinned: true },
+  { href: "/candidate/dashboard", label: "Overview", icon: "layout-dashboard" },
+  { href: "/candidate/profile", label: "My Profile", icon: "user" },
+  { href: "/candidate/documents", label: "CV and Documents", icon: "file-text" },
+  { href: "/candidate/videos", label: "Video Introduction", icon: "video" },
+  { href: "/candidate/profile", label: "Skills and Experience", icon: "briefcase" },
+  { href: "/candidate/profile", label: "Work Preferences", icon: "sliders-horizontal" },
+  { href: "/candidate/visibility", label: "Profile Visibility", icon: "eye" },
+  { href: "/candidate/verification", label: "Verification", icon: "shield-check" },
+  { href: "/candidate/notifications", label: "Notifications", icon: "bell" },
+  { href: "/account", label: "Settings", icon: "settings" },
+  { href: "/account", label: "Logout", icon: "log-out", pinned: true },
 ];
 
 const STATUS_LABELS: Record<ProfileStatus, string> = {
