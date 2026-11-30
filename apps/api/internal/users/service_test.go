@@ -86,6 +86,46 @@ func TestWebhookRequiresUserID(t *testing.T) {
 	}
 }
 
+func TestAssignAdminRoleRejectsEmptyClerkID(t *testing.T) {
+	store := newMemStore()
+	service := NewService(store)
+	service.SetAdminAssigner(store)
+	_, err := service.AssignAdminRole(context.Background(), "", nil)
+	if err != ErrInvalidRequest {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestAssignAdminRoleGrantsAdmin(t *testing.T) {
+	store := newMemStore()
+	service := NewService(store)
+	service.SetAdminAssigner(store)
+	user, err := service.AssignAdminRole(context.Background(), "user_admin", strPtr("admin@example.com"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	roles, err := store.ListRoles(context.Background(), user.ID.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Authorize(roles, RoleAdmin); err != nil {
+		t.Fatalf("roles = %#v", roles)
+	}
+}
+
+func TestAssignAdminRoleIdempotent(t *testing.T) {
+	store := newMemStore()
+	service := NewService(store)
+	service.SetAdminAssigner(store)
+	_, _ = service.AssignAdminRole(context.Background(), "user_admin", nil)
+	_, err := service.AssignAdminRole(context.Background(), "user_admin", nil)
+	if err != nil {
+		t.Fatalf("second call err = %v", err)
+	}
+}
+
+func strPtr(s string) *string { return &s }
+
 type memStore struct {
 	users  map[string]User
 	roles  map[string][]string
@@ -139,4 +179,24 @@ func (m *memStore) ConsumeWebhook(_ context.Context, change WebhookChange) (bool
 		m.users[change.ClerkUserID] = user
 	}
 	return false, nil
+}
+func (m *memStore) InsertRole(_ context.Context, userID uuid.UUID, role string) error {
+	for _, r := range m.roles[userID.String()] {
+		if r == role {
+			return nil
+		}
+	}
+	m.roles[userID.String()] = append(m.roles[userID.String()], role)
+	return nil
+}
+
+func (m *memStore) AssignAdminRole(ctx context.Context, clerkUserID string, email *string) (User, error) {
+	user, err := m.UpsertUser(ctx, clerkUserID, email)
+	if err != nil {
+		return User{}, err
+	}
+	if err := m.InsertRole(ctx, user.ID, RoleAdmin); err != nil {
+		return User{}, err
+	}
+	return user, nil
 }

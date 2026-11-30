@@ -9,7 +9,59 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const insertUserRole = `-- name: InsertUserRole :exec
+INSERT INTO user_roles (user_id, role)
+VALUES ($1, $2)
+ON CONFLICT (user_id, role) DO NOTHING
+`
+
+type InsertUserRoleParams struct {
+	UserID uuid.UUID
+	Role   string
+}
+
+func (q *Queries) InsertUserRole(ctx context.Context, arg InsertUserRoleParams) error {
+	_, err := q.db.Exec(ctx, insertUserRole, arg.UserID, arg.Role)
+	return err
+}
+
+const listAdminUsers = `-- name: ListAdminUsers :many
+SELECT u.id, u.clerk_user_id, u.email, u.created_at
+FROM users u
+JOIN user_roles ur ON ur.user_id = u.id
+WHERE ur.role = 'admin'
+ORDER BY u.created_at
+`
+
+type ListAdminUsersRow struct {
+	ID          uuid.UUID
+	ClerkUserID string
+	Email       *string
+	CreatedAt   pgtype.Timestamptz
+}
+
+func (q *Queries) ListAdminUsers(ctx context.Context) ([]ListAdminUsersRow, error) {
+	rows, err := q.db.Query(ctx, listAdminUsers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAdminUsersRow
+	for rows.Next() {
+		var i ListAdminUsersRow
+		if err := rows.Scan(&i.ID, &i.ClerkUserID, &i.Email, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const insertWebhookEvent = `-- name: InsertWebhookEvent :one
 INSERT INTO clerk_webhook_events (id, event_type)

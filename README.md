@@ -80,17 +80,14 @@ npm run dev --prefix apps/web
 
 Sign in through the website, open the dashboard, and the page calls `GET /v1/me` with your Clerk session token.
 
-Staff and admin roles are not chosen in the browser. After your user row exists, an operator can grant admin in the database:
+The public sign-in surface exposes two account types: **Candidate** and **Employer**. Administrator accounts are not created through the public UI. To provision an administrator, use the bootstrap CLI — see `docs/RUNBOOK.md` → Administrator provisioning:
 
-```sql
-INSERT INTO user_roles (user_id, role)
-SELECT id, 'admin'
-FROM users
-WHERE clerk_user_id = 'user_xxx'
-ON CONFLICT DO NOTHING;
+```powershell
+cd apps/api
+go run ./cmd/admin bootstrap --clerk-user-id=user_xxx --email=admin@example.com
 ```
 
-Replace `user_xxx` with the Clerk user id shown on the dashboard. Then use **Check admin access** on the dashboard. A user without that role receives `403 forbidden`.
+Verify with `go run ./cmd/admin list`. Once the initial admin exists, additional admins can be created through `POST /v1/admin/admins` by an authenticated admin.
 
 ## Testing
 
@@ -110,8 +107,10 @@ npm run lint --prefix apps/web
 - Go API with configuration, structured logs, request IDs, and consistent error responses
 - PostgreSQL migrations and county reference data
 - Clerk sign-in on the website and JWT verification in Go
-- `GET /v1/me` for the signed-in user
+- `GET /v1/me` for the signed-in user (returns server-verified roles from `user_roles`)
 - `GET /v1/admin/ping` which only succeeds for an `admin` role stored in PostgreSQL
+- `POST /v1/admin/admins` for authorized admin provisioning (gated by `requireAdmin`)
+- `cmd/admin` CLI with `bootstrap` and `list` subcommands for admin provisioning and inspection
 - Clerk webhook receiver that verifies Svix signatures
 
 ## What is not built yet

@@ -11,10 +11,12 @@ import (
 	"hrassistant/api/internal/auth"
 )
 
-// UserDirectory loads the signed-in account and applies Clerk webhook changes.
+// UserDirectory loads the signed-in account, applies Clerk webhook changes,
+// and provisions admin roles for authorized operators.
 type UserDirectory interface {
 	accountSyncer
 	webhookApplier
+	adminRoleAssigner
 }
 
 // Dependencies are the services the router can call.
@@ -64,6 +66,7 @@ func NewRouter(deps Dependencies) http.Handler {
 			router.Use(authenticate(deps.Verifier, deps.Users))
 			router.Get("/me", me)
 			router.With(requireAdmin).Get("/admin/ping", adminPing)
+			router.With(requireAdmin).Post("/admin/admins", newAdminProvisionHandler(deps.Users))
 			router.With(requireRole("candidate")).Get("/candidates/dashboard", deps.Candidates.getDashboard)
 			router.With(requireRole("employer")).Post("/events/profile-view", deps.Events.recordProfileView)
 			router.With(requireRole("employer")).Post("/events/search", deps.Events.recordSearch)

@@ -10,6 +10,7 @@ import type {
   EmployerDashboardApiResponse,
   EmployerAnalyticsApiResponse,
   EmployerTrendsApiResponse,
+  MeApiResponse,
 } from "./api-client";
 
 export async function getViewer(): Promise<Viewer | null> {
@@ -26,7 +27,17 @@ export async function getViewer(): Promise<Viewer | null> {
     if (!viewer) {
       return null;
     }
-    const isAdmin = (clerkUser?.publicMetadata as Record<string, unknown> | undefined)?.role === "admin";
+    let isAdmin = false;
+    if (marketplaceSource() === "api") {
+      try {
+        const { serverApiClient } = await import("./api-client");
+        const client = await serverApiClient();
+        const { data } = await client.get<MeApiResponse>("/v1/me");
+        isAdmin = Array.isArray(data.roles) && data.roles.includes("admin");
+      } catch {
+        isAdmin = false;
+      }
+    }
     return { ...viewer, isAdmin };
   }
 

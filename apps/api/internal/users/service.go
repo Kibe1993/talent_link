@@ -3,6 +3,8 @@ package users
 import (
 	"context"
 
+	"github.com/google/uuid"
+
 	"hrassistant/api/internal/auth"
 )
 
@@ -11,15 +13,27 @@ type Repository interface {
 	UpsertUser(ctx context.Context, clerkUserID string, email *string) (User, error)
 	ListRoles(ctx context.Context, userID string) ([]string, error)
 	ConsumeWebhook(ctx context.Context, change WebhookChange) (duplicate bool, err error)
+	InsertRole(ctx context.Context, userID uuid.UUID, role string) error
+}
+
+// AdminAssigner provisions admin roles atomically.
+type AdminAssigner interface {
+	AssignAdminRole(ctx context.Context, clerkUserID string, email *string) (User, error)
 }
 
 // Service applies account rules on top of the repository.
 type Service struct {
-	repo Repository
+	repo  Repository
+	admin AdminAssigner
 }
 
 func NewService(repo Repository) *Service {
 	return &Service{repo: repo}
+}
+
+// SetAdminAssigner wires the transactional admin assignment implementation.
+func (s *Service) SetAdminAssigner(a AdminAssigner) {
+	s.admin = a
 }
 
 // Sync creates or refreshes the local user for a verified Clerk identity.
@@ -81,4 +95,16 @@ func optionalEmail(email string) *string {
 		return nil
 	}
 	return &email
+}
+
+// AssignAdminRole upserts the user and grants the admin role atomically.
+// It delegates to the AdminAssigner (Postgres transaction).
+func (s *Service) AssignAdminRole(ctx context.Context, clerkUserID string, email *string) (User, error) {
+	if clerkUserID == "" {
+		return User{}, ErrInvalidRequest
+	}
+	if s.admin == nil {
+		return User{}, ErrInvalidRequest
+	}
+	return s.admin.AssignAdminRole(ctx, clerkUserID, email)
 }

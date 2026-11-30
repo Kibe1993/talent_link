@@ -27,6 +27,7 @@ var (
 	ErrForbidden      = errors.New("forbidden")
 	ErrDuplicateEvent = errors.New("duplicate webhook event")
 	ErrInvalidEvent   = errors.New("invalid webhook event")
+	ErrInvalidRequest = errors.New("invalid request")
 )
 
 // User is the internal account linked to a Clerk user.

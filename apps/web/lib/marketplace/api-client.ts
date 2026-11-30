@@ -140,3 +140,10 @@ export type SendMessageApiResponse = {
   id: string;
   createdAt: string;
 };
+export type MeApiResponse = {
+  id: string;
+  clerkUserId: string;
+  email: string | null;
+  status: string;
+  roles: string[];
+};

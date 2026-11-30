@@ -36,3 +36,14 @@ RETURNING id;
 SELECT id, code, name
 FROM counties
 ORDER BY name;
+-- name: InsertUserRole :exec
+INSERT INTO user_roles (user_id, role)
+VALUES ($1, $2)
+ON CONFLICT (user_id, role) DO NOTHING;
+
+-- name: ListAdminUsers :many
+SELECT u.id, u.clerk_user_id, u.email, u.created_at
+FROM users u
+JOIN user_roles ur ON ur.user_id = u.id
+WHERE ur.role = 'admin'
+ORDER BY u.created_at;

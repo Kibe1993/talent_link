@@ -83,7 +83,21 @@ func optionalAuthenticate(verifier auth.TokenVerifier, syncer accountSyncer) fun
 }
 
 func requireAdmin(next http.Handler) http.Handler {
-	return requireRole(users.RoleAdmin)(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		profile, ok := principalFrom(r.Context())
+		if !ok {
+			slog.Warn("auth.admin.access.denied", "reason", "no_principal", "request_id", middleware.GetReqID(r.Context()))
+			respond.Error(w, http.StatusUnauthorized, "unauthorized", "Unauthorized", "A valid session token is required.")
+			return
+		}
+		if err := users.Authorize(profile.Roles, users.RoleAdmin); err != nil {
+			slog.Warn("auth.admin.access.denied", "reason", "missing_role", "clerk_user_id", profile.User.ClerkUserID, "request_id", middleware.GetReqID(r.Context()))
+			respond.Error(w, http.StatusForbidden, "forbidden", "Forbidden", "This action requires role "+users.RoleAdmin+".")
+			return
+		}
+		slog.Info("auth.admin.access.granted", "clerk_user_id", profile.User.ClerkUserID, "request_id", middleware.GetReqID(r.Context()))
+		next.ServeHTTP(w, r)
+	})
 }
 
 func bearerToken(header string) (string, bool) {

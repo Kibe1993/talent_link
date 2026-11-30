@@ -154,6 +154,13 @@ func (f *fakeAccounts) ApplyWebhook(_ context.Context, eventID, _, _, _ string) 
 	return nil
 }
 
+func (f *fakeAccounts) AssignAdminRole(_ context.Context, clerkUserID string, email *string) (users.User, error) {
+	if clerkUserID == "" {
+		return users.User{}, users.ErrInvalidRequest
+	}
+	return users.User{ID: uuid.New(), ClerkUserID: clerkUserID, Email: email, Status: users.StatusActive}, nil
+}
+
 type hookFail struct{}
 
 func (hookFail) Verify([]byte, http.Header) error { return errors.New("bad signature") }

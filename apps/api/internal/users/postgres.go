@@ -47,6 +47,38 @@ func (p *Postgres) ListRoles(ctx context.Context, userID string) ([]string, erro
 	return roles, nil
 }
 
+func (p *Postgres) InsertRole(ctx context.Context, userID uuid.UUID, role string) error {
+	return p.q.InsertUserRole(ctx, db.InsertUserRoleParams{UserID: userID, Role: role})
+}
+
+// AssignAdminRole upserts the user and inserts the admin role in one transaction.
+func (p *Postgres) AssignAdminRole(ctx context.Context, clerkUserID string, email *string) (User, error) {
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return User{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	q := p.q.WithTx(tx)
+	row, err := q.UpsertUser(ctx, db.UpsertUserParams{
+		ClerkUserID: clerkUserID,
+		Email:       email,
+	})
+	if err != nil {
+		return User{}, err
+	}
+	if err := q.InsertUserRole(ctx, db.InsertUserRoleParams{
+		UserID: row.ID,
+		Role:   RoleAdmin,
+	}); err != nil {
+		return User{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return User{}, err
+	}
+	return toUser(row), nil
+}
+
 // ConsumeWebhook records the event and the account change in one transaction.
 // A repeated event id is a duplicate and does not write the user again.
 func (p *Postgres) ConsumeWebhook(ctx context.Context, change WebhookChange) (bool, error) {

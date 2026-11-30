@@ -56,7 +56,9 @@ func run() error {
 	}
 
 	queries := db.New(pool)
-	userService := users.NewService(users.NewPostgres(pool, queries))
+	pg := users.NewPostgres(pool, queries)
+	userService := users.NewService(pg)
+	userService.SetAdminAssigner(pg)
 	marketplaceRepo := marketplace.NewPostgres(queries)
 	packagesService := marketplace.NewPackagesService(marketplaceRepo)
 	eventsService := marketplace.NewEventsService(marketplaceRepo)
