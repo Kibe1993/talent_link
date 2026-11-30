@@ -25,7 +25,7 @@ Docker and a local PostgreSQL install are not required. Neon is still ordinary P
 From the repository root:
 
 ```powershell
-npm install --prefix apps/web
+npm install
 cd apps/api
 go mod download
 cd ../..
@@ -33,44 +33,36 @@ cd ../..
 
 In the Neon dashboard, open your project and copy the **direct** connection string. The host looks like `ep-something.region.aws.neon.tech`. Do not copy the string whose host contains `-pooler`. Neon creates the database when you create the project, so there is no local `CREATE DATABASE` step.
 
-Copy environment files and fill in real values:
+Copy the root environment template and fill in real values:
 
 ```powershell
-Copy-Item .env.example apps/api/.env
-Copy-Item .env.example apps/web/.env.local
+Copy-Item .env.example .env
 ```
 
-`apps/api/.env` only needs the API variables. `apps/web/.env.local` only needs the Next.js variables. See `.env.example` for the full list.
+Put the Neon string in `DATABASE_URL` inside `.env`. Keep `sslmode=require` on the end. Add your Clerk keys (`CLERK_JWKS_URL`, `CLERK_ISSUER`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`) to the same `.env` file.
 
-Put the Neon string in `DATABASE_URL` inside `apps/api/.env`. Keep `sslmode=require` on the end.
-
-Apply migrations from `apps/api`. This reads `DATABASE_URL` from `.env` without printing it. Goose itself does not open `.env`.
+Apply migrations from `apps/api`:
 
 ```powershell
 cd apps/api
-foreach ($line in Get-Content .env) {
-  if ($line -match '^\s*DATABASE_URL=(.*)$') {
-    $env:DATABASE_URL = $matches[1].Trim().Trim('"').Trim("'")
-  }
-}
 go run github.com/pressly/goose/v3/cmd/goose@v3.26.0 -dir migrations postgres "$env:DATABASE_URL" up
 ```
-
-The API process loads `apps/api/.env` on its own when you start it. The quotes around `$env:DATABASE_URL` matter because a Neon URL contains `?` and sometimes `&`.
 
 The migration creates users, roles, webhook receipts, and Kenya's 47 counties.
 
 ## Local development
 
-Run the API and the website in two terminals.
+Start both the API and the frontend with a single command from the repository root:
 
 ```powershell
-cd apps/api
-go run ./cmd/api
+npm run dev
 ```
 
+Or run them individually:
+
 ```powershell
-npm run dev --prefix apps/web
+npm run dev:api   # Go API on localhost:8080
+npm run dev:web   # Next.js on localhost:3000
 ```
 
 - Website: http://localhost:3000

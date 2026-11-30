@@ -12,10 +12,10 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/joho/godotenv"
 
 	"hrassistant/api/internal/config"
 	db "hrassistant/api/internal/db/sqlc"
+	"hrassistant/api/internal/envconfig"
 	"hrassistant/api/internal/users"
 )
 
@@ -66,7 +66,10 @@ func runBootstrap(args []string) {
 		os.Exit(1)
 	}
 
-	_ = godotenv.Load()
+	if err := envconfig.LoadRootEnv(); err != nil {
+		slog.Error("admin.bootstrap.failed", "err", err)
+		os.Exit(1)
+	}
 
 	cfg, err := config.Load()
 	if err != nil {
@@ -117,7 +120,10 @@ func runList(args []string) {
 		os.Exit(1)
 	}
 
-	_ = godotenv.Load()
+	if err := envconfig.LoadRootEnv(); err != nil {
+		slog.Error("admin.list.failed", "err", err)
+		os.Exit(1)
+	}
 
 	cfg, err := config.Load()
 	if err != nil {

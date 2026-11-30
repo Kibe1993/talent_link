@@ -1,3 +1,4 @@
+import { marketplaceApiBaseUrl } from "../config";
 import { planAmounts, planContactUnlockLimit, planDays } from "./payments";
 import type { PlanId } from "./types";
 
@@ -60,19 +61,17 @@ function envEmployerPackages(): Package[] {
 }
 
 export async function listPackages(): Promise<Package[]> {
-  const apiBase = process.env.MARKETPLACE_API_BASE_URL;
-  if (apiBase) {
-    try {
-      const res = await fetch(`${apiBase}/v1/packages`, { next: { revalidate: 300 } });
-      if (res.ok) {
-        const data = (await res.json()) as Package[];
-        if (Array.isArray(data) && data.length > 0) {
-          return data.filter((pkg) => pkg.active);
-        }
+  const apiBase = marketplaceApiBaseUrl();
+  try {
+    const res = await fetch(`${apiBase}/v1/packages`, { next: { revalidate: 300 } });
+    if (res.ok) {
+      const data = (await res.json()) as Package[];
+      if (Array.isArray(data) && data.length > 0) {
+        return data.filter((pkg) => pkg.active);
       }
-    } catch {
-      // fall through to env fallback
     }
+  } catch {
+    // fall through to env fallback
   }
   return envEmployerPackages();
 }

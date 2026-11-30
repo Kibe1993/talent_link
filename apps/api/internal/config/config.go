@@ -34,7 +34,7 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("API_PORT must be a number")
 	}
 	if cfg.DatabaseURL == "" {
-		return Config{}, fmt.Errorf("DATABASE_URL is required")
+		return Config{}, fmt.Errorf("DATABASE_URL is required — copy .env.example to .env and fill in real values, or set DATABASE_URL in the environment")
 	}
 	if err := validateDatabaseURL(cfg.DatabaseURL); err != nil {
 		return Config{}, fmt.Errorf("DATABASE_URL: %w", err)

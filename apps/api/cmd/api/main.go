@@ -11,12 +11,12 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/joho/godotenv"
 
 	"hrassistant/api/internal/auth"
 	"hrassistant/api/internal/config"
 	"hrassistant/api/internal/counties"
 	db "hrassistant/api/internal/db/sqlc"
+	"hrassistant/api/internal/envconfig"
 	"hrassistant/api/internal/httpapi"
 	"hrassistant/api/internal/marketplace"
 	"hrassistant/api/internal/users"
@@ -32,8 +32,9 @@ func main() {
 }
 
 func run() error {
-	// Missing .env is normal in production, where the host injects variables.
-	_ = godotenv.Load()
+	if err := envconfig.LoadRootEnv(); err != nil {
+		return err
+	}
 
 	cfg, err := config.Load()
 	if err != nil {
