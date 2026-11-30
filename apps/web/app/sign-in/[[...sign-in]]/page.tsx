@@ -13,18 +13,28 @@ import styles from "../../auth.module.css";
 
 export default async function SignInPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ "sign-in"?: string[] }>;
+  searchParams: Promise<{ redirect_url?: string }>;
 }) {
   const segments = (await params)["sign-in"] ?? [];
   const first = segments[0] ?? "";
   const account = isAccount(first) ? first : null;
+  const { redirect_url: redirectUrl } = await searchParams;
 
   if (!account) {
     if (segments.length > 0 && clerkConfigured) {
       return (
         <div className={styles.frame}>
-          <SignIn fallbackRedirectUrl="/" />
+          <SignIn fallbackRedirectUrl={redirectUrl ?? "/"} />
+        </div>
+      );
+    }
+    if (redirectUrl && clerkConfigured) {
+      return (
+        <div className={styles.frame}>
+          <SignIn fallbackRedirectUrl={redirectUrl} />
         </div>
       );
     }

@@ -57,7 +57,10 @@ describe("SignInPage account-selection panel", () => {
   it("renders candidate and employer links with no admin link", async () => {
     const SignInPage = (await import("./page")).default;
     const markup = await renderToStaticMarkup(
-      await SignInPage({ params: Promise.resolve({ "sign-in": [] }) }),
+      await SignInPage({
+        params: Promise.resolve({ "sign-in": [] }),
+        searchParams: Promise.resolve({}),
+      }),
     );
 
     expect(markup).toContain('href="/sign-in/candidate"');
