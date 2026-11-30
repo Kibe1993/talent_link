@@ -214,14 +214,29 @@ describe("getViewer (json source)", () => {
     setupClerkMocks();
   });
 
-  it("does not call /v1/me and defaults isAdmin=false", async () => {
-    const meGet = vi.fn();
-    mockServerApiClient.mockResolvedValue({ get: meGet });
+  it("still calls /v1/me for admin role check and derives isAdmin", async () => {
+    mockServerApiClient.mockResolvedValue({
+      get: vi.fn().mockResolvedValue({
+        data: { id: "user_1", clerkUserId: "user_1", email: "person@example.com", status: "active", roles: ["candidate"] },
+      }),
+    });
 
     const { getViewer } = await import("./queries");
     const viewer = await getViewer();
     expect(viewer).not.toBeNull();
     expect(viewer?.isAdmin).toBe(false);
-    expect(meGet).not.toHaveBeenCalled();
+  });
+
+  it("derives isAdmin=true from /v1/me even in json mode", async () => {
+    mockServerApiClient.mockResolvedValue({
+      get: vi.fn().mockResolvedValue({
+        data: { id: "user_1", clerkUserId: "user_1", email: "admin@example.com", status: "active", roles: ["admin"] },
+      }),
+    });
+
+    const { getViewer } = await import("./queries");
+    const viewer = await getViewer();
+    expect(viewer).not.toBeNull();
+    expect(viewer?.isAdmin).toBe(true);
   });
 });

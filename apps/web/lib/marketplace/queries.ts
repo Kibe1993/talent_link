@@ -28,15 +28,13 @@ export async function getViewer(): Promise<Viewer | null> {
       return null;
     }
     let isAdmin = false;
-    if (marketplaceSource() === "api") {
-      try {
-        const { serverApiClient } = await import("./api-client");
-        const client = await serverApiClient();
-        const { data } = await client.get<MeApiResponse>("/v1/me");
-        isAdmin = Array.isArray(data.roles) && data.roles.includes("admin");
-      } catch {
-        isAdmin = false;
-      }
+    try {
+      const { serverApiClient } = await import("./api-client");
+      const client = await serverApiClient();
+      const { data } = await client.get<MeApiResponse>("/v1/me");
+      isAdmin = Array.isArray(data.roles) && data.roles.includes("admin");
+    } catch {
+      isAdmin = false;
     }
     return { ...viewer, isAdmin };
   }
