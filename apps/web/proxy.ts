@@ -1,32 +1,21 @@
-import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
-const clerkConfigured = Boolean(
-  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY,
-);
+const isProtected = createRouteMatcher([
+  "/dashboard(.*)",
+  "/candidate(.*)",
+  "/employer(.*)",
+  "/admin(.*)",
+  "/account(.*)",
+  "/checkout(.*)",
+  "/jobs/new(.*)",
+  "/testimony(.*)",
+]);
 
-export async function proxy(request: NextRequest, event: NextFetchEvent) {
-  if (!clerkConfigured) {
-    return NextResponse.next();
+export default clerkMiddleware((auth, request) => {
+  if (isProtected(request)) {
+    auth.protect();
   }
-
-  const { clerkMiddleware, createRouteMatcher } = await import("@clerk/nextjs/server");
-  const isProtected = createRouteMatcher([
-    "/dashboard(.*)",
-    "/candidate(.*)",
-    "/employer(.*)",
-    "/admin(.*)",
-    "/account(.*)",
-    "/checkout(.*)",
-    "/jobs/new(.*)",
-    "/testimony(.*)",
-  ]);
-  const handler = clerkMiddleware(async (auth) => {
-    if (isProtected(request)) {
-      await auth.protect();
-    }
-  });
-  return handler(request, event);
-}
+});
 
 export const config = {
   matcher: [
