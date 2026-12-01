@@ -13,7 +13,11 @@ const isProtected = createRouteMatcher([
 
 export default clerkMiddleware((auth, request) => {
   if (isProtected(request)) {
-    auth.protect();
+    if (request.nextUrl.pathname.startsWith("/admin")) {
+      auth.protect({ unauthenticatedUrl: "/sign-in?redirect_url=/admin" });
+    } else {
+      auth.protect();
+    }
   }
 });
 

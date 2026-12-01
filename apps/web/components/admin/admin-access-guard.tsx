@@ -40,7 +40,7 @@ export async function AdminAccessGuard({ children }: AdminAccessGuardProps) {
             <ShieldX size={32} aria-hidden="true" />
             <h1 className={styles.title}>Admin portal</h1>
             <p className={styles.deniedText}>Sign in to check administrator access.</p>
-            <Link className={styles.signInLink} href="/sign-in">Sign in</Link>
+            <Link className={styles.signInLink} href="/sign-in?redirect_url=/admin">Sign in</Link>
           </div>
         </div>
       </>
