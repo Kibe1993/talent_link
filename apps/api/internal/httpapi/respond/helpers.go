@@ -48,3 +48,31 @@ func InvalidBody(w http.ResponseWriter, detail string) {
 func InvalidID(w http.ResponseWriter, detail string) {
 	Error(w, http.StatusBadRequest, "invalid_id", "Invalid identifier", detail)
 }
+
+type AdminPagination struct {
+	Page     int
+	PageSize int
+}
+
+func ParseAdminPagination(r *http.Request) AdminPagination {
+	page := 1
+	pageSize := 20
+	if raw := r.URL.Query().Get("page"); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil && parsed >= 1 {
+			page = parsed
+		}
+	}
+	if raw := r.URL.Query().Get("pageSize"); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil && parsed >= 1 {
+			pageSize = parsed
+		}
+	}
+	if pageSize > 100 {
+		pageSize = 100
+	}
+	return AdminPagination{Page: page, PageSize: pageSize}
+}
+
+func (p AdminPagination) Offset() int {
+	return (p.Page - 1) * p.PageSize
+}

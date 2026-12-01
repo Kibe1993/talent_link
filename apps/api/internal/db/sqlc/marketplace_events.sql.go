@@ -7,26 +7,21 @@ package sqlc
 
 import (
 	"context"
-	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const insertSearchEvent = `-- name: InsertSearchEvent :exec
-INSERT INTO search_events (employer_id, query, filters, result_count)
-VALUES ($1, $2, $3, $4)
+const countDistinctViewedCandidatesForEmployer = `-- name: CountDistinctViewedCandidatesForEmployer :one
+SELECT count(DISTINCT candidate_id) FROM profile_views
+WHERE viewer_id = $1 AND viewer_role = 'employer'
 `
 
-type InsertSearchEventParams struct {
-	EmployerID  uuid.UUID
-	Query       string
-	Filters     []byte
-	ResultCount int32
-}
-
-func (q *Queries) InsertSearchEvent(ctx context.Context, arg InsertSearchEventParams) error {
-	_, err := q.db.Exec(ctx, insertSearchEvent, arg.EmployerID, arg.Query, arg.Filters, arg.ResultCount)
-	return err
+func (q *Queries) CountDistinctViewedCandidatesForEmployer(ctx context.Context, viewerID pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countDistinctViewedCandidatesForEmployer, viewerID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const countEmployerSearches = `-- name: CountEmployerSearches :one
@@ -35,6 +30,18 @@ SELECT count(*) FROM search_events WHERE employer_id = $1
 
 func (q *Queries) CountEmployerSearches(ctx context.Context, employerID uuid.UUID) (int64, error) {
 	row := q.db.QueryRow(ctx, countEmployerSearches, employerID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countProfileViewsForCandidate = `-- name: CountProfileViewsForCandidate :one
+SELECT count(*) FROM profile_views
+WHERE candidate_id = $1 AND viewer_role = 'employer'
+`
+
+func (q *Queries) CountProfileViewsForCandidate(ctx context.Context, candidateID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countProfileViewsForCandidate, candidateID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -50,11 +57,11 @@ ORDER BY day
 
 type CountSearchesByDayParams struct {
 	EmployerID uuid.UUID
-	SearchedAt time.Time
+	SearchedAt pgtype.Timestamptz
 }
 
 type CountSearchesByDayRow struct {
-	Day   time.Time
+	Day   pgtype.Interval
 	Count int64
 }
 
@@ -78,18 +85,6 @@ func (q *Queries) CountSearchesByDay(ctx context.Context, arg CountSearchesByDay
 	return items, nil
 }
 
-const countDistinctViewedCandidatesForEmployer = `-- name: CountDistinctViewedCandidatesForEmployer :one
-SELECT count(DISTINCT candidate_id) FROM profile_views
-WHERE viewer_id = $1 AND viewer_role = 'employer'
-`
-
-func (q *Queries) CountDistinctViewedCandidatesForEmployer(ctx context.Context, viewerID uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, countDistinctViewedCandidatesForEmployer, viewerID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const insertProfileView = `-- name: InsertProfileView :exec
 INSERT INTO profile_views (candidate_id, viewer_id, viewer_role)
 VALUES ($1, $2, $3)
@@ -97,7 +92,7 @@ VALUES ($1, $2, $3)
 
 type InsertProfileViewParams struct {
 	CandidateID uuid.UUID
-	ViewerID    uuid.UUID
+	ViewerID    pgtype.UUID
 	ViewerRole  string
 }
 
@@ -106,14 +101,29 @@ func (q *Queries) InsertProfileView(ctx context.Context, arg InsertProfileViewPa
 	return err
 }
 
-const countProfileViewsForCandidate = `-- name: CountProfileViewsForCandidate :one
-SELECT count(*) FROM profile_views
-WHERE candidate_id = $1 AND viewer_role = 'employer'
+const insertSearchEvent = `-- name: InsertSearchEvent :exec
+
+INSERT INTO search_events (employer_id, query, filters, result_count)
+VALUES ($1, $2, $3, $4)
 `
 
-func (q *Queries) CountProfileViewsForCandidate(ctx context.Context, candidateID uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, countProfileViewsForCandidate, candidateID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+type InsertSearchEventParams struct {
+	EmployerID  uuid.UUID
+	Query       string
+	Filters     []byte
+	ResultCount int32
+}
+
+// Marketplace event tracking queries.
+// Tables: search_events (migration 00007), profile_views (migration 00004).
+// profile_views insert/count queries also exist in marketplace_employer.sql
+// (RecordProfileView, CountProfileViews) — those are reused directly.
+func (q *Queries) InsertSearchEvent(ctx context.Context, arg InsertSearchEventParams) error {
+	_, err := q.db.Exec(ctx, insertSearchEvent,
+		arg.EmployerID,
+		arg.Query,
+		arg.Filters,
+		arg.ResultCount,
+	)
+	return err
 }

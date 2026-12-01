@@ -12,9 +12,14 @@ import (
 )
 
 const countShortlistedForCandidate = `-- name: CountShortlistedForCandidate :one
+
 SELECT count(DISTINCT employer_id) FROM saved_candidates WHERE candidate_id = $1
 `
 
+// Marketplace candidates service queries.
+// Table: candidate_profiles, candidate_documents, candidate_videos, profile_views, saved_candidates.
+// Queries for tier-gated profile access, candidate dashboard aggregates, activity counts.
+// Existing candidate queries are in marketplace_candidate.sql.
 func (q *Queries) CountShortlistedForCandidate(ctx context.Context, candidateID uuid.UUID) (int64, error) {
 	row := q.db.QueryRow(ctx, countShortlistedForCandidate, candidateID)
 	var count int64

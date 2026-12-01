@@ -1,0 +1,4 @@
+.filters { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-end; padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-card); }
+.search { min-width: 16rem; flex: 1; }
+.select { min-width: 12rem; }
+.actions { display: flex; gap: var(--space-2); margin-left: auto; }

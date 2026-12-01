@@ -76,7 +76,7 @@ func (s *EntitlementsService) GetActiveForEmployer(ctx context.Context, employer
 		return Entitlement{}, err
 	}
 	expiresAt := time.Time{}
-	if row.ExpiresAt != nil && row.ExpiresAt.Valid {
+	if row.ExpiresAt.Valid {
 		expiresAt = row.ExpiresAt.Time
 	}
 	return Entitlement{
@@ -108,7 +108,7 @@ func (s *EntitlementsService) Unlock(ctx context.Context, employerID, candidateI
 		return UnlockResult{}, err
 	}
 
-	if ent.ExpiresAt == nil || !ent.ExpiresAt.Valid || time.Now().After(ent.ExpiresAt.Time) {
+	if !ent.ExpiresAt.Valid || time.Now().After(ent.ExpiresAt.Time) {
 		return UnlockResult{}, ErrEntitlementExpired
 	}
 
@@ -117,7 +117,7 @@ func (s *EntitlementsService) Unlock(ctx context.Context, employerID, candidateI
 		return UnlockResult{}, ErrUnlockLimitReached
 	}
 
-	_, err = q.CheckAlreadyUnlocked(ctx, employerID, candidateID)
+	_, err = q.CheckAlreadyUnlocked(ctx, db.CheckAlreadyUnlockedParams{EmployerID: employerID, CandidateID: candidateID})
 	if err == nil {
 		contact, contactErr := q.GetCandidateContactByID(ctx, candidateID)
 		if contactErr != nil {

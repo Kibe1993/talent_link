@@ -66,17 +66,6 @@ VALUES ($1, $2, $3, $4, $5, 'active', $6, now(), now() + make_interval(days => $
 ON CONFLICT (payment_id) DO NOTHING
 RETURNING *;
 
--- name: GetActiveEntitlement :one
-SELECT * FROM entitlements
-WHERE employer_id = $1 AND status = 'active' AND expires_at > now()
-ORDER BY expires_at DESC
-LIMIT 1;
-
--- name: IncrementUnlocksUsed :one
-UPDATE entitlements
-SET unlocks_used = unlocks_used + 1, updated_at = now()
-WHERE id = $1 AND unlocks_used < unlock_limit
-RETURNING *;
 
 -- name: CreateUnlockedContact :one
 INSERT INTO unlocked_contacts (employer_id, candidate_id, entitlement_id)

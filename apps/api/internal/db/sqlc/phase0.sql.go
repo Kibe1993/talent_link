@@ -28,6 +28,25 @@ func (q *Queries) InsertUserRole(ctx context.Context, arg InsertUserRoleParams) 
 	return err
 }
 
+const insertWebhookEvent = `-- name: InsertWebhookEvent :one
+INSERT INTO clerk_webhook_events (id, event_type)
+VALUES ($1, $2)
+ON CONFLICT (id) DO NOTHING
+RETURNING id
+`
+
+type InsertWebhookEventParams struct {
+	ID        string
+	EventType string
+}
+
+func (q *Queries) InsertWebhookEvent(ctx context.Context, arg InsertWebhookEventParams) (string, error) {
+	row := q.db.QueryRow(ctx, insertWebhookEvent, arg.ID, arg.EventType)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
 const listAdminUsers = `-- name: ListAdminUsers :many
 SELECT u.id, u.clerk_user_id, u.email, u.created_at
 FROM users u
@@ -52,7 +71,12 @@ func (q *Queries) ListAdminUsers(ctx context.Context) ([]ListAdminUsersRow, erro
 	var items []ListAdminUsersRow
 	for rows.Next() {
 		var i ListAdminUsersRow
-		if err := rows.Scan(&i.ID, &i.ClerkUserID, &i.Email, &i.CreatedAt); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.ClerkUserID,
+			&i.Email,
+			&i.CreatedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -61,25 +85,6 @@ func (q *Queries) ListAdminUsers(ctx context.Context) ([]ListAdminUsersRow, erro
 		return nil, err
 	}
 	return items, nil
-}
-
-const insertWebhookEvent = `-- name: InsertWebhookEvent :one
-INSERT INTO clerk_webhook_events (id, event_type)
-VALUES ($1, $2)
-ON CONFLICT (id) DO NOTHING
-RETURNING id
-`
-
-type InsertWebhookEventParams struct {
-	ID        string
-	EventType string
-}
-
-func (q *Queries) InsertWebhookEvent(ctx context.Context, arg InsertWebhookEventParams) (string, error) {
-	row := q.db.QueryRow(ctx, insertWebhookEvent, arg.ID, arg.EventType)
-	var id string
-	err := row.Scan(&id)
-	return id, err
 }
 
 const listCounties = `-- name: ListCounties :many

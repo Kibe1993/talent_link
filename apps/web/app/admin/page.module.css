@@ -25,6 +25,11 @@
 .state > svg { color: var(--color-primary); }
 .state h2 { color: var(--color-text-heading); font-family: var(--font-serif), Georgia, serif; font-size: var(--font-size-xl); }
 .state p { max-width: 60ch; color: var(--color-text-muted); line-height: 1.6; }
+.activityList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.activityItem { display: grid; grid-template-columns: 1fr auto auto; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-card); font-size: var(--font-size-sm); }
+.activityAction { color: var(--color-text-heading); font-weight: var(--font-weight-semibold); }
+.activityAdmin { color: var(--color-text-muted); }
+.activityTime { color: var(--color-text-muted); white-space: nowrap; }
 @media (max-width: 1023px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .header { align-items: flex-start; flex-direction: column; } }
 @media (max-width: 767px) { .page { width: min(100% - 2rem, 72rem); } .stats, .cards { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .card { transition: none; } }

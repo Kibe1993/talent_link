@@ -9,6 +9,87 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AuditLog struct {
+	ID         uuid.UUID
+	AdminID    uuid.UUID
+	ActionType string
+	EntityType string
+	EntityID   pgtype.UUID
+	Details    []byte
+	CreatedAt  pgtype.Timestamptz
+}
+
+type CandidateDocument struct {
+	ID                 uuid.UUID
+	CandidateProfileID uuid.UUID
+	Kind               string
+	StorageKey         string
+	OriginalFilename   *string
+	MimeType           string
+	SizeBytes          int32
+	Acl                string
+	CreatedAt          pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
+}
+
+type CandidateDraft struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	Step      int32
+	Data      []byte
+	UpdatedAt pgtype.Timestamptz
+}
+
+type CandidateProfile struct {
+	ID                 uuid.UUID
+	UserID             uuid.UUID
+	CountyID           pgtype.UUID
+	IndustryID         pgtype.UUID
+	OccupationID       pgtype.UUID
+	Name               string
+	Headline           string
+	Field              string
+	Qualification      string
+	Years              int32
+	Availability       string
+	RateLabel          string
+	Bio                string
+	Skills             []string
+	Phone              string
+	Email              string
+	ProfileStatus      string
+	Visibility         string
+	VerificationStatus string
+	PremiumCategory    string
+	ProfileCompletion  int32
+	Details            []byte
+	LastUpdatedAt      pgtype.Timestamptz
+	CreatedAt          pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
+}
+
+type CandidateVideo struct {
+	ID                 uuid.UUID
+	CandidateProfileID uuid.UUID
+	Kind               string
+	StorageKey         string
+	Language           string
+	DurationSeconds    *int32
+	SizeBytes          int32
+	CreatedAt          pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
+}
+
+type Category struct {
+	ID        uuid.UUID
+	Name      string
+	Type      string
+	Active    bool
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+	DeletedAt pgtype.Timestamptz
+}
+
 type ClerkWebhookEvent struct {
 	ID         string
 	EventType  string
@@ -20,6 +101,158 @@ type County struct {
 	Code      string
 	Name      string
 	CreatedAt pgtype.Timestamptz
+}
+
+type EmployerProfile struct {
+	ID               uuid.UUID
+	UserID           uuid.UUID
+	CountyID         pgtype.UUID
+	IndustryID       pgtype.UUID
+	Organization     string
+	About            string
+	BusinessEmail    string
+	ContactName      string
+	ContactTitle     string
+	ContactPhone     string
+	BusinessLocation string
+	Website          string
+	LogoStorageKey   *string
+	AccountStatus    string
+	Details          []byte
+	CreatedAt        pgtype.Timestamptz
+	UpdatedAt        pgtype.Timestamptz
+}
+
+type Entitlement struct {
+	ID          uuid.UUID
+	EmployerID  uuid.UUID
+	PackageID   pgtype.UUID
+	PaymentID   pgtype.UUID
+	AmountCents int32
+	Currency    string
+	Status      string
+	UnlocksUsed int32
+	UnlockLimit int32
+	StartsAt    pgtype.Timestamptz
+	ExpiresAt   pgtype.Timestamptz
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+}
+
+type Industry struct {
+	ID        uuid.UUID
+	Slug      string
+	Name      string
+	CreatedAt pgtype.Timestamptz
+}
+
+type Message struct {
+	ID          uuid.UUID
+	EmployerID  uuid.UUID
+	CandidateID uuid.UUID
+	SenderRole  string
+	Subject     string
+	Body        string
+	Read        bool
+	CreatedAt   pgtype.Timestamptz
+}
+
+type Notification struct {
+	ID          uuid.UUID
+	RecipientID uuid.UUID
+	Type        string
+	Title       string
+	Body        string
+	Read        bool
+	EntityType  *string
+	EntityID    pgtype.UUID
+	CreatedAt   pgtype.Timestamptz
+}
+
+type Occupation struct {
+	ID         uuid.UUID
+	IndustryID uuid.UUID
+	Slug       string
+	Name       string
+	CreatedAt  pgtype.Timestamptz
+}
+
+type Package struct {
+	ID                 uuid.UUID
+	Name               string
+	Description        string
+	PriceCents         int32
+	Currency           string
+	AccessDurationDays int32
+	ContactUnlockLimit int32
+	PermittedFeatures  []string
+	PackageType        string
+	Active             bool
+	CreatedAt          pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
+	DeletedAt          pgtype.Timestamptz
+}
+
+type Payment struct {
+	ID          uuid.UUID
+	EmployerID  uuid.UUID
+	PackageID   uuid.UUID
+	Provider    string
+	ProviderRef string
+	Status      string
+	AmountCents int32
+	Currency    string
+	Phone       *string
+	PaidAt      pgtype.Timestamptz
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+}
+
+type ProfileView struct {
+	ID          uuid.UUID
+	CandidateID uuid.UUID
+	ViewerID    pgtype.UUID
+	ViewerRole  string
+	ViewedAt    pgtype.Timestamptz
+}
+
+type SavedCandidate struct {
+	ID          uuid.UUID
+	EmployerID  uuid.UUID
+	CandidateID uuid.UUID
+	CreatedAt   pgtype.Timestamptz
+}
+
+type ScreeningPayment struct {
+	ID          uuid.UUID
+	CandidateID uuid.UUID
+	PackageID   uuid.UUID
+	Provider    string
+	ProviderRef string
+	Status      string
+	AmountCents int32
+	Currency    string
+	Phone       *string
+	PaidAt      pgtype.Timestamptz
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+}
+
+type SearchEvent struct {
+	ID          uuid.UUID
+	EmployerID  uuid.UUID
+	Query       string
+	Filters     []byte
+	ResultCount int32
+	SearchedAt  pgtype.Timestamptz
+}
+
+type UnlockedContact struct {
+	ID            uuid.UUID
+	EmployerID    uuid.UUID
+	CandidateID   uuid.UUID
+	EntitlementID uuid.UUID
+	UnlockedAt    pgtype.Timestamptz
 }
 
 type User struct {
@@ -37,97 +270,26 @@ type UserRole struct {
 	Role      string
 	CreatedAt pgtype.Timestamptz
 }
-type Package struct {
-	ID                 uuid.UUID
-	Name               string
-	Description        string
-	PriceCents         int32
-	Currency           string
-	AccessDurationDays int32
-	ContactUnlockLimit int32
-	PermittedFeatures  []string
-	PackageType        string
-	Active             bool
-	CreatedAt          pgtype.Timestamptz
-	UpdatedAt          pgtype.Timestamptz
+
+type Verification struct {
+	ID                     uuid.UUID
+	CandidateID            uuid.UUID
+	DocumentType           string
+	Status                 string
+	ReviewerID             pgtype.UUID
+	ReviewDate             pgtype.Timestamptz
+	ReviewNotes            string
+	PremiumCategoryAwarded *string
+	StorageKey             *string
+	CreatedAt              pgtype.Timestamptz
+	UpdatedAt              pgtype.Timestamptz
 }
 
-type EmployerProfile struct {
-	ID               uuid.UUID
-	UserID           uuid.UUID
-	CountyID         *uuid.UUID
-	IndustryID       *uuid.UUID
-	Organization     string
-	About            string
-	BusinessEmail    string
-	ContactName      string
-	ContactTitle     string
-	ContactPhone     string
-	BusinessLocation string
-	Website          string
-	LogoStorageKey   *string
-	AccountStatus    string
-	Details          *[]byte
-	CreatedAt        pgtype.Timestamptz
-	UpdatedAt        pgtype.Timestamptz
-}
-type CandidateProfile struct {
-	ID                 uuid.UUID
-	UserID             uuid.UUID
-	CountyID           *uuid.UUID
-	IndustryID         *uuid.UUID
-	OccupationID       *uuid.UUID
-	Name               string
-	Headline           string
-	Field              string
-	Qualification      string
-	Years              int32
-	Availability       string
-	RateLabel          string
-	Bio                string
-	Skills             []string
-	Phone              string
-	Email              string
-	ProfileStatus      string
-	Visibility         string
-	VerificationStatus string
-	PremiumCategory    string
-	ProfileCompletion  int32
-	Details            *[]byte
-	LastUpdatedAt      pgtype.Timestamptz
-	CreatedAt          pgtype.Timestamptz
-	UpdatedAt          pgtype.Timestamptz
-}
-type SearchEvent struct {
-	ID          uuid.UUID
-	EmployerID  uuid.UUID
-	Query       string
-	Filters     []byte
-	ResultCount int32
-	SearchedAt  pgtype.Timestamptz
-}
-type Entitlement struct {
-	ID          uuid.UUID
-	EmployerID  uuid.UUID
-	PackageID   *uuid.UUID
-	PaymentID   *uuid.UUID
-	AmountCents int32
-	Currency    string
-	Status      string
-	UnlocksUsed int32
-	UnlockLimit int32
-	StartsAt    pgtype.Timestamptz
-	ExpiresAt   *pgtype.Timestamptz
-	CreatedAt   pgtype.Timestamptz
-	UpdatedAt   pgtype.Timestamptz
-}
-type Message struct {
-	ID          uuid.UUID
-	EmployerID  uuid.UUID
-	CandidateID uuid.UUID
-	SenderRole  string
-	Subject     string
-	Body        string
-	Read        bool
-	CreatedAt   pgtype.Timestamptz
+type VerificationScreeningRecord struct {
+	ID             uuid.UUID
+	VerificationID uuid.UUID
+	CheckType      string
+	Outcome        string
+	Notes          string
+	CreatedAt      pgtype.Timestamptz
 }

@@ -178,7 +178,8 @@ CREATE TABLE packages (
     package_type text NOT NULL CHECK (package_type IN ('employer-access', 'candidate-screening')),
     active boolean NOT NULL DEFAULT true,
     created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now()
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    deleted_at timestamptz
 );
 
 CREATE TABLE payments (
@@ -278,3 +279,13 @@ CREATE TABLE messages (
 
 CREATE INDEX idx_messages_candidate_unread ON messages (candidate_id, read, created_at DESC);
 CREATE INDEX idx_messages_employer_sent ON messages (employer_id, created_at DESC);
+CREATE TABLE categories (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    name text NOT NULL,
+    type text NOT NULL CHECK (type IN ('industry', 'occupation', 'skill')),
+    active boolean NOT NULL DEFAULT true,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    deleted_at timestamptz,
+    UNIQUE (name, type)
+);

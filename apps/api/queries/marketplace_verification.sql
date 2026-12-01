@@ -7,7 +7,7 @@ RETURNING *;
 SELECT * FROM verifications WHERE id = $1;
 
 -- name: ListPendingVerifications :many
-SELECT v.*, cp.full_name AS candidate_name
+SELECT v.*, cp.name AS candidate_name
 FROM verifications v
 JOIN candidate_profiles cp ON v.candidate_id = cp.id
 WHERE v.status = 'pending'

@@ -13,7 +13,7 @@ FROM messages m
 JOIN candidate_profiles cp ON m.candidate_id = cp.id
 JOIN employer_profiles ep ON m.employer_id = ep.id
 WHERE m.candidate_id = $1
-  AND ($2::boolean IS NULL OR m.read = false)
+  AND ($2 = true AND m.read = false)
 ORDER BY m.created_at DESC;
 
 -- name: ListMessagesForEmployer :many
@@ -22,7 +22,7 @@ FROM messages m
 JOIN candidate_profiles cp ON m.candidate_id = cp.id
 JOIN employer_profiles ep ON m.employer_id = ep.id
 WHERE m.employer_id = $1
-  AND ($2::boolean IS NULL OR m.read = false)
+  AND ($2 = true AND m.read = false)
 ORDER BY m.created_at DESC;
 
 -- name: CountUnreadForCandidate :one

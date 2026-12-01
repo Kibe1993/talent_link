@@ -1,24 +1,94 @@
-import { Sidebar } from "@/components/ui/sidebar";
-import { EmptyState } from "@/components/ui/empty-state";
-import { FileCheck } from "lucide-react";
-import { adminNavItems } from "../nav";
-import styles from "../page.module.css";
+import { auth } from "@clerk/nextjs/server";
+import { AdminAccessGuard } from "@/components/admin/admin-access-guard";
+import { AdminErrorState } from "@/components/admin/admin-error-state";
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { AdminTable, type Column } from "@/components/admin/admin-table";
+import { AdminActionButton } from "@/components/admin/admin-action-button";
+import { Pagination } from "@/components/ui/pagination";
+import { fetchVerificationQueue, decideVerification, AdminApiError } from "@/lib/admin/api";
+import type { VerificationQueueEntry } from "@/lib/admin/types";
+import styles from "./page.module.css";
 
 export const dynamic = "force-dynamic";
 
-export default function AdminVerificationPage() {
+type SearchParams = { page?: string };
+
+export default async function AdminVerificationPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const params = await searchParams;
   return (
-    <div className={styles.layout}>
-      <Sidebar items={adminNavItems} title="Admin" />
-      <div className={styles.main}>
-        <h1 className={styles.title}>Verification queue</h1>
-        <p className={styles.lead}>Review pending candidate verification submissions.</p>
-        <EmptyState
-          icon={<FileCheck size={28} aria-hidden="true" />}
-          title="No pending verifications"
-          description="The verification queue will display pending submissions here once candidates submit documents for review."
-        />
-      </div>
+    <AdminAccessGuard>
+      <VerificationContent params={params} />
+    </AdminAccessGuard>
+  );
+}
+
+async function VerificationContent({ params }: { params: SearchParams }) {
+  const { getToken } = await auth();
+  const token = await getToken();
+  if (!token) return <AdminErrorState message="Authentication required." />;
+
+  const page = parseInt(params.page ?? "1", 10);
+  const pageSize = 20;
+
+  let items: VerificationQueueEntry[] = [];
+  let total = 0;
+  let error: string | null = null;
+
+  try {
+    const result = await fetchVerificationQueue(token, { page, pageSize });
+    items = result.items;
+    total = result.total;
+  } catch (err) {
+    error = err instanceof AdminApiError ? err.message : "Could not load verification queue.";
+  }
+
+  if (error) return <AdminErrorState message={error} retryHref="/admin/verification" />;
+
+  const columns: Column<VerificationQueueEntry>[] = [
+    { key: "candidate", header: "Candidate", render: (row) => row.candidateName },
+    { key: "document", header: "Document", render: (row) => row.documentType },
+    { key: "submitted", header: "Submitted", render: (row) => new Date(row.createdAt).toLocaleDateString() },
+    { key: "status", header: "Status", render: (row) => row.status },
+  ];
+
+  const totalPages = Math.ceil(total / pageSize);
+
+  return (
+    <div className={styles.queue}>
+      <AdminPageHeader
+        eyebrow="TALENT LINK / ADMIN"
+        title="Verification Queue"
+        lead="Review and decide on candidate verification submissions."
+      />
+      <AdminTable
+        columns={columns}
+        rows={items}
+        emptyTitle="No pending verifications"
+        emptyDescription="All submissions have been reviewed."
+        actions={(row) => (
+          <div style={{ display: "flex", gap: "0.5rem" }}>
+            <AdminActionButton
+              label="Approve"
+              variant="soft"
+              mutation={(t) => decideVerification(t, row.id, "approved")}
+            />
+            <AdminActionButton
+              label="Reject"
+              variant="danger"
+              requiresReason
+              reasonLabel="Rejection reason"
+              mutation={(t, reason) => decideVerification(t, row.id, "rejected", reason)}
+            />
+          </div>
+        )}
+      />
+      <Pagination
+        page={page}
+        totalPages={totalPages}
+        hasMore={page < totalPages}
+        onPrev={() => window.history.back()}
+        onNext={() => window.history.forward()}
+      />
     </div>
   );
 }

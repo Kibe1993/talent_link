@@ -12,158 +12,21 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const insertMessage = `-- name: InsertMessage :one
-INSERT INTO messages (employer_id, candidate_id, sender_role, subject, body)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, employer_id, candidate_id, sender_role, subject, body, read, created_at
+const checkCandidateUnlocked = `-- name: CheckCandidateUnlocked :one
+SELECT 1 FROM unlocked_contacts
+WHERE employer_id = $1 AND candidate_id = $2
 `
 
-type InsertMessageParams struct {
+type CheckCandidateUnlockedParams struct {
 	EmployerID  uuid.UUID
 	CandidateID uuid.UUID
-	SenderRole  string
-	Subject     string
-	Body        string
 }
 
-func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (Message, error) {
-	row := q.db.QueryRow(ctx, insertMessage,
-		arg.EmployerID,
-		arg.CandidateID,
-		arg.SenderRole,
-		arg.Subject,
-		arg.Body,
-	)
-	var i Message
-	err := row.Scan(
-		&i.ID,
-		&i.EmployerID,
-		&i.CandidateID,
-		&i.SenderRole,
-		&i.Subject,
-		&i.Body,
-		&i.Read,
-		&i.CreatedAt,
-	)
-	return i, err
-}
-
-const listMessagesForCandidate = `-- name: ListMessagesForCandidate :many
-SELECT m.id, m.employer_id, m.candidate_id, m.sender_role, m.subject, m.body, m.read, m.created_at, cp.name AS candidate_name, ep.organization AS employer_name
-FROM messages m
-JOIN candidate_profiles cp ON m.candidate_id = cp.id
-JOIN employer_profiles ep ON m.employer_id = ep.id
-WHERE m.candidate_id = $1
-  AND ($2::boolean IS NULL OR m.read = false)
-ORDER BY m.created_at DESC
-`
-
-type ListMessagesForCandidateParams struct {
-	CandidateID uuid.UUID
-	UnreadOnly  *bool
-}
-
-type ListMessagesForCandidateRow struct {
-	ID            uuid.UUID
-	EmployerID    uuid.UUID
-	CandidateID   uuid.UUID
-	SenderRole    string
-	Subject       string
-	Body          string
-	Read          bool
-	CreatedAt     pgtype.Timestamptz
-	CandidateName string
-	EmployerName  string
-}
-
-func (q *Queries) ListMessagesForCandidate(ctx context.Context, arg ListMessagesForCandidateParams) ([]ListMessagesForCandidateRow, error) {
-	rows, err := q.db.Query(ctx, listMessagesForCandidate, arg.CandidateID, arg.UnreadOnly)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListMessagesForCandidateRow
-	for rows.Next() {
-		var i ListMessagesForCandidateRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.EmployerID,
-			&i.CandidateID,
-			&i.SenderRole,
-			&i.Subject,
-			&i.Body,
-			&i.Read,
-			&i.CreatedAt,
-			&i.CandidateName,
-			&i.EmployerName,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listMessagesForEmployer = `-- name: ListMessagesForEmployer :many
-SELECT m.id, m.employer_id, m.candidate_id, m.sender_role, m.subject, m.body, m.read, m.created_at, cp.name AS candidate_name, ep.organization AS employer_name
-FROM messages m
-JOIN candidate_profiles cp ON m.candidate_id = cp.id
-JOIN employer_profiles ep ON m.employer_id = ep.id
-WHERE m.employer_id = $1
-  AND ($2::boolean IS NULL OR m.read = false)
-ORDER BY m.created_at DESC
-`
-
-type ListMessagesForEmployerParams struct {
-	EmployerID uuid.UUID
-	UnreadOnly *bool
-}
-
-type ListMessagesForEmployerRow struct {
-	ID            uuid.UUID
-	EmployerID    uuid.UUID
-	CandidateID   uuid.UUID
-	SenderRole    string
-	Subject       string
-	Body          string
-	Read          bool
-	CreatedAt     pgtype.Timestamptz
-	CandidateName string
-	EmployerName  string
-}
-
-func (q *Queries) ListMessagesForEmployer(ctx context.Context, arg ListMessagesForEmployerParams) ([]ListMessagesForEmployerRow, error) {
-	rows, err := q.db.Query(ctx, listMessagesForEmployer, arg.EmployerID, arg.UnreadOnly)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListMessagesForEmployerRow
-	for rows.Next() {
-		var i ListMessagesForEmployerRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.EmployerID,
-			&i.CandidateID,
-			&i.SenderRole,
-			&i.Subject,
-			&i.Body,
-			&i.Read,
-			&i.CreatedAt,
-			&i.CandidateName,
-			&i.EmployerName,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+func (q *Queries) CheckCandidateUnlocked(ctx context.Context, arg CheckCandidateUnlockedParams) (int32, error) {
+	row := q.db.QueryRow(ctx, checkCandidateUnlocked, arg.EmployerID, arg.CandidateID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const countUnreadForCandidate = `-- name: CountUnreadForCandidate :one
@@ -210,6 +73,164 @@ func (q *Queries) GetMessageByID(ctx context.Context, id uuid.UUID) (Message, er
 	return i, err
 }
 
+const insertMessage = `-- name: InsertMessage :one
+
+INSERT INTO messages (employer_id, candidate_id, sender_role, subject, body)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING id, employer_id, candidate_id, sender_role, subject, body, read, created_at
+`
+
+type InsertMessageParams struct {
+	EmployerID  uuid.UUID
+	CandidateID uuid.UUID
+	SenderRole  string
+	Subject     string
+	Body        string
+}
+
+// Marketplace messages queries.
+// Table: messages (migration 00008).
+// Queries for sending, listing, counting, and marking messages as read.
+func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (Message, error) {
+	row := q.db.QueryRow(ctx, insertMessage,
+		arg.EmployerID,
+		arg.CandidateID,
+		arg.SenderRole,
+		arg.Subject,
+		arg.Body,
+	)
+	var i Message
+	err := row.Scan(
+		&i.ID,
+		&i.EmployerID,
+		&i.CandidateID,
+		&i.SenderRole,
+		&i.Subject,
+		&i.Body,
+		&i.Read,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const listMessagesForCandidate = `-- name: ListMessagesForCandidate :many
+SELECT m.id, m.employer_id, m.candidate_id, m.sender_role, m.subject, m.body, m.read, m.created_at, cp.name AS candidate_name, ep.organization AS employer_name
+FROM messages m
+JOIN candidate_profiles cp ON m.candidate_id = cp.id
+JOIN employer_profiles ep ON m.employer_id = ep.id
+WHERE m.candidate_id = $1
+  AND ($2 = true AND m.read = false)
+ORDER BY m.created_at DESC
+`
+
+type ListMessagesForCandidateParams struct {
+	CandidateID uuid.UUID
+	Column2     interface{}
+}
+
+type ListMessagesForCandidateRow struct {
+	ID            uuid.UUID
+	EmployerID    uuid.UUID
+	CandidateID   uuid.UUID
+	SenderRole    string
+	Subject       string
+	Body          string
+	Read          bool
+	CreatedAt     pgtype.Timestamptz
+	CandidateName string
+	EmployerName  string
+}
+
+func (q *Queries) ListMessagesForCandidate(ctx context.Context, arg ListMessagesForCandidateParams) ([]ListMessagesForCandidateRow, error) {
+	rows, err := q.db.Query(ctx, listMessagesForCandidate, arg.CandidateID, arg.Column2)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMessagesForCandidateRow
+	for rows.Next() {
+		var i ListMessagesForCandidateRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.EmployerID,
+			&i.CandidateID,
+			&i.SenderRole,
+			&i.Subject,
+			&i.Body,
+			&i.Read,
+			&i.CreatedAt,
+			&i.CandidateName,
+			&i.EmployerName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMessagesForEmployer = `-- name: ListMessagesForEmployer :many
+SELECT m.id, m.employer_id, m.candidate_id, m.sender_role, m.subject, m.body, m.read, m.created_at, cp.name AS candidate_name, ep.organization AS employer_name
+FROM messages m
+JOIN candidate_profiles cp ON m.candidate_id = cp.id
+JOIN employer_profiles ep ON m.employer_id = ep.id
+WHERE m.employer_id = $1
+  AND ($2 = true AND m.read = false)
+ORDER BY m.created_at DESC
+`
+
+type ListMessagesForEmployerParams struct {
+	EmployerID uuid.UUID
+	Column2    interface{}
+}
+
+type ListMessagesForEmployerRow struct {
+	ID            uuid.UUID
+	EmployerID    uuid.UUID
+	CandidateID   uuid.UUID
+	SenderRole    string
+	Subject       string
+	Body          string
+	Read          bool
+	CreatedAt     pgtype.Timestamptz
+	CandidateName string
+	EmployerName  string
+}
+
+func (q *Queries) ListMessagesForEmployer(ctx context.Context, arg ListMessagesForEmployerParams) ([]ListMessagesForEmployerRow, error) {
+	rows, err := q.db.Query(ctx, listMessagesForEmployer, arg.EmployerID, arg.Column2)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMessagesForEmployerRow
+	for rows.Next() {
+		var i ListMessagesForEmployerRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.EmployerID,
+			&i.CandidateID,
+			&i.SenderRole,
+			&i.Subject,
+			&i.Body,
+			&i.Read,
+			&i.CreatedAt,
+			&i.CandidateName,
+			&i.EmployerName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markMessageAsRead = `-- name: MarkMessageAsRead :exec
 UPDATE messages SET read = true WHERE id = $1 AND read = false
 `
@@ -217,16 +238,4 @@ UPDATE messages SET read = true WHERE id = $1 AND read = false
 func (q *Queries) MarkMessageAsRead(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, markMessageAsRead, id)
 	return err
-}
-
-const checkCandidateUnlocked = `-- name: CheckCandidateUnlocked :one
-SELECT 1 FROM unlocked_contacts
-WHERE employer_id = $1 AND candidate_id = $2
-`
-
-func (q *Queries) CheckCandidateUnlocked(ctx context.Context, employerID, candidateID uuid.UUID) (int32, error) {
-	row := q.db.QueryRow(ctx, checkCandidateUnlocked, employerID, candidateID)
-	var one int32
-	err := row.Scan(&one)
-	return one, err
 }

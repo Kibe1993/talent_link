@@ -7,13 +7,47 @@ package sqlc
 
 import (
 	"context"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const checkAlreadyUnlocked = `-- name: CheckAlreadyUnlocked :one
+SELECT 1 FROM unlocked_contacts
+WHERE employer_id = $1 AND candidate_id = $2
+`
+
+type CheckAlreadyUnlockedParams struct {
+	EmployerID  uuid.UUID
+	CandidateID uuid.UUID
+}
+
+func (q *Queries) CheckAlreadyUnlocked(ctx context.Context, arg CheckAlreadyUnlockedParams) (int32, error) {
+	row := q.db.QueryRow(ctx, checkAlreadyUnlocked, arg.EmployerID, arg.CandidateID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const checkUnlockedContact = `-- name: CheckUnlockedContact :one
+SELECT 1 FROM unlocked_contacts
+WHERE employer_id = $1 AND candidate_id = $2
+`
+
+type CheckUnlockedContactParams struct {
+	EmployerID  uuid.UUID
+	CandidateID uuid.UUID
+}
+
+func (q *Queries) CheckUnlockedContact(ctx context.Context, arg CheckUnlockedContactParams) (int32, error) {
+	row := q.db.QueryRow(ctx, checkUnlockedContact, arg.EmployerID, arg.CandidateID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const getActiveEntitlementForEmployer = `-- name: GetActiveEntitlementForEmployer :one
+
 SELECT id, employer_id, unlock_limit, unlocks_used, expires_at
 FROM entitlements
 WHERE employer_id = $1 AND status = 'active' AND expires_at > now()
@@ -26,31 +60,29 @@ type GetActiveEntitlementForEmployerRow struct {
 	EmployerID  uuid.UUID
 	UnlockLimit int32
 	UnlocksUsed int32
-	ExpiresAt   *pgtype.Timestamptz
+	ExpiresAt   pgtype.Timestamptz
 }
 
+// Marketplace entitlement queries.
+// Table: entitlements, unlocked_contacts, employer_profiles (migration 00004).
+// Queries for active entitlement lookup and contact-unlock verification.
+// Existing entitlement queries (CreateEntitlement, IncrementUnlocksUsed,
+// CreateUnlockedContact) are in marketplace_payments.sql and marketplace_employer.sql.
 func (q *Queries) GetActiveEntitlementForEmployer(ctx context.Context, employerID uuid.UUID) (GetActiveEntitlementForEmployerRow, error) {
 	row := q.db.QueryRow(ctx, getActiveEntitlementForEmployer, employerID)
 	var i GetActiveEntitlementForEmployerRow
-	err := row.Scan(&i.ID, &i.EmployerID, &i.UnlockLimit, &i.UnlocksUsed, &i.ExpiresAt)
+	err := row.Scan(
+		&i.ID,
+		&i.EmployerID,
+		&i.UnlockLimit,
+		&i.UnlocksUsed,
+		&i.ExpiresAt,
+	)
 	return i, err
 }
 
-const checkUnlockedContact = `-- name: CheckUnlockedContact :one
-SELECT 1 FROM unlocked_contacts
-WHERE employer_id = $1 AND candidate_id = $2
-`
-
-func (q *Queries) CheckUnlockedContact(ctx context.Context, employerID, candidateID uuid.UUID) (int32, error) {
-	row := q.db.QueryRow(ctx, checkUnlockedContact, employerID, candidateID)
-	var one int32
-	err := row.Scan(&one)
-	return one, err
-}
-
 const getActiveEntitlementForUpdate = `-- name: GetActiveEntitlementForUpdate :one
-SELECT id, employer_id, package_id, payment_id, amount_cents, currency, status, unlocks_used, unlock_limit, starts_at, expires_at, created_at, updated_at
-FROM entitlements
+SELECT id, employer_id, package_id, payment_id, amount_cents, currency, status, unlocks_used, unlock_limit, starts_at, expires_at, created_at, updated_at FROM entitlements
 WHERE employer_id = $1 AND status = 'active'
 ORDER BY expires_at DESC
 LIMIT 1
@@ -78,16 +110,32 @@ func (q *Queries) GetActiveEntitlementForUpdate(ctx context.Context, employerID 
 	return i, err
 }
 
-const checkAlreadyUnlocked = `-- name: CheckAlreadyUnlocked :one
-SELECT 1 FROM unlocked_contacts
-WHERE employer_id = $1 AND candidate_id = $2
+const getCandidateContactByID = `-- name: GetCandidateContactByID :one
+SELECT phone, email FROM candidate_profiles
+WHERE id = $1
 `
 
-func (q *Queries) CheckAlreadyUnlocked(ctx context.Context, employerID, candidateID uuid.UUID) (int32, error) {
-	row := q.db.QueryRow(ctx, checkAlreadyUnlocked, employerID, candidateID)
-	var one int32
-	err := row.Scan(&one)
-	return one, err
+type GetCandidateContactByIDRow struct {
+	Phone string
+	Email string
+}
+
+func (q *Queries) GetCandidateContactByID(ctx context.Context, id uuid.UUID) (GetCandidateContactByIDRow, error) {
+	row := q.db.QueryRow(ctx, getCandidateContactByID, id)
+	var i GetCandidateContactByIDRow
+	err := row.Scan(&i.Phone, &i.Email)
+	return i, err
+}
+
+const incrementUnlocksUsedByID = `-- name: IncrementUnlocksUsedByID :exec
+UPDATE entitlements
+SET unlocks_used = unlocks_used + 1, updated_at = now()
+WHERE id = $1
+`
+
+func (q *Queries) IncrementUnlocksUsedByID(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, incrementUnlocksUsedByID, id)
+	return err
 }
 
 const insertUnlockedContactWithEntitlement = `-- name: InsertUnlockedContactWithEntitlement :one
@@ -103,46 +151,16 @@ type InsertUnlockedContactWithEntitlementParams struct {
 	EntitlementID uuid.UUID
 }
 
-type InsertUnlockedContactWithEntitlementRow struct {
-	ID            uuid.UUID
-	EmployerID    uuid.UUID
-	CandidateID   uuid.UUID
-	EntitlementID uuid.UUID
-	UnlockedAt    pgtype.Timestamptz
-}
-
-func (q *Queries) InsertUnlockedContactWithEntitlement(ctx context.Context, arg InsertUnlockedContactWithEntitlementParams) (InsertUnlockedContactWithEntitlementRow, error) {
+func (q *Queries) InsertUnlockedContactWithEntitlement(ctx context.Context, arg InsertUnlockedContactWithEntitlementParams) (UnlockedContact, error) {
 	row := q.db.QueryRow(ctx, insertUnlockedContactWithEntitlement, arg.EmployerID, arg.CandidateID, arg.EntitlementID)
-	var i InsertUnlockedContactWithEntitlementRow
-	err := row.Scan(&i.ID, &i.EmployerID, &i.CandidateID, &i.EntitlementID, &i.UnlockedAt)
-	return i, err
-}
-
-const incrementUnlocksUsedByID = `-- name: IncrementUnlocksUsedByID :exec
-UPDATE entitlements
-SET unlocks_used = unlocks_used + 1, updated_at = now()
-WHERE id = $1
-`
-
-func (q *Queries) IncrementUnlocksUsedByID(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, incrementUnlocksUsedByID, id)
-	return err
-}
-
-const getCandidateContactByID = `-- name: GetCandidateContactByID :one
-SELECT phone, email FROM candidate_profiles
-WHERE id = $1
-`
-
-type GetCandidateContactByIDRow struct {
-	Phone string
-	Email string
-}
-
-func (q *Queries) GetCandidateContactByID(ctx context.Context, id uuid.UUID) (GetCandidateContactByIDRow, error) {
-	row := q.db.QueryRow(ctx, getCandidateContactByID, id)
-	var i GetCandidateContactByIDRow
-	err := row.Scan(&i.Phone, &i.Email)
+	var i UnlockedContact
+	err := row.Scan(
+		&i.ID,
+		&i.EmployerID,
+		&i.CandidateID,
+		&i.EntitlementID,
+		&i.UnlockedAt,
+	)
 	return i, err
 }
 
@@ -191,5 +209,3 @@ func (q *Queries) ListUnlockedContactsForEmployer(ctx context.Context, employerI
 	}
 	return items, nil
 }
-
-var _ = time.Time{}

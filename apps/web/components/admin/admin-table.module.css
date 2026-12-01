@@ -1,0 +1,10 @@
+.container { overflow-x: auto; width: 100%; border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-card); }
+.table { width: 100%; border-collapse: collapse; font-size: var(--font-size-sm); }
+.thead { background: var(--color-surface-tint); }
+.th { padding: var(--space-3) var(--space-4); text-align: left; font-weight: var(--font-weight-semibold); color: var(--color-text-heading); white-space: nowrap; border-bottom: 1px solid var(--color-border); }
+.tbody tr:nth-child(even) { background: var(--color-surface-tint); }
+.tr { transition: background 0.1s ease; }
+.tr:hover { background: var(--color-surface-tint); }
+.td { padding: var(--space-3) var(--space-4); color: var(--color-text-body); border-bottom: 1px solid var(--color-border); vertical-align: middle; }
+.actions { padding: var(--space-3) var(--space-4); white-space: nowrap; display: flex; gap: var(--space-2); }
+.badge { display: inline-flex; align-items: center; padding: 0.15rem 0.5rem; border-radius: var(--radius-button); font-size: var(--font-size-xs); font-weight: var(--font-weight-semibold); }

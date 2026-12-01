@@ -13,9 +13,14 @@ import (
 )
 
 const countSavedCandidates = `-- name: CountSavedCandidates :one
+
 SELECT count(*) FROM saved_candidates WHERE employer_id = $1
 `
 
+// Marketplace employers service queries.
+// Table: employer_profiles, saved_candidates, unlocked_contacts, entitlements, payments, search_events.
+// Queries for employer dashboard aggregates, analytics, trends.
+// Existing employer queries are in marketplace_employer.sql.
 func (q *Queries) CountSavedCandidates(ctx context.Context, employerID uuid.UUID) (int64, error) {
 	row := q.db.QueryRow(ctx, countSavedCandidates, employerID)
 	var count int64
@@ -32,6 +37,38 @@ func (q *Queries) CountUnlockedContacts(ctx context.Context, employerID uuid.UUI
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const getActiveEntitlementWithTier = `-- name: GetActiveEntitlementWithTier :one
+SELECT e.id, e.employer_id, e.unlocks_used, e.unlock_limit, e.expires_at, p.name AS tier
+FROM entitlements e
+JOIN packages p ON e.package_id = p.id
+WHERE e.employer_id = $1 AND e.status = 'active' AND e.expires_at > now()
+ORDER BY e.expires_at DESC
+LIMIT 1
+`
+
+type GetActiveEntitlementWithTierRow struct {
+	ID          uuid.UUID
+	EmployerID  uuid.UUID
+	UnlocksUsed int32
+	UnlockLimit int32
+	ExpiresAt   pgtype.Timestamptz
+	Tier        string
+}
+
+func (q *Queries) GetActiveEntitlementWithTier(ctx context.Context, employerID uuid.UUID) (GetActiveEntitlementWithTierRow, error) {
+	row := q.db.QueryRow(ctx, getActiveEntitlementWithTier, employerID)
+	var i GetActiveEntitlementWithTierRow
+	err := row.Scan(
+		&i.ID,
+		&i.EmployerID,
+		&i.UnlocksUsed,
+		&i.UnlockLimit,
+		&i.ExpiresAt,
+		&i.Tier,
+	)
+	return i, err
 }
 
 const getRecentPayments = `-- name: GetRecentPayments :many
@@ -74,36 +111,42 @@ func (q *Queries) GetRecentPayments(ctx context.Context, employerID uuid.UUID) (
 	return items, nil
 }
 
-const getActiveEntitlementWithTier = `-- name: GetActiveEntitlementWithTier :one
-SELECT e.id, e.employer_id, e.unlocks_used, e.unlock_limit, e.expires_at, p.name AS tier
-FROM entitlements e
-JOIN packages p ON e.package_id = p.id
-WHERE e.employer_id = $1 AND e.status = 'active' AND e.expires_at > now()
-ORDER BY e.expires_at DESC
-LIMIT 1
+const getSaveTrends = `-- name: GetSaveTrends :many
+SELECT date_trunc('day', created_at)::date AS day, count(*) AS count
+FROM saved_candidates
+WHERE employer_id = $1 AND ($2::timestamptz IS NULL OR created_at >= $2)
+GROUP BY day
+ORDER BY day
 `
 
-type GetActiveEntitlementWithTierRow struct {
-	ID          uuid.UUID
-	EmployerID  uuid.UUID
-	UnlocksUsed int32
-	UnlockLimit int32
-	ExpiresAt   *pgtype.Timestamptz
-	Tier        string
+type GetSaveTrendsParams struct {
+	EmployerID uuid.UUID
+	Column2    pgtype.Timestamptz
 }
 
-func (q *Queries) GetActiveEntitlementWithTier(ctx context.Context, employerID uuid.UUID) (GetActiveEntitlementWithTierRow, error) {
-	row := q.db.QueryRow(ctx, getActiveEntitlementWithTier, employerID)
-	var i GetActiveEntitlementWithTierRow
-	err := row.Scan(
-		&i.ID,
-		&i.EmployerID,
-		&i.UnlocksUsed,
-		&i.UnlockLimit,
-		&i.ExpiresAt,
-		&i.Tier,
-	)
-	return i, err
+type GetSaveTrendsRow struct {
+	Day   pgtype.Date
+	Count int64
+}
+
+func (q *Queries) GetSaveTrends(ctx context.Context, arg GetSaveTrendsParams) ([]GetSaveTrendsRow, error) {
+	rows, err := q.db.Query(ctx, getSaveTrends, arg.EmployerID, arg.Column2)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetSaveTrendsRow
+	for rows.Next() {
+		var i GetSaveTrendsRow
+		if err := rows.Scan(&i.Day, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getSearchTrends = `-- name: GetSearchTrends :many
@@ -116,7 +159,7 @@ ORDER BY day
 
 type GetSearchTrendsParams struct {
 	EmployerID uuid.UUID
-	Day        pgtype.Timestamptz
+	Column2    pgtype.Timestamptz
 }
 
 type GetSearchTrendsRow struct {
@@ -125,7 +168,7 @@ type GetSearchTrendsRow struct {
 }
 
 func (q *Queries) GetSearchTrends(ctx context.Context, arg GetSearchTrendsParams) ([]GetSearchTrendsRow, error) {
-	rows, err := q.db.Query(ctx, getSearchTrends, arg.EmployerID, arg.Day)
+	rows, err := q.db.Query(ctx, getSearchTrends, arg.EmployerID, arg.Column2)
 	if err != nil {
 		return nil, err
 	}
@@ -133,44 +176,6 @@ func (q *Queries) GetSearchTrends(ctx context.Context, arg GetSearchTrendsParams
 	var items []GetSearchTrendsRow
 	for rows.Next() {
 		var i GetSearchTrendsRow
-		if err := rows.Scan(&i.Day, &i.Count); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const getSaveTrends = `-- name: GetSaveTrends :many
-SELECT date_trunc('day', created_at)::date AS day, count(*) AS count
-FROM saved_candidates
-WHERE employer_id = $1 AND ($2::timestamptz IS NULL OR created_at >= $2)
-GROUP BY day
-ORDER BY day
-`
-
-type GetSaveTrendsParams struct {
-	EmployerID uuid.UUID
-	Day        pgtype.Timestamptz
-}
-
-type GetSaveTrendsRow struct {
-	Day   pgtype.Date
-	Count int64
-}
-
-func (q *Queries) GetSaveTrends(ctx context.Context, arg GetSaveTrendsParams) ([]GetSaveTrendsRow, error) {
-	rows, err := q.db.Query(ctx, getSaveTrends, arg.EmployerID, arg.Day)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []GetSaveTrendsRow
-	for rows.Next() {
-		var i GetSaveTrendsRow
 		if err := rows.Scan(&i.Day, &i.Count); err != nil {
 			return nil, err
 		}
@@ -192,7 +197,7 @@ ORDER BY day
 
 type GetUnlockTrendsParams struct {
 	EmployerID uuid.UUID
-	Day        pgtype.Timestamptz
+	Column2    pgtype.Timestamptz
 }
 
 type GetUnlockTrendsRow struct {
@@ -201,7 +206,7 @@ type GetUnlockTrendsRow struct {
 }
 
 func (q *Queries) GetUnlockTrends(ctx context.Context, arg GetUnlockTrendsParams) ([]GetUnlockTrendsRow, error) {
-	rows, err := q.db.Query(ctx, getUnlockTrends, arg.EmployerID, arg.Day)
+	rows, err := q.db.Query(ctx, getUnlockTrends, arg.EmployerID, arg.Column2)
 	if err != nil {
 		return nil, err
 	}

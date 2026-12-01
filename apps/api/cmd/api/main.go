@@ -73,6 +73,11 @@ func run() error {
 	messagesService := marketplace.NewMessagesService(marketplaceRepo)
 	messagesHandler := httpapi.NewMessagesHandler(messagesService, messagesService, messagesService, messagesService, employersService, candidatesService)
 
+	var _ marketplace.AdminRepository = marketplaceRepo
+	var _ marketplace.AuditWriter = marketplaceRepo
+	adminService := marketplace.NewAdminService(pool, queries, marketplaceRepo, marketplaceRepo)
+	adminHandler := httpapi.NewAdminHandler(adminService)
+
 	var verifier auth.TokenVerifier
 	if cfg.ClerkJWKSURL != "" {
 		parsed, err := auth.NewVerifier(cfg.ClerkJWKSURL, cfg.ClerkIssuer, cfg.ClerkAuthorizedParties)
@@ -97,6 +102,8 @@ func run() error {
 		Messages:     messagesHandler,
 		Verifier:     verifier,
 		Users:        userService,
+		AdminService: adminService,
+		Admin:        adminHandler,
 	}
 	if cfg.ClerkWebhookSecret != "" {
 		webhookVerifier, err := httpapi.NewSvixVerifier(cfg.ClerkWebhookSecret)
