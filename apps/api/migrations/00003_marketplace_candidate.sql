@@ -49,19 +49,33 @@ CREATE TABLE candidate_profiles (
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
 
-    search_tsv tsvector GENERATED ALWAYS AS (
-        setweight(to_tsvector('english', coalesce(name, '')), 'A') ||
-        setweight(to_tsvector('english', coalesce(headline, '')), 'B') ||
-        setweight(to_tsvector('english', coalesce(field, '')), 'C') ||
-        setweight(to_tsvector('english', coalesce(array_to_string(skills, ' '), '')), 'C')
-    ) STORED
+    search_tsv tsvector
 );
 
 CREATE INDEX candidate_profiles_user_id_idx ON candidate_profiles (user_id);
 CREATE INDEX candidate_profiles_search_tsv_idx ON candidate_profiles USING GIN (search_tsv);
 CREATE INDEX candidate_profiles_active_idx ON candidate_profiles (id)
-    WHERE profile_status = 'published' AND visibility = 'visible' AND last_updated_at > now() - interval '90 days';
+    WHERE profile_status = 'published' AND visibility = 'visible';
 CREATE INDEX candidate_profiles_county_idx ON candidate_profiles (county_id);
+
+-- +goose StatementBegin
+CREATE FUNCTION candidate_profiles_search_tsv_tg() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.search_tsv :=
+        setweight(to_tsvector('english', coalesce(NEW.name, '')), 'A') ||
+        setweight(to_tsvector('english', coalesce(NEW.headline, '')), 'B') ||
+        setweight(to_tsvector('english', coalesce(NEW.field, '')), 'C') ||
+        setweight(to_tsvector('english', coalesce(array_to_string(NEW.skills, ' '), '')), 'C');
+    RETURN NEW;
+END;
+$$;
+-- +goose StatementEnd
+
+-- +goose StatementBegin
+CREATE TRIGGER candidate_profiles_search_tsv_trigger
+    BEFORE INSERT OR UPDATE ON candidate_profiles
+    FOR EACH ROW EXECUTE FUNCTION candidate_profiles_search_tsv_tg();
+-- +goose StatementEnd
 CREATE INDEX candidate_profiles_industry_idx ON candidate_profiles (industry_id);
 
 CREATE TABLE candidate_documents (
@@ -146,6 +160,8 @@ DROP TABLE legacy_id_map;
 DROP TABLE candidate_drafts;
 DROP TABLE candidate_videos;
 DROP TABLE candidate_documents;
+DROP TRIGGER IF EXISTS candidate_profiles_search_tsv_trigger ON candidate_profiles;
+DROP FUNCTION IF EXISTS candidate_profiles_search_tsv_tg();
 DROP TABLE candidate_profiles;
 DROP TABLE occupations;
 DROP TABLE industries;

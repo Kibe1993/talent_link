@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { AdminFormModal, type FormField } from "./admin-form-modal";
 import type { ButtonVariant } from "@/components/ui/button";
+import type { AdminFormAction } from "@/lib/admin/actions";
 
 type AdminModalTriggerProps = {
   triggerLabel: string;
@@ -11,7 +12,7 @@ type AdminModalTriggerProps = {
   title: string;
   fields: FormField[];
   submitLabel?: string;
-  mutation: (token: string, values: Record<string, string>) => Promise<void>;
+  action: AdminFormAction;
 };
 
 export function AdminModalTrigger({
@@ -20,7 +21,7 @@ export function AdminModalTrigger({
   title,
   fields,
   submitLabel,
-  mutation,
+  action,
 }: AdminModalTriggerProps) {
   const [open, setOpen] = useState(false);
   return (
@@ -34,7 +35,7 @@ export function AdminModalTrigger({
         title={title}
         fields={fields}
         submitLabel={submitLabel}
-        mutation={mutation}
+        action={action}
       />
     </>
   );

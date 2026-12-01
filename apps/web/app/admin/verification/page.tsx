@@ -5,7 +5,8 @@ import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { AdminTable, type Column } from "@/components/admin/admin-table";
 import { AdminActionButton } from "@/components/admin/admin-action-button";
 import { Pagination } from "@/components/ui/pagination";
-import { fetchVerificationQueue, decideVerification, AdminApiError } from "@/lib/admin/api";
+import { buildPaginationHrefs } from "@/lib/admin/pagination";
+import { fetchVerificationQueue, AdminApiError } from "@/lib/admin/api";
 import type { VerificationQueueEntry } from "@/lib/admin/types";
 import styles from "./page.module.css";
 
@@ -70,14 +71,14 @@ async function VerificationContent({ params }: { params: SearchParams }) {
             <AdminActionButton
               label="Approve"
               variant="soft"
-              mutation={(t) => decideVerification(t, row.id, "approved")}
+              action={{ type: "verification.decide", id: row.id, decision: "approved" }}
             />
             <AdminActionButton
               label="Reject"
               variant="danger"
               requiresReason
               reasonLabel="Rejection reason"
-              mutation={(t, reason) => decideVerification(t, row.id, "rejected", reason)}
+              action={{ type: "verification.decide", id: row.id, decision: "rejected" }}
             />
           </div>
         )}
@@ -86,8 +87,7 @@ async function VerificationContent({ params }: { params: SearchParams }) {
         page={page}
         totalPages={totalPages}
         hasMore={page < totalPages}
-        onPrev={() => window.history.back()}
-        onNext={() => window.history.forward()}
+        {...buildPaginationHrefs(params, page, page < totalPages)}
       />
     </div>
   );

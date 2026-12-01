@@ -34,7 +34,7 @@ func adminPrincipal() users.Profile {
 
 func TestAdminProvisionAllowsAdmin(t *testing.T) {
 	assigner := &mockAdminAssigner{user: users.User{ID: uuid.New()}}
-	handler := requireAdmin(newAdminProvisionHandler(assigner))
+	handler := requireAdmin(newAdminProvisionHandler(assigner, nil))
 
 	body := []byte(`{"clerkUserId":"user_new","email":"new@example.com"}`)
 	r := httptest.NewRequest(http.MethodPost, "/v1/admin/admins", bytes.NewReader(body))
@@ -59,7 +59,7 @@ func TestAdminProvisionAllowsAdmin(t *testing.T) {
 
 func TestAdminProvisionRejectsCandidate(t *testing.T) {
 	assigner := &mockAdminAssigner{user: users.User{ID: uuid.New()}}
-	handler := requireAdmin(newAdminProvisionHandler(assigner))
+	handler := requireAdmin(newAdminProvisionHandler(assigner, nil))
 
 	body := []byte(`{"clerkUserId":"user_new"}`)
 	r := httptest.NewRequest(http.MethodPost, "/v1/admin/admins", bytes.NewReader(body))
@@ -74,7 +74,7 @@ func TestAdminProvisionRejectsCandidate(t *testing.T) {
 
 func TestAdminProvisionRejectsEmployer(t *testing.T) {
 	assigner := &mockAdminAssigner{user: users.User{ID: uuid.New()}}
-	handler := requireAdmin(newAdminProvisionHandler(assigner))
+	handler := requireAdmin(newAdminProvisionHandler(assigner, nil))
 
 	body := []byte(`{"clerkUserId":"user_new"}`)
 	r := httptest.NewRequest(http.MethodPost, "/v1/admin/admins", bytes.NewReader(body))
@@ -89,7 +89,7 @@ func TestAdminProvisionRejectsEmployer(t *testing.T) {
 
 func TestAdminProvisionRejectsMissingPrincipal(t *testing.T) {
 	assigner := &mockAdminAssigner{user: users.User{ID: uuid.New()}}
-	handler := requireAdmin(newAdminProvisionHandler(assigner))
+	handler := requireAdmin(newAdminProvisionHandler(assigner, nil))
 
 	body := []byte(`{"clerkUserId":"user_new"}`)
 	r := httptest.NewRequest(http.MethodPost, "/v1/admin/admins", bytes.NewReader(body))
@@ -103,7 +103,7 @@ func TestAdminProvisionRejectsMissingPrincipal(t *testing.T) {
 
 func TestAdminProvisionRejectsEmptyClerkUserID(t *testing.T) {
 	assigner := &mockAdminAssigner{user: users.User{ID: uuid.New()}}
-	handler := requireAdmin(newAdminProvisionHandler(assigner))
+	handler := requireAdmin(newAdminProvisionHandler(assigner, nil))
 
 	body := []byte(`{"clerkUserId":""}`)
 	r := httptest.NewRequest(http.MethodPost, "/v1/admin/admins", bytes.NewReader(body))
@@ -119,7 +119,7 @@ func TestAdminProvisionRejectsEmptyClerkUserID(t *testing.T) {
 
 func TestAdminProvisionRejectsMalformedJSON(t *testing.T) {
 	assigner := &mockAdminAssigner{user: users.User{ID: uuid.New()}}
-	handler := requireAdmin(newAdminProvisionHandler(assigner))
+	handler := requireAdmin(newAdminProvisionHandler(assigner, nil))
 
 	body := []byte(`{not valid json`)
 	r := httptest.NewRequest(http.MethodPost, "/v1/admin/admins", bytes.NewReader(body))

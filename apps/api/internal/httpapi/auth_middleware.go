@@ -32,12 +32,22 @@ func authenticate(verifier auth.TokenVerifier, syncer accountSyncer) func(http.H
 			}
 			identity, err := verifier.Verify(r.Context(), token)
 			if err != nil {
+				if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+					slog.Info("auth.verify.canceled", "err", err, "request_id", middleware.GetReqID(r.Context()))
+					respond.Error(w, 499, "client_closed", "Client closed request", "The client closed the connection during token verification.")
+					return
+				}
 				respond.Error(w, http.StatusUnauthorized, "unauthorized", "Unauthorized", "A valid session token is required.")
 				return
 			}
 			profile, err := syncer.Sync(r.Context(), identity)
 			if errors.Is(err, users.ErrInactive) {
 				respond.Error(w, http.StatusForbidden, "account_inactive", "Account inactive", "This account cannot use HRAssistant.")
+				return
+			}
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				slog.Info("auth.sync.canceled", "err", err, "request_id", middleware.GetReqID(r.Context()))
+				respond.Error(w, 499, "client_closed", "Client closed request", "The client closed the connection during account sync.")
 				return
 			}
 			if err != nil {
@@ -68,10 +78,20 @@ func optionalAuthenticate(verifier auth.TokenVerifier, syncer accountSyncer) fun
 			}
 			identity, err := verifier.Verify(r.Context(), token)
 			if err != nil {
+				if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+					slog.Info("auth.verify.canceled", "err", err, "request_id", middleware.GetReqID(r.Context()))
+					respond.Error(w, 499, "client_closed", "Client closed request", "The client closed the connection during token verification.")
+					return
+				}
 				respond.Error(w, http.StatusUnauthorized, "unauthorized", "Unauthorized", "A valid session token is required.")
 				return
 			}
 			profile, err := syncer.Sync(r.Context(), identity)
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				slog.Info("auth.sync.canceled", "err", err, "request_id", middleware.GetReqID(r.Context()))
+				respond.Error(w, 499, "client_closed", "Client closed request", "The client closed the connection during account sync.")
+				return
+			}
 			if err != nil {
 				slog.Error("sync user (optional)", "err", err, "request_id", middleware.GetReqID(r.Context()))
 				respond.Error(w, http.StatusUnauthorized, "unauthorized", "Unauthorized", "A valid session token is required.")

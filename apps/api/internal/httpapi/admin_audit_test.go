@@ -97,7 +97,7 @@ func TestAuditLogAdminProvisioningGranted(t *testing.T) {
 	buf := captureSlog(t)
 
 	assigner := &mockAdminAssigner{user: users.User{ID: uuid.New()}}
-	handler := requireAdmin(newAdminProvisionHandler(assigner))
+	handler := requireAdmin(newAdminProvisionHandler(assigner, nil))
 
 	body := []byte(`{"clerkUserId":"user_new"}`)
 	r := httptest.NewRequest(http.MethodPost, "/v1/admin/admins", bytes.NewReader(body))

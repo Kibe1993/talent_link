@@ -5,7 +5,7 @@ import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { AdminTable, type Column } from "@/components/admin/admin-table";
 import { AdminActionButton } from "@/components/admin/admin-action-button";
 import { AdminModalTrigger } from "@/components/admin/admin-modal-trigger";
-import { fetchAdminPackages, createPackage, updatePackage, deletePackage, AdminApiError } from "@/lib/admin/api";
+import { fetchAdminPackages, AdminApiError } from "@/lib/admin/api";
 import type { AdminPackage } from "@/lib/admin/types";
 import type { FormField } from "@/components/admin/admin-form-modal";
 import styles from "./page.module.css";
@@ -82,21 +82,7 @@ async function PackagesContent() {
             title="Create package"
             fields={createFields}
             submitLabel="Create"
-            mutation={async (t, values) => {
-              await createPackage(t, {
-                name: values.name,
-                description: values.description ?? "",
-                priceCents: parseInt(values.priceCents, 10),
-                currency: values.currency ?? "KES",
-                accessDurationDays: parseInt(values.accessDurationDays, 10),
-                contactUnlockLimit: parseInt(values.contactUnlockLimit, 10),
-                permittedFeatures: values.permittedFeatures
-                  ? values.permittedFeatures.split("\n").map((f) => f.trim()).filter(Boolean)
-                  : [],
-                packageType: values.packageType ?? "standard",
-                active: true,
-              });
-            }}
+            action={{ type: "package.create" }}
           />
         }
       />
@@ -122,26 +108,13 @@ async function PackagesContent() {
                 { name: "permittedFeatures", label: "Features (one per line)", type: "textarea", defaultValue: row.permittedFeatures.join("\n") },
               ]}
               submitLabel="Save"
-              mutation={async (t, values) => {
-                await updatePackage(t, row.id, {
-                  name: values.name,
-                  description: values.description,
-                  priceCents: parseInt(values.priceCents, 10),
-                  currency: values.currency,
-                  accessDurationDays: parseInt(values.accessDurationDays, 10),
-                  contactUnlockLimit: parseInt(values.contactUnlockLimit, 10),
-                  permittedFeatures: values.permittedFeatures
-                    ? values.permittedFeatures.split("\n").map((f) => f.trim()).filter(Boolean)
-                    : [],
-                  packageType: values.packageType,
-                });
-              }}
+              action={{ type: "package.update", id: row.id }}
             />
             <AdminActionButton
               label="Delete"
               variant="danger"
               confirmPrompt="Delete this package? This will not affect active entitlements."
-              mutation={(t) => deletePackage(t, row.id)}
+              action={{ type: "package.delete", id: row.id }}
             />
           </div>
         )}

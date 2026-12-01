@@ -5,7 +5,8 @@ import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { AdminTable, type Column } from "@/components/admin/admin-table";
 import { AdminActionButton } from "@/components/admin/admin-action-button";
 import { Pagination } from "@/components/ui/pagination";
-import { fetchAdminEmployers, suspendEmployer, activateEmployer, AdminApiError } from "@/lib/admin/api";
+import { buildPaginationHrefs } from "@/lib/admin/pagination";
+import { fetchAdminEmployers, AdminApiError } from "@/lib/admin/api";
 import type { AdminEmployerListItem } from "@/lib/admin/types";
 import styles from "./page.module.css";
 
@@ -69,9 +70,9 @@ async function EmployersContent({ params }: { params: SearchParams }) {
         actions={(row) => (
           <div style={{ display: "flex", gap: "0.5rem" }}>
             {row.accountStatus === "active" ? (
-              <AdminActionButton label="Suspend" variant="outline" confirmPrompt="Suspend this employer?" mutation={(t) => suspendEmployer(t, row.id)} />
+              <AdminActionButton label="Suspend" variant="outline" confirmPrompt="Suspend this employer?" action={{ type: "employer.suspend", id: row.id }} />
             ) : (
-              <AdminActionButton label="Activate" variant="soft" mutation={(t) => activateEmployer(t, row.id)} />
+              <AdminActionButton label="Activate" variant="soft" action={{ type: "employer.activate", id: row.id }} />
             )}
           </div>
         )}
@@ -80,8 +81,7 @@ async function EmployersContent({ params }: { params: SearchParams }) {
         page={page}
         totalPages={totalPages}
         hasMore={page < totalPages}
-        onPrev={() => window.history.back()}
-        onNext={() => window.history.forward()}
+        {...buildPaginationHrefs(params, page, page < totalPages)}
       />
     </div>
   );

@@ -5,6 +5,7 @@ import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { AdminTable, type Column } from "@/components/admin/admin-table";
 import { AdminFilters, type FilterField } from "@/components/admin/admin-filters";
 import { Pagination } from "@/components/ui/pagination";
+import { buildPaginationHrefs } from "@/lib/admin/pagination";
 import { fetchAuditLog, AdminApiError } from "@/lib/admin/api";
 import type { AuditLogEntry } from "@/lib/admin/types";
 import styles from "./page.module.css";
@@ -98,8 +99,7 @@ async function AuditLogContent({ params }: { params: SearchParams }) {
         page={page}
         totalPages={totalPages}
         hasMore={page < totalPages}
-        onPrev={() => window.history.back()}
-        onNext={() => window.history.forward()}
+        {...buildPaginationHrefs(params, page, page < totalPages)}
       />
     </div>
   );

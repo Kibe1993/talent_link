@@ -66,6 +66,7 @@ type CandidateProfile struct {
 	LastUpdatedAt      pgtype.Timestamptz
 	CreatedAt          pgtype.Timestamptz
 	UpdatedAt          pgtype.Timestamptz
+	SearchTsv          interface{}
 }
 
 type CandidateVideo struct {

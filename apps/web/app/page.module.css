@@ -23,7 +23,7 @@
 .title { max-width: none; margin: 0; color: var(--color-card); font-family: var(--font-serif), Georgia, serif; font-size: clamp(2.5rem, 5vw, 4rem); font-weight: 700; line-height: 1.07; letter-spacing: -.035em; }
 .secondLine { display: inline-block; font-size: .88em; white-space: nowrap; }
 .accent { position: relative; display: inline-block; color: var(--color-card); white-space: nowrap; }
-.accent svg { position: absolute; right: 0; bottom: -.2rem; left: 0; width: 100%; height: 12px; overflow: visible; }
+.accent svg { position: absolute; right: 0; bottom: calc(var(--space-2) * -1); left: 0; width: 100%; height: 12px; overflow: hidden; }
 .accent path { fill: none; stroke: var(--color-accent); stroke-linecap: round; stroke-width: 5px; }
 .lead { max-width: 47ch; margin: 0; color: rgb(255 255 255 / 88%); font-size: 1.125rem; line-height: 1.65; }
 .actions { display: flex; flex-wrap: wrap; gap: .75rem; }

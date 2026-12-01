@@ -18,6 +18,7 @@ type Config struct {
 	ClerkIssuer            string
 	ClerkAuthorizedParties []string
 	ClerkWebhookSecret     string
+	ClerkSecretKey         string
 }
 
 func Load() (Config, error) {
@@ -29,6 +30,7 @@ func Load() (Config, error) {
 		ClerkIssuer:            strings.TrimSpace(os.Getenv("CLERK_ISSUER")),
 		ClerkAuthorizedParties: splitCSV(os.Getenv("CLERK_AUTHORIZED_PARTIES")),
 		ClerkWebhookSecret:     strings.TrimSpace(os.Getenv("CLERK_WEBHOOK_SECRET")),
+		ClerkSecretKey:         strings.TrimSpace(os.Getenv("CLERK_SECRET_KEY")),
 	}
 	if _, err := strconv.Atoi(cfg.Port); err != nil {
 		return Config{}, fmt.Errorf("API_PORT must be a number")

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import type { ButtonVariant } from "@/components/ui/button";
+import { executeAdminAction, type AdminAction } from "@/lib/admin/actions";
 
 type AdminActionButtonProps = {
   label: string;
@@ -14,7 +15,7 @@ type AdminActionButtonProps = {
   confirmPrompt?: string;
   requiresReason?: boolean;
   reasonLabel?: string;
-  mutation: (token: string, reason?: string) => Promise<void>;
+  action: AdminAction;
   disabled?: boolean;
   onSuccess?: () => void;
 };
@@ -25,7 +26,7 @@ export function AdminActionButton({
   confirmPrompt,
   requiresReason = false,
   reasonLabel = "Reason",
-  mutation,
+  action,
   disabled = false,
   onSuccess,
 }: AdminActionButtonProps) {
@@ -59,7 +60,7 @@ export function AdminActionButton({
         setError("Authentication required. Please sign in again.");
         return;
       }
-      await mutation(token, requiresReason ? reason : undefined);
+      await executeAdminAction(token, action, requiresReason ? reason : undefined);
       setOpen(false);
       router.refresh();
       onSuccess?.();

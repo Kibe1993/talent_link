@@ -38,8 +38,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <div className={styles.heroInner}>
           <div className={styles.copy}>
             <p className={styles.eyebrowPill}>Kenya&apos;s trusted talent marketplace</p>
-            <h1 className={styles.title}>The right talent.<br /><span className={styles.secondLine}>The right <span className={styles.accent}>opportunities.<svg viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 10C76 3 177 2 296 8" /></svg></span></span></h1>
-            <p className={styles.lead}>Connect with skilled professionals, verified candidates and trusted employers across Kenya.</p>
+            <h1 className={styles.title}>The right talent.<br /><span className={styles.secondLine}>The right <span className={styles.accent}>opportunities.<svg viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 11C76 9 177 10 296 11" /></svg></span></span></h1>
+            <p className={styles.lead}>{t("home.lead")}</p>
             <div className={styles.actions}>
               <Link className={styles.find} href="/jobs">Find Work <ArrowRight size={17} aria-hidden="true" /></Link>
               <Link href="/hire" className={styles.join}>Find Talent <ArrowRight size={17} aria-hidden="true" /></Link>

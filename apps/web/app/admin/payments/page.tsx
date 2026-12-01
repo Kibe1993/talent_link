@@ -6,8 +6,9 @@ import { AdminTable, type Column } from "@/components/admin/admin-table";
 import { AdminActionButton } from "@/components/admin/admin-action-button";
 import { AdminFilters, type FilterField } from "@/components/admin/admin-filters";
 import { Pagination } from "@/components/ui/pagination";
+import { buildPaginationHrefs } from "@/lib/admin/pagination";
 import { StatTile } from "@/components/ui/stat-tile";
-import { fetchAdminPayments, refundPayment, AdminApiError } from "@/lib/admin/api";
+import { fetchAdminPayments, AdminApiError } from "@/lib/admin/api";
 import type { AdminPaymentTransaction, AdminPaymentsResponse } from "@/lib/admin/types";
 import styles from "./page.module.css";
 
@@ -98,7 +99,7 @@ async function PaymentsContent({ params }: { params: SearchParams }) {
               variant="danger"
               requiresReason
               reasonLabel="Refund reason"
-              mutation={(t, reason) => refundPayment(t, row.id, reason ?? "")}
+              action={{ type: "payment.refund", id: row.id }}
             />
           ) : null
         }
@@ -107,8 +108,7 @@ async function PaymentsContent({ params }: { params: SearchParams }) {
         page={page}
         totalPages={totalPages}
         hasMore={page < totalPages}
-        onPrev={() => window.history.back()}
-        onNext={() => window.history.forward()}
+        {...buildPaginationHrefs(params, page, page < totalPages)}
       />
     </div>
   );

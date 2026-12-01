@@ -9,6 +9,7 @@ import (
 
 	"github.com/go-chi/chi/v5/middleware"
 
+	"hrassistant/api/internal/clerk"
 	"hrassistant/api/internal/httpapi/respond"
 	"hrassistant/api/internal/users"
 )
@@ -29,7 +30,7 @@ type adminProvisionResponse struct {
 	Roles       []string `json:"roles"`
 }
 
-func newAdminProvisionHandler(assigner adminRoleAssigner) http.HandlerFunc {
+func newAdminProvisionHandler(assigner adminRoleAssigner, writer clerk.MetadataWriter) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req adminProvisionRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -62,6 +63,14 @@ func newAdminProvisionHandler(assigner adminRoleAssigner) http.HandlerFunc {
 			callerID = profile.User.ClerkUserID
 		}
 		slog.Info("auth.admin.provisioning.granted", "caller_clerk_user_id", callerID, "target_clerk_user_id", req.ClerkUserID, "user_id", user.ID, "request_id", middleware.GetReqID(r.Context()))
+
+		if writer != nil {
+			if err := writer.Write(r.Context(), req.ClerkUserID, map[string]any{"adminRole": "admin"}); err != nil {
+				slog.Warn("auth.admin.provisioning.metadata.failed", "err", err, "target_clerk_user_id", req.ClerkUserID, "request_id", middleware.GetReqID(r.Context()))
+			} else {
+				slog.Info("auth.admin.provisioning.metadata.set", "target_clerk_user_id", req.ClerkUserID, "request_id", middleware.GetReqID(r.Context()))
+			}
+		}
 
 		respond.JSON(w, http.StatusCreated, adminProvisionResponse{
 			ID:          user.ID.String(),

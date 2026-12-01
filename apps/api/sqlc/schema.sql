@@ -69,8 +69,27 @@ CREATE TABLE candidate_profiles (
     details jsonb,
     last_updated_at timestamptz NOT NULL DEFAULT now(),
     created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now()
+    updated_at timestamptz NOT NULL DEFAULT now(),
+
+    search_tsv tsvector
 );
+
+CREATE INDEX candidate_profiles_search_tsv_idx ON candidate_profiles USING GIN (search_tsv);
+
+CREATE FUNCTION candidate_profiles_search_tsv_tg() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.search_tsv :=
+        setweight(to_tsvector('english', coalesce(NEW.name, '')), 'A') ||
+        setweight(to_tsvector('english', coalesce(NEW.headline, '')), 'B') ||
+        setweight(to_tsvector('english', coalesce(NEW.field, '')), 'C') ||
+        setweight(to_tsvector('english', coalesce(array_to_string(NEW.skills, ' '), '')), 'C');
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER candidate_profiles_search_tsv_trigger
+    BEFORE INSERT OR UPDATE ON candidate_profiles
+    FOR EACH ROW EXECUTE FUNCTION candidate_profiles_search_tsv_tg();
 
 CREATE TABLE candidate_documents (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

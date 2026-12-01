@@ -6,7 +6,8 @@ import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { AdminTable, type Column } from "@/components/admin/admin-table";
 import { AdminActionButton } from "@/components/admin/admin-action-button";
 import { Pagination } from "@/components/ui/pagination";
-import { fetchAdminCandidates, verifyCandidate, suspendCandidate, deleteCandidate, AdminApiError } from "@/lib/admin/api";
+import { buildPaginationHrefs } from "@/lib/admin/pagination";
+import { fetchAdminCandidates, AdminApiError } from "@/lib/admin/api";
 import type { AdminCandidateListItem } from "@/lib/admin/types";
 import styles from "./page.module.css";
 
@@ -72,9 +73,9 @@ async function CandidatesContent({ params }: { params: SearchParams }) {
         emptyDescription="Try adjusting your filters."
         actions={(row) => (
           <div style={{ display: "flex", gap: "0.5rem" }}>
-            <AdminActionButton label="Verify" variant="soft" mutation={(t) => verifyCandidate(t, row.id)} />
-            <AdminActionButton label="Suspend" variant="outline" confirmPrompt="Suspend this candidate?" mutation={(t) => suspendCandidate(t, row.id)} />
-            <AdminActionButton label="Delete" variant="danger" confirmPrompt="Permanently delete this candidate?" mutation={(t) => deleteCandidate(t, row.id)} />
+            <AdminActionButton label="Verify" variant="soft" action={{ type: "candidate.verify", id: row.id }} />
+            <AdminActionButton label="Suspend" variant="outline" confirmPrompt="Suspend this candidate?" action={{ type: "candidate.suspend", id: row.id }} />
+            <AdminActionButton label="Delete" variant="danger" confirmPrompt="Permanently delete this candidate?" action={{ type: "candidate.delete", id: row.id }} />
           </div>
         )}
       />
@@ -82,8 +83,7 @@ async function CandidatesContent({ params }: { params: SearchParams }) {
         page={page}
         totalPages={totalPages}
         hasMore={page < totalPages}
-        onPrev={() => window.history.back()}
-        onNext={() => window.history.forward()}
+        {...buildPaginationHrefs(params, page, page < totalPages)}
       />
     </div>
   );

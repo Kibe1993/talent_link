@@ -148,13 +148,14 @@ const baseViewer: Viewer = {
   isAdmin: false,
 };
 
-function setupClerkMocks() {
+function setupClerkMocks(publicMetadata: Record<string, unknown> = {}) {
   mockAuth.mockResolvedValue({ userId: "user_1" });
   mockCurrentUser.mockResolvedValue({
     primaryEmailAddress: { emailAddress: "admin@example.com" },
     emailAddresses: [{ emailAddress: "admin@example.com" }],
     fullName: "Admin",
     firstName: "Admin",
+    publicMetadata,
   });
   mockSyncClerk.mockResolvedValue(baseViewer);
 }
@@ -206,6 +207,102 @@ describe("getViewer (api source)", () => {
   });
 });
 
+describe("getViewer (clerk metadata primary)", () => {
+  let consoleInfoSpy: ReturnType<typeof vi.spyOn>;
+  let consoleWarnSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    process.env.MARKETPLACE_SOURCE = "api";
+    process.env.MARKETPLACE_API_BASE_URL = "http://localhost:8080";
+    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = "pk_test_123";
+    process.env.CLERK_SECRET_KEY = "sk_test_123";
+    consoleInfoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
+    consoleWarnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    consoleInfoSpy.mockRestore();
+    consoleWarnSpy.mockRestore();
+  });
+
+  it("isAdmin=true from metadata adminRole=admin, skips /v1/me", async () => {
+    setupClerkMocks({ adminRole: "admin" });
+    mockServerApiClient.mockResolvedValue({
+      get: vi.fn().mockResolvedValue({ data: { roles: ["candidate"] } }),
+    });
+
+    const { getViewer } = await import("./queries");
+    const viewer = await getViewer();
+    expect(viewer).not.toBeNull();
+    expect(viewer?.isAdmin).toBe(true);
+    expect(mockServerApiClient).not.toHaveBeenCalled();
+  });
+
+  it("isAdmin=false from metadata adminRole=not_admin, skips /v1/me even if API would say admin", async () => {
+    setupClerkMocks({ adminRole: "not_admin" });
+    mockServerApiClient.mockResolvedValue({
+      get: vi.fn().mockResolvedValue({ data: { roles: ["admin"] } }),
+    });
+
+    const { getViewer } = await import("./queries");
+    const viewer = await getViewer();
+    expect(viewer).not.toBeNull();
+    expect(viewer?.isAdmin).toBe(false);
+    expect(mockServerApiClient).not.toHaveBeenCalled();
+  });
+
+  it("falls back to /v1/me when metadata adminRole is malformed (number)", async () => {
+    setupClerkMocks({ adminRole: 42 });
+    mockServerApiClient.mockResolvedValue({
+      get: vi.fn().mockResolvedValue({ data: { roles: ["admin"] } }),
+    });
+
+    const { getViewer } = await import("./queries");
+    const viewer = await getViewer();
+    expect(viewer).not.toBeNull();
+    expect(viewer?.isAdmin).toBe(true);
+    expect(mockServerApiClient).toHaveBeenCalled();
+  });
+
+  it("falls back to /v1/me when metadata adminRole is unknown string", async () => {
+    setupClerkMocks({ adminRole: "superuser" });
+    mockServerApiClient.mockResolvedValue({
+      get: vi.fn().mockResolvedValue({ data: { roles: ["candidate"] } }),
+    });
+
+    const { getViewer } = await import("./queries");
+    const viewer = await getViewer();
+    expect(viewer?.isAdmin).toBe(false);
+    expect(mockServerApiClient).toHaveBeenCalled();
+  });
+
+  it("emits viewer.admin.resolved with source=clerk_metadata on primary path", async () => {
+    setupClerkMocks({ adminRole: "admin" });
+    mockServerApiClient.mockResolvedValue({
+      get: vi.fn().mockResolvedValue({ data: { roles: [] } }),
+    });
+
+    const { getViewer } = await import("./queries");
+    await getViewer();
+    const resolvedCall = consoleInfoSpy.mock.calls.find((c: unknown[]) => c[0] === "viewer.admin.resolved");
+    expect(resolvedCall).toBeDefined();
+    expect((resolvedCall?.[1] as { source: string }).source).toBe("clerk_metadata");
+  });
+
+  it("emits viewer.admin.fallback with reason=metadata_absent on fallback path", async () => {
+    setupClerkMocks({});
+    mockServerApiClient.mockResolvedValue({
+      get: vi.fn().mockResolvedValue({ data: { roles: ["admin"] } }),
+    });
+
+    const { getViewer } = await import("./queries");
+    await getViewer();
+    const fallbackCall = consoleWarnSpy.mock.calls.find((c: unknown[]) => c[0] === "viewer.admin.fallback");
+    expect(fallbackCall).toBeDefined();
+    expect((fallbackCall?.[1] as { reason: string }).reason).toBe("metadata_absent");
+  });
+});
+
 describe("getViewer (json source)", () => {
   beforeEach(() => {
     process.env.MARKETPLACE_SOURCE = "json";
@@ -238,5 +335,73 @@ describe("getViewer (json source)", () => {
     const viewer = await getViewer();
     expect(viewer).not.toBeNull();
     expect(viewer?.isAdmin).toBe(true);
+  });
+});
+describe("getViewer (fail-closed on Clerk throw)", () => {
+  let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    process.env.MARKETPLACE_SOURCE = "api";
+    process.env.MARKETPLACE_API_BASE_URL = "http://localhost:8080";
+    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = "pk_test_123";
+    process.env.CLERK_SECRET_KEY = "sk_test_123";
+    setupClerkMocks();
+    consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    consoleErrorSpy.mockRestore();
+  });
+
+  it("returns null and logs viewer.lookup.failed when auth() throws", async () => {
+    mockAuth.mockReset();
+    mockAuth.mockRejectedValueOnce(new Error("auth failed"));
+
+    const { getViewer } = await import("./queries");
+    const viewer = await getViewer();
+    expect(viewer).toBeNull();
+    expect(consoleErrorSpy).toHaveBeenCalled();
+    const firstArg = consoleErrorSpy.mock.calls[0]?.[0];
+    const ctx = consoleErrorSpy.mock.calls[0]?.[1] as { stage: string };
+    expect(firstArg).toBe("viewer.lookup.failed");
+    expect(ctx.stage).toBe("auth");
+  });
+
+  it("returns null and logs stage=currentuser with status when currentUser() throws 401", async () => {
+    mockAuth.mockReset();
+    mockCurrentUser.mockReset();
+    mockAuth.mockResolvedValueOnce({ userId: "user_1" });
+    mockCurrentUser.mockRejectedValueOnce(Object.assign(new Error("clerk 401"), { status: 401 }));
+
+    const { getViewer } = await import("./queries");
+    const viewer = await getViewer();
+    expect(viewer).toBeNull();
+    const firstArg = consoleErrorSpy.mock.calls[0]?.[0];
+    const ctx = consoleErrorSpy.mock.calls[0]?.[1] as { stage: string; status: number | null };
+    expect(firstArg).toBe("viewer.lookup.failed");
+    expect(ctx.stage).toBe("currentUser");
+    expect(ctx.status).toBe(401);
+  });
+
+  it("returns null and logs stage=syncClerk when syncClerk() throws", async () => {
+    mockAuth.mockReset();
+    mockCurrentUser.mockReset();
+    mockSyncClerk.mockReset();
+    mockAuth.mockResolvedValueOnce({ userId: "user_1" });
+    mockCurrentUser.mockResolvedValueOnce({
+      primaryEmailAddress: { emailAddress: "admin@example.com" },
+      emailAddresses: [{ emailAddress: "admin@example.com" }],
+      fullName: "Admin",
+      firstName: "Admin",
+    });
+    mockSyncClerk.mockRejectedValueOnce(new Error("sync failed"));
+
+    const { getViewer } = await import("./queries");
+    const viewer = await getViewer();
+    expect(viewer).toBeNull();
+    const firstArg = consoleErrorSpy.mock.calls[0]?.[0];
+    const ctx = consoleErrorSpy.mock.calls[0]?.[1] as { stage: string };
+    expect(firstArg).toBe("viewer.lookup.failed");
+    expect(ctx.stage).toBe("syncClerk");
   });
 });

@@ -5,7 +5,7 @@ import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { AdminTable, type Column } from "@/components/admin/admin-table";
 import { AdminActionButton } from "@/components/admin/admin-action-button";
 import { AdminModalTrigger } from "@/components/admin/admin-modal-trigger";
-import { fetchAdminCategories, createCategory, updateCategory, deleteCategory, AdminApiError } from "@/lib/admin/api";
+import { fetchAdminCategories, AdminApiError } from "@/lib/admin/api";
 import type { AdminCategory } from "@/lib/admin/types";
 import type { FormField } from "@/components/admin/admin-form-modal";
 import styles from "./page.module.css";
@@ -66,9 +66,7 @@ async function CategoriesContent() {
             title="Create category"
             fields={createFields}
             submitLabel="Create"
-            mutation={async (t, values) => {
-              await createCategory(t, { name: values.name, type: values.type ?? "industry" });
-            }}
+            action={{ type: "category.create" }}
           />
         }
       />
@@ -88,18 +86,13 @@ async function CategoriesContent() {
                 { name: "type", label: "Type", type: "select", options: categoryTypeOptions, defaultValue: row.type },
               ]}
               submitLabel="Save"
-              mutation={async (t, values) => {
-                await updateCategory(t, row.id, {
-                  name: values.name,
-                  type: values.type,
-                });
-              }}
+              action={{ type: "category.update", id: row.id }}
             />
             <AdminActionButton
               label="Delete"
               variant="danger"
               confirmPrompt="Delete this category?"
-              mutation={(t) => deleteCategory(t, row.id)}
+              action={{ type: "category.delete", id: row.id }}
             />
           </div>
         )}

@@ -168,7 +168,7 @@ func (q *Queries) GetCandidateDrafts(ctx context.Context, userID uuid.UUID) ([]C
 }
 
 const getCandidateProfileByID = `-- name: GetCandidateProfileByID :one
-SELECT id, user_id, county_id, industry_id, occupation_id, name, headline, field, qualification, years, availability, rate_label, bio, skills, phone, email, profile_status, visibility, verification_status, premium_category, profile_completion, details, last_updated_at, created_at, updated_at FROM candidate_profiles
+SELECT id, user_id, county_id, industry_id, occupation_id, name, headline, field, qualification, years, availability, rate_label, bio, skills, phone, email, profile_status, visibility, verification_status, premium_category, profile_completion, details, last_updated_at, created_at, updated_at, search_tsv FROM candidate_profiles
 WHERE id = $1
 `
 
@@ -201,12 +201,13 @@ func (q *Queries) GetCandidateProfileByID(ctx context.Context, id uuid.UUID) (Ca
 		&i.LastUpdatedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.SearchTsv,
 	)
 	return i, err
 }
 
 const getCandidateProfileByUserID = `-- name: GetCandidateProfileByUserID :one
-SELECT id, user_id, county_id, industry_id, occupation_id, name, headline, field, qualification, years, availability, rate_label, bio, skills, phone, email, profile_status, visibility, verification_status, premium_category, profile_completion, details, last_updated_at, created_at, updated_at FROM candidate_profiles
+SELECT id, user_id, county_id, industry_id, occupation_id, name, headline, field, qualification, years, availability, rate_label, bio, skills, phone, email, profile_status, visibility, verification_status, premium_category, profile_completion, details, last_updated_at, created_at, updated_at, search_tsv FROM candidate_profiles
 WHERE user_id = $1
 `
 
@@ -239,6 +240,7 @@ func (q *Queries) GetCandidateProfileByUserID(ctx context.Context, userID uuid.U
 		&i.LastUpdatedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.SearchTsv,
 	)
 	return i, err
 }
@@ -410,7 +412,7 @@ func (q *Queries) ListOccupationsByIndustry(ctx context.Context, industryID uuid
 }
 
 const listPublishedCandidates = `-- name: ListPublishedCandidates :many
-SELECT id, user_id, county_id, industry_id, occupation_id, name, headline, field, qualification, years, availability, rate_label, bio, skills, phone, email, profile_status, visibility, verification_status, premium_category, profile_completion, details, last_updated_at, created_at, updated_at FROM candidate_profiles
+SELECT id, user_id, county_id, industry_id, occupation_id, name, headline, field, qualification, years, availability, rate_label, bio, skills, phone, email, profile_status, visibility, verification_status, premium_category, profile_completion, details, last_updated_at, created_at, updated_at, search_tsv FROM candidate_profiles
 WHERE profile_status = 'published'
   AND visibility = 'visible'
   AND last_updated_at > now() - interval '90 days'
@@ -458,6 +460,7 @@ func (q *Queries) ListPublishedCandidates(ctx context.Context, arg ListPublished
 			&i.LastUpdatedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.SearchTsv,
 		); err != nil {
 			return nil, err
 		}
@@ -470,7 +473,7 @@ func (q *Queries) ListPublishedCandidates(ctx context.Context, arg ListPublished
 }
 
 const searchCandidates = `-- name: SearchCandidates :many
-SELECT id, user_id, county_id, industry_id, occupation_id, name, headline, field, qualification, years, availability, rate_label, bio, skills, phone, email, profile_status, visibility, verification_status, premium_category, profile_completion, details, last_updated_at, created_at, updated_at FROM candidate_profiles
+SELECT id, user_id, county_id, industry_id, occupation_id, name, headline, field, qualification, years, availability, rate_label, bio, skills, phone, email, profile_status, visibility, verification_status, premium_category, profile_completion, details, last_updated_at, created_at, updated_at, search_tsv FROM candidate_profiles
 WHERE profile_status = 'published'
   AND visibility = 'visible'
   AND last_updated_at > now() - interval '90 days'
@@ -533,6 +536,7 @@ func (q *Queries) SearchCandidates(ctx context.Context, arg SearchCandidatesPara
 			&i.LastUpdatedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.SearchTsv,
 		); err != nil {
 			return nil, err
 		}
@@ -548,7 +552,7 @@ const updateCandidateCompletion = `-- name: UpdateCandidateCompletion :one
 UPDATE candidate_profiles
 SET profile_completion = $2, updated_at = now()
 WHERE id = $1
-RETURNING id, user_id, county_id, industry_id, occupation_id, name, headline, field, qualification, years, availability, rate_label, bio, skills, phone, email, profile_status, visibility, verification_status, premium_category, profile_completion, details, last_updated_at, created_at, updated_at
+RETURNING id, user_id, county_id, industry_id, occupation_id, name, headline, field, qualification, years, availability, rate_label, bio, skills, phone, email, profile_status, visibility, verification_status, premium_category, profile_completion, details, last_updated_at, created_at, updated_at, search_tsv
 `
 
 type UpdateCandidateCompletionParams struct {
@@ -585,6 +589,7 @@ func (q *Queries) UpdateCandidateCompletion(ctx context.Context, arg UpdateCandi
 		&i.LastUpdatedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.SearchTsv,
 	)
 	return i, err
 }
@@ -593,7 +598,7 @@ const updateCandidateProfileStatus = `-- name: UpdateCandidateProfileStatus :one
 UPDATE candidate_profiles
 SET profile_status = $2, verification_status = $3, updated_at = now()
 WHERE id = $1
-RETURNING id, user_id, county_id, industry_id, occupation_id, name, headline, field, qualification, years, availability, rate_label, bio, skills, phone, email, profile_status, visibility, verification_status, premium_category, profile_completion, details, last_updated_at, created_at, updated_at
+RETURNING id, user_id, county_id, industry_id, occupation_id, name, headline, field, qualification, years, availability, rate_label, bio, skills, phone, email, profile_status, visibility, verification_status, premium_category, profile_completion, details, last_updated_at, created_at, updated_at, search_tsv
 `
 
 type UpdateCandidateProfileStatusParams struct {
@@ -631,6 +636,7 @@ func (q *Queries) UpdateCandidateProfileStatus(ctx context.Context, arg UpdateCa
 		&i.LastUpdatedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.SearchTsv,
 	)
 	return i, err
 }
@@ -639,7 +645,7 @@ const updateCandidateProfileVisibility = `-- name: UpdateCandidateProfileVisibil
 UPDATE candidate_profiles
 SET visibility = $2, updated_at = now()
 WHERE user_id = $1
-RETURNING id, user_id, county_id, industry_id, occupation_id, name, headline, field, qualification, years, availability, rate_label, bio, skills, phone, email, profile_status, visibility, verification_status, premium_category, profile_completion, details, last_updated_at, created_at, updated_at
+RETURNING id, user_id, county_id, industry_id, occupation_id, name, headline, field, qualification, years, availability, rate_label, bio, skills, phone, email, profile_status, visibility, verification_status, premium_category, profile_completion, details, last_updated_at, created_at, updated_at, search_tsv
 `
 
 type UpdateCandidateProfileVisibilityParams struct {
@@ -676,6 +682,7 @@ func (q *Queries) UpdateCandidateProfileVisibility(ctx context.Context, arg Upda
 		&i.LastUpdatedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.SearchTsv,
 	)
 	return i, err
 }
@@ -739,7 +746,7 @@ ON CONFLICT (user_id) DO UPDATE SET
     last_updated_at = now(),
     updated_at = now()
 WHERE candidate_profiles.profile_status = 'hidden-inactivity' OR candidate_profiles.profile_status = 'draft' OR candidate_profiles.profile_status = 'published' OR candidate_profiles.profile_status = 'requires-attention'
-RETURNING id, user_id, county_id, industry_id, occupation_id, name, headline, field, qualification, years, availability, rate_label, bio, skills, phone, email, profile_status, visibility, verification_status, premium_category, profile_completion, details, last_updated_at, created_at, updated_at
+RETURNING id, user_id, county_id, industry_id, occupation_id, name, headline, field, qualification, years, availability, rate_label, bio, skills, phone, email, profile_status, visibility, verification_status, premium_category, profile_completion, details, last_updated_at, created_at, updated_at, search_tsv
 `
 
 type UpsertCandidateProfileParams struct {
@@ -811,6 +818,7 @@ func (q *Queries) UpsertCandidateProfile(ctx context.Context, arg UpsertCandidat
 		&i.LastUpdatedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.SearchTsv,
 	)
 	return i, err
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/go-chi/cors"
 
 	"hrassistant/api/internal/auth"
+	"hrassistant/api/internal/clerk"
 	"hrassistant/api/internal/marketplace"
 )
 
@@ -23,20 +24,21 @@ type UserDirectory interface {
 // Dependencies are the services the router can call.
 // A nil verifier or webhook checker fails closed with 503.
 type Dependencies struct {
-	WebOrigin       string
-	DB              databasePinger
-	Counties        countyLister
-	Packages        packageLister
-	Events          *eventsHandler
-	Entitlements    *entitlementsHandler
-	Candidates      *candidatesHandler
-	Employers       *employersHandler
-	Messages        *messagesHandler
-	Verifier        auth.TokenVerifier
-	Users           UserDirectory
-	WebhookVerifier webhookVerifier
-	AdminService    *marketplace.AdminService
-	Admin           *adminHandler
+	WebOrigin           string
+	DB                  databasePinger
+	Counties            countyLister
+	Packages            packageLister
+	Events              *eventsHandler
+	Entitlements        *entitlementsHandler
+	Candidates          *candidatesHandler
+	Employers           *employersHandler
+	Messages            *messagesHandler
+	Verifier            auth.TokenVerifier
+	Users               UserDirectory
+	WebhookVerifier     webhookVerifier
+	AdminService        *marketplace.AdminService
+	Admin               *adminHandler
+	ClerkMetadataWriter clerk.MetadataWriter
 }
 
 func NewRouter(deps Dependencies) http.Handler {
@@ -69,7 +71,7 @@ func NewRouter(deps Dependencies) http.Handler {
 			router.Use(authenticate(deps.Verifier, deps.Users))
 			router.Get("/me", me)
 			router.With(requireAdmin).Get("/admin/ping", adminPing)
-			router.With(requireAdmin).Post("/admin/admins", newAdminProvisionHandler(deps.Users))
+			router.With(requireAdmin).Post("/admin/admins", newAdminProvisionHandler(deps.Users, deps.ClerkMetadataWriter))
 			if deps.Admin != nil {
 				admin := router.With(requireAdmin)
 				admin.Get("/admin/stats", deps.Admin.stats)

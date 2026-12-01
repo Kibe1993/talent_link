@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"hrassistant/api/internal/auth"
+	"hrassistant/api/internal/clerk"
 	"hrassistant/api/internal/config"
 	"hrassistant/api/internal/counties"
 	db "hrassistant/api/internal/db/sqlc"
@@ -114,6 +115,13 @@ func run() error {
 		slog.Info("clerk webhook verification enabled")
 	} else {
 		slog.Warn("clerk webhook verification disabled")
+	}
+
+	if cfg.ClerkSecretKey != "" {
+		deps.ClerkMetadataWriter = clerk.NewHTTPMetadataWriter(cfg.ClerkSecretKey)
+		slog.Info("clerk metadata writer enabled")
+	} else {
+		slog.Warn("clerk metadata writer disabled")
 	}
 
 	server := &http.Server{

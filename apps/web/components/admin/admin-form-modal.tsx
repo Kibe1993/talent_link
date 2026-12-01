@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { SelectOption } from "@/components/ui/select";
+import { executeAdminFormAction, type AdminFormAction } from "@/lib/admin/actions";
 import styles from "./admin-form-modal.module.css";
 
 export type FormField = {
@@ -26,10 +27,10 @@ type AdminFormModalProps = {
   title: string;
   fields: FormField[];
   submitLabel?: string;
-  mutation: (token: string, values: Record<string, string>) => Promise<void>;
+  action: AdminFormAction;
 };
 
-export function AdminFormModal({ open, onClose, title, fields, submitLabel = "Save", mutation }: AdminFormModalProps) {
+export function AdminFormModal({ open, onClose, title, fields, submitLabel = "Save", action }: AdminFormModalProps) {
   const router = useRouter();
   const { getToken } = useAuth();
   const [values, setValues] = useState<Record<string, string>>({});
@@ -52,7 +53,7 @@ export function AdminFormModal({ open, onClose, title, fields, submitLabel = "Sa
         setError("Authentication required. Please sign in again.");
         return;
       }
-      await mutation(token, values);
+      await executeAdminFormAction(token, action, values);
       handleClose();
       router.refresh();
     } catch (err) {
