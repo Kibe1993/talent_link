@@ -21,6 +21,9 @@ export function marketplaceSource(): MarketplaceSource {
 }
 
 export function apiBaseUrl(): string {
+  if (process.env.API_URL) {
+    return process.env.API_URL;
+  }
   return process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 }
 

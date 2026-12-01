@@ -23,7 +23,7 @@ type Config struct {
 
 func Load() (Config, error) {
 	cfg := Config{
-		Port:                   getenv("API_PORT", "8080"),
+		Port:                   getenv("PORT", getenv("API_PORT", "8080")),
 		DatabaseURL:            strings.TrimSpace(os.Getenv("DATABASE_URL")),
 		WebOrigin:              getenv("WEB_ORIGIN", "http://localhost:3000"),
 		ClerkJWKSURL:           strings.TrimSpace(os.Getenv("CLERK_JWKS_URL")),
