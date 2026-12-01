@@ -1,0 +1,261 @@
+import { getPool, type TransactionClient, type QueryResult } from "../db";
+
+export interface EmployerProfileRow {
+  id: string;
+  user_id: string;
+  county_id: string | null;
+  industry_id: string | null;
+  organization: string;
+  about: string;
+  business_email: string;
+  contact_name: string;
+  contact_title: string;
+  contact_phone: string;
+  business_location: string;
+  website: string;
+  logo_storage_key: string | null;
+  account_status: string;
+  details: Record<string, unknown> | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface SavedCandidateRow {
+  id: string;
+  employer_id: string;
+  candidate_id: string;
+  created_at: Date;
+  name: string;
+  headline: string;
+  field: string;
+  county_id: string | null;
+}
+
+export interface AdminEmployerListRow {
+  id: string;
+  clerk_user_id: string;
+  email: string | null;
+  status: string;
+  created_at: Date;
+  organization: string | null;
+  contact_name: string | null;
+  county_id: string | null;
+}
+
+export interface AdminEmployerDetailRow {
+  id: string;
+  clerk_user_id: string;
+  email: string | null;
+  status: string;
+  created_at: Date;
+  profile_id: string | null;
+  organization: string | null;
+  contact_name: string | null;
+  county_id: string | null;
+  about: string | null;
+}
+
+export interface RecentPaymentRow {
+  id: string;
+  amount_cents: number;
+  status: string;
+  created_at: Date;
+}
+
+export interface ActiveEntitlementWithTierRow {
+  id: string;
+  employer_id: string;
+  unlocks_used: number;
+  unlock_limit: number;
+  expires_at: Date | null;
+  tier: string;
+}
+
+export interface TrendRow {
+  day: Date;
+  count: bigint;
+}
+
+async function query<T>(tx: TransactionClient | null, text: string, params: unknown[]): Promise<QueryResult<T>> {
+  if (tx) return tx.query<T>(text, params);
+  return getPool().query<T>(text, params);
+}
+
+export const employerProfilesRepository = {
+  async findByUserId(userId: string): Promise<EmployerProfileRow | null> {
+    const rows = await getPool().query<EmployerProfileRow>(
+      `SELECT * FROM employer_profiles WHERE user_id = $1`,
+      [userId],
+    );
+    return rows[0] ?? null;
+  },
+
+  async upsert(tx: TransactionClient | null, profile: {
+    userId: string; countyId: string | null; industryId: string | null;
+    organization: string; about: string; businessEmail: string;
+    contactName: string; contactTitle: string; contactPhone: string;
+    businessLocation: string; website: string; details: Record<string, unknown> | null;
+  }): Promise<EmployerProfileRow> {
+    const rows = await query<EmployerProfileRow>(
+      tx,
+      `INSERT INTO employer_profiles (
+          user_id, county_id, industry_id,
+          organization, about, business_email,
+          contact_name, contact_title, contact_phone,
+          business_location, website, details
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+      ON CONFLICT (user_id) DO UPDATE SET
+          county_id = EXCLUDED.county_id,
+          industry_id = EXCLUDED.industry_id,
+          organization = EXCLUDED.organization,
+          about = EXCLUDED.about,
+          business_email = EXCLUDED.business_email,
+          contact_name = EXCLUDED.contact_name,
+          contact_title = EXCLUDED.contact_title,
+          contact_phone = EXCLUDED.contact_phone,
+          business_location = EXCLUDED.business_location,
+          website = EXCLUDED.website,
+          details = EXCLUDED.details,
+          updated_at = now()
+      RETURNING *`,
+      [
+        profile.userId, profile.countyId, profile.industryId,
+        profile.organization, profile.about, profile.businessEmail,
+        profile.contactName, profile.contactTitle, profile.contactPhone,
+        profile.businessLocation, profile.website, profile.details,
+      ],
+    );
+    return rows[0];
+  },
+
+  async saveCandidate(employerId: string, candidateId: string): Promise<void> {
+    await getPool().query(
+      `INSERT INTO saved_candidates (employer_id, candidate_id) VALUES ($1, $2) ON CONFLICT (employer_id, candidate_id) DO NOTHING`,
+      [employerId, candidateId],
+    );
+  },
+
+  async removeSavedCandidate(employerId: string, candidateId: string): Promise<void> {
+    await getPool().query(
+      `DELETE FROM saved_candidates WHERE employer_id = $1 AND candidate_id = $2`,
+      [employerId, candidateId],
+    );
+  },
+
+  async listSavedCandidates(employerId: string): Promise<SavedCandidateRow[]> {
+    return getPool().query<SavedCandidateRow>(
+      `SELECT sc.*, cp.name, cp.headline, cp.field, cp.county_id
+       FROM saved_candidates sc
+       JOIN candidate_profiles cp ON sc.candidate_id = cp.id
+       WHERE sc.employer_id = $1
+       ORDER BY sc.created_at DESC`,
+      [employerId],
+    );
+  },
+
+  async countSaved(employerId: string): Promise<number> {
+    const rows = await getPool().query<{ count: bigint }>(
+      `SELECT count(*) FROM saved_candidates WHERE employer_id = $1`,
+      [employerId],
+    );
+    return Number(rows[0].count);
+  },
+
+  async countUnlockedContacts(employerId: string): Promise<number> {
+    const rows = await getPool().query<{ count: bigint }>(
+      `SELECT count(*) FROM unlocked_contacts WHERE employer_id = $1`,
+      [employerId],
+    );
+    return Number(rows[0].count);
+  },
+
+  async getRecentPayments(employerId: string): Promise<RecentPaymentRow[]> {
+    return getPool().query<RecentPaymentRow>(
+      `SELECT id, amount_cents, status, created_at FROM payments WHERE employer_id = $1 ORDER BY created_at DESC LIMIT 5`,
+      [employerId],
+    );
+  },
+
+  async getActiveEntitlementWithTier(employerId: string): Promise<ActiveEntitlementWithTierRow | null> {
+    const rows = await getPool().query<ActiveEntitlementWithTierRow>(
+      `SELECT e.id, e.employer_id, e.unlocks_used, e.unlock_limit, e.expires_at, p.name AS tier
+       FROM entitlements e
+       JOIN packages p ON e.package_id = p.id
+       WHERE e.employer_id = $1 AND e.status = 'active' AND e.expires_at > now()
+       ORDER BY e.expires_at DESC LIMIT 1`,
+      [employerId],
+    );
+    return rows[0] ?? null;
+  },
+
+  async getSearchTrends(employerId: string, since: Date | null): Promise<TrendRow[]> {
+    return getPool().query<TrendRow>(
+      `SELECT date_trunc('day', searched_at)::date AS day, count(*) AS count
+       FROM search_events
+       WHERE employer_id = $1 AND ($2::timestamptz IS NULL OR searched_at >= $2)
+       GROUP BY day ORDER BY day`,
+      [employerId, since],
+    );
+  },
+
+  async getSaveTrends(employerId: string, since: Date | null): Promise<TrendRow[]> {
+    return getPool().query<TrendRow>(
+      `SELECT date_trunc('day', created_at)::date AS day, count(*) AS count
+       FROM saved_candidates
+       WHERE employer_id = $1 AND ($2::timestamptz IS NULL OR created_at >= $2)
+       GROUP BY day ORDER BY day`,
+      [employerId, since],
+    );
+  },
+
+  async getUnlockTrends(employerId: string, since: Date | null): Promise<TrendRow[]> {
+    return getPool().query<TrendRow>(
+      `SELECT date_trunc('day', unlocked_at)::date AS day, count(*) AS count
+       FROM unlocked_contacts
+       WHERE employer_id = $1 AND ($2::timestamptz IS NULL OR unlocked_at >= $2)
+       GROUP BY day ORDER BY day`,
+      [employerId, since],
+    );
+  },
+
+  async listForAdmin(limit: number, offset: number): Promise<AdminEmployerListRow[]> {
+    return getPool().query<AdminEmployerListRow>(
+      `SELECT u.id, u.clerk_user_id, u.email, u.status, u.created_at,
+              ep.organization, ep.contact_name, ep.county_id
+       FROM users u
+       JOIN user_roles ur ON ur.user_id = u.id
+       LEFT JOIN employer_profiles ep ON ep.user_id = u.id
+       WHERE ur.role = 'employer' AND u.status != 'deleted'
+       ORDER BY u.created_at DESC
+       LIMIT $1 OFFSET $2`,
+      [limit, offset],
+    );
+  },
+
+  async countForAdmin(search: string, status: string): Promise<number> {
+    const rows = await getPool().query<{ count: bigint }>(
+      `SELECT count(*)::bigint
+       FROM users u
+       JOIN user_roles ur ON ur.user_id = u.id
+       LEFT JOIN employer_profiles ep ON ep.user_id = u.id
+       WHERE ur.role = 'employer' AND u.status != 'deleted'
+       AND ($1::text = '' OR ep.organization ILIKE '%' || $1 || '%')
+       AND ($2::text = '' OR u.status = $2)`,
+      [search, status],
+    );
+    return Number(rows[0].count);
+  },
+
+  async getDetailForAdmin(id: string): Promise<AdminEmployerDetailRow | null> {
+    const rows = await getPool().query<AdminEmployerDetailRow>(
+      `SELECT u.id, u.clerk_user_id, u.email, u.status, u.created_at,
+              ep.id AS profile_id, ep.organization, ep.contact_name, ep.county_id, ep.about
+       FROM users u
+       JOIN user_roles ur ON ur.user_id = u.id
+       LEFT JOIN employer_profiles ep ON ep.user_id = u.id
+       WHERE ur.role = 'employer' AND u.id = $1`,
+      [id],
+    );
+    return rows[0] ?? null;
+  },
+};

@@ -1,0 +1,86 @@
+import { getPool, type TransactionClient, type QueryResult } from "../db";
+
+export interface UserRow {
+  id: string;
+  clerk_user_id: string;
+  email: string | null;
+  status: string;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface AdminUserRow {
+  id: string;
+  clerk_user_id: string;
+  email: string | null;
+  created_at: Date;
+}
+
+async function query<T>(tx: TransactionClient | null, text: string, params: unknown[]): Promise<QueryResult<T>> {
+  if (tx) return tx.query<T>(text, params);
+  return getPool().query<T>(text, params);
+}
+
+export const usersRepository = {
+  async findById(id: string): Promise<UserRow | null> {
+    const rows = await getPool().query<UserRow>(`SELECT * FROM users WHERE id = $1`, [id]);
+    return rows[0] ?? null;
+  },
+
+  async findByClerkId(clerkUserId: string): Promise<UserRow | null> {
+    const rows = await getPool().query<UserRow>(
+      `SELECT * FROM users WHERE clerk_user_id = $1`,
+      [clerkUserId],
+    );
+    return rows[0] ?? null;
+  },
+
+  async upsertFromWebhook(tx: TransactionClient | null, clerkUserId: string, email: string | null): Promise<UserRow> {
+    const rows = await query<UserRow>(
+      tx,
+      `INSERT INTO users (clerk_user_id, email)
+       VALUES ($1, $2)
+       ON CONFLICT (clerk_user_id) DO UPDATE
+       SET
+           email = CASE
+               WHEN users.status = 'deleted' THEN users.email
+               ELSE COALESCE(EXCLUDED.email, users.email)
+           END,
+           updated_at = CASE
+               WHEN users.status = 'deleted' THEN users.updated_at
+               ELSE now()
+           END
+       RETURNING id, clerk_user_id, email, status, created_at, updated_at`,
+      [clerkUserId, email],
+    );
+    return rows[0];
+  },
+
+  async updateStatus(tx: TransactionClient | null, id: string, status: string): Promise<UserRow> {
+    const rows = await query<UserRow>(
+      tx,
+      `UPDATE users SET status = $2, updated_at = now() WHERE id = $1
+       RETURNING id, clerk_user_id, email, status, created_at, updated_at`,
+      [id, status],
+    );
+    return rows[0];
+  },
+
+  async markDeleted(clerkUserId: string): Promise<void> {
+    await getPool().query(
+      `UPDATE users SET status = 'deleted', updated_at = now()
+       WHERE clerk_user_id = $1 AND status <> 'deleted'`,
+      [clerkUserId],
+    );
+  },
+
+  async listAdminUsers(): Promise<AdminUserRow[]> {
+    return getPool().query<AdminUserRow>(
+      `SELECT u.id, u.clerk_user_id, u.email, u.created_at
+       FROM users u
+       JOIN user_roles ur ON ur.user_id = u.id
+       WHERE ur.role = 'admin'
+       ORDER BY u.created_at`,
+    );
+  },
+};

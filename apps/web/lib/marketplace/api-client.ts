@@ -1,6 +1,5 @@
 import axios, { type AxiosInstance } from "axios";
 
-import { marketplaceApiBaseUrl } from "@/lib/config";
 
 const REQUEST_TIMEOUT_MS = 2_000;
 
@@ -19,7 +18,7 @@ async function serverClerkToken(): Promise<string | null> {
 
 export async function serverApiClient(): Promise<AxiosInstance> {
   const client = axios.create({
-    baseURL: marketplaceApiBaseUrl(),
+    baseURL: "/",
     timeout: REQUEST_TIMEOUT_MS,
     headers: { "Content-Type": "application/json" },
   });
@@ -37,7 +36,7 @@ export async function serverApiClient(): Promise<AxiosInstance> {
 
 export async function clientApiClient(getToken: () => Promise<string | null>): Promise<AxiosInstance> {
   const client = axios.create({
-    baseURL: marketplaceApiBaseUrl(),
+    baseURL: "/",
     timeout: REQUEST_TIMEOUT_MS,
     headers: { "Content-Type": "application/json" },
   });

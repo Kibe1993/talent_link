@@ -8,7 +8,7 @@ import { getViewer } from "@/lib/marketplace/queries";
 import { markMessageAsRead } from "@/lib/marketplace/actions";
 import { DashboardShell, type DashboardNavItem } from "@/components/shared/DashboardShell";
 import { Card } from "@/components/ui/card";
-import { marketplaceSource } from "@/lib/config";
+
 import type { MessageJson } from "@/lib/marketplace/api-client";
 
 export const dynamic = "force-dynamic";
@@ -29,9 +29,7 @@ const SIDEBAR_ITEMS: DashboardNavItem[] = [
 ];
 
 async function fetchMessage(id: string): Promise<MessageJson | null> {
-  if (marketplaceSource() !== "api") {
-    return null;
-  }
+
   try {
     const { serverApiClient } = await import("@/lib/marketplace/api-client");
     const client = await serverApiClient();

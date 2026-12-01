@@ -430,10 +430,6 @@ export async function completeEmployerOnboarding(_prev: ActionState, formData: F
 const EVENT_RECORD_TIMEOUT_MS = 2_000;
 
 async function postEvent(path: string, body: Record<string, unknown>): Promise<void> {
-  const { marketplaceSource, marketplaceApiBaseUrl } = await import("@/lib/config");
-  if (marketplaceSource() !== "api") {
-    return;
-  }
   try {
     const { auth } = await import("@clerk/nextjs/server");
     const session = await auth();
@@ -443,7 +439,7 @@ async function postEvent(path: string, body: Record<string, unknown>): Promise<v
     const token = await session.getToken();
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), EVENT_RECORD_TIMEOUT_MS);
-    await fetch(`${marketplaceApiBaseUrl()}${path}`, {
+    await fetch(path, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -474,10 +470,6 @@ export type SendMessageResult =
   | { ok: false; code: "candidate_not_unlocked" | "no_active_entitlement" | "invalid" | "server" };
 
 export async function sendMessage(candidateId: string, subject: string, body: string): Promise<SendMessageResult> {
-  const { marketplaceSource, marketplaceApiBaseUrl } = await import("@/lib/config");
-  if (marketplaceSource() !== "api") {
-    return { ok: false, code: "server" };
-  }
   try {
     const { auth } = await import("@clerk/nextjs/server");
     const session = await auth();
@@ -485,7 +477,7 @@ export async function sendMessage(candidateId: string, subject: string, body: st
       return { ok: false, code: "server" };
     }
     const token = await session.getToken();
-    const resp = await fetch(`${marketplaceApiBaseUrl()}/v1/messages`, {
+    const resp = await fetch("/v1/messages", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -512,10 +504,6 @@ export async function sendMessage(candidateId: string, subject: string, body: st
 }
 
 export async function markMessageAsRead(messageId: string): Promise<void> {
-  const { marketplaceSource, marketplaceApiBaseUrl } = await import("@/lib/config");
-  if (marketplaceSource() !== "api") {
-    return;
-  }
   try {
     const { auth } = await import("@clerk/nextjs/server");
     const session = await auth();
@@ -523,7 +511,7 @@ export async function markMessageAsRead(messageId: string): Promise<void> {
       return;
     }
     const token = await session.getToken();
-    await fetch(`${marketplaceApiBaseUrl()}/v1/messages/${messageId}/read`, {
+    await fetch(`/v1/messages/${messageId}/read`, {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",

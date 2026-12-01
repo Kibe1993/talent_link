@@ -1,0 +1,120 @@
+import { getPool, type TransactionClient, type QueryResult } from "../db";
+
+export interface VerificationRow {
+  id: string;
+  candidate_id: string;
+  document_type: string;
+  status: string;
+  reviewer_id: string | null;
+  review_date: Date | null;
+  review_notes: string;
+  premium_category_awarded: string | null;
+  storage_key: string | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface PendingVerificationRow extends VerificationRow {
+  candidate_name: string;
+}
+
+export interface ScreeningRecordRow {
+  id: string;
+  verification_id: string;
+  check_type: string;
+  outcome: string;
+  notes: string;
+  created_at: Date;
+}
+
+export interface VerificationQueueRow {
+  id: string;
+  candidate_id: string;
+  document_type: string;
+  status: string;
+  created_at: Date;
+  updated_at: Date;
+  candidate_name: string;
+}
+
+async function query<T>(tx: TransactionClient | null, text: string, params: unknown[]): Promise<QueryResult<T>> {
+  if (tx) return tx.query<T>(text, params);
+  return getPool().query<T>(text, params);
+}
+
+export const verificationsRepository = {
+  async create(tx: TransactionClient, candidateId: string, documentType: string, storageKey: string): Promise<VerificationRow> {
+    const rows = await tx.query<VerificationRow>(
+      `INSERT INTO verifications (candidate_id, document_type, status, storage_key) VALUES ($1, $2, 'pending', $3) RETURNING *`,
+      [candidateId, documentType, storageKey],
+    );
+    return rows[0];
+  },
+
+  async findById(id: string): Promise<VerificationRow | null> {
+    const rows = await getPool().query<VerificationRow>(`SELECT * FROM verifications WHERE id = $1`, [id]);
+    return rows[0] ?? null;
+  },
+
+  async listPending(): Promise<PendingVerificationRow[]> {
+    return getPool().query<PendingVerificationRow>(
+      `SELECT v.*, cp.name AS candidate_name
+       FROM verifications v JOIN candidate_profiles cp ON v.candidate_id = cp.id
+       WHERE v.status = 'pending' ORDER BY v.created_at ASC`,
+    );
+  },
+
+  async listForCandidate(candidateId: string): Promise<VerificationRow[]> {
+    return getPool().query<VerificationRow>(
+      `SELECT * FROM verifications WHERE candidate_id = $1 ORDER BY created_at DESC`,
+      [candidateId],
+    );
+  },
+
+  async decide(tx: TransactionClient, params: {
+    id: string; status: string; reviewerId: string; reviewNotes: string; premiumCategoryAwarded: string | null;
+  }): Promise<VerificationRow | null> {
+    const rows = await tx.query<VerificationRow>(
+      `UPDATE verifications
+       SET status = $2, reviewer_id = $3, review_date = now(), review_notes = $4,
+           premium_category_awarded = $5, updated_at = now()
+       WHERE id = $1 AND status = 'pending' RETURNING *`,
+      [params.id, params.status, params.reviewerId, params.reviewNotes, params.premiumCategoryAwarded],
+    );
+    return rows[0] ?? null;
+  },
+
+  async listForQueue(limit: number, offset: number): Promise<VerificationQueueRow[]> {
+    return getPool().query<VerificationQueueRow>(
+      `SELECT v.id, v.candidate_id, v.document_type, v.status, v.created_at, v.updated_at,
+              cp.name AS candidate_name
+       FROM verifications v JOIN candidate_profiles cp ON v.candidate_id = cp.id
+       WHERE v.status = 'pending' ORDER BY v.created_at ASC LIMIT $1 OFFSET $2`,
+      [limit, offset],
+    );
+  },
+
+  async countPending(): Promise<number> {
+    const rows = await getPool().query<{ count: bigint }>(
+      `SELECT count(*)::bigint FROM verifications WHERE status = 'pending'`,
+    );
+    return Number(rows[0].count);
+  },
+
+  async createScreeningRecord(tx: TransactionClient, record: {
+    verificationId: string; checkType: string; outcome: string; notes: string;
+  }): Promise<ScreeningRecordRow> {
+    const rows = await tx.query<ScreeningRecordRow>(
+      `INSERT INTO verification_screening_records (verification_id, check_type, outcome, notes) VALUES ($1, $2, $3, $4) RETURNING *`,
+      [record.verificationId, record.checkType, record.outcome, record.notes],
+    );
+    return rows[0];
+  },
+
+  async listScreeningRecords(verificationId: string): Promise<ScreeningRecordRow[]> {
+    return getPool().query<ScreeningRecordRow>(
+      `SELECT * FROM verification_screening_records WHERE verification_id = $1`,
+      [verificationId],
+    );
+  },
+};

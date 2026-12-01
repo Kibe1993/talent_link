@@ -1,14 +1,11 @@
 import axios from "axios";
 
-import { apiBaseUrl } from "./config";
-
 export function apiUrl(path: string): string {
-  const base = apiBaseUrl();
-  return `${base.replace(/\/$/, "")}${path}`;
+  return path;
 }
 
 export const apiClient = axios.create({
-  baseURL: apiBaseUrl(),
+  baseURL: "/",
   timeout: 10_000,
   headers: { Accept: "application/json" },
 });

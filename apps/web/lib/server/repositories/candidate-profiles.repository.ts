@@ -1,0 +1,379 @@
+import { getPool, type TransactionClient, type QueryResult } from "../db";
+
+export interface CandidateProfileRow {
+  id: string;
+  user_id: string;
+  county_id: string | null;
+  industry_id: string | null;
+  occupation_id: string | null;
+  name: string;
+  headline: string;
+  field: string;
+  qualification: string;
+  years: number;
+  availability: string;
+  rate_label: string;
+  bio: string;
+  skills: string[];
+  phone: string;
+  email: string;
+  profile_status: string;
+  visibility: string;
+  verification_status: string;
+  premium_category: string;
+  profile_completion: number;
+  details: Record<string, unknown> | null;
+  last_updated_at: Date;
+  created_at: Date;
+  updated_at: Date;
+  search_tsv: unknown;
+}
+
+export interface CandidateDraftRow {
+  id: string;
+  user_id: string;
+  step: number;
+  data: Record<string, unknown>;
+  updated_at: Date;
+}
+
+export interface CandidateDocumentRow {
+  id: string;
+  candidate_profile_id: string;
+  kind: string;
+  storage_key: string;
+  original_filename: string | null;
+  mime_type: string;
+  size_bytes: number;
+  acl: string;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface CandidateVideoRow {
+  id: string;
+  candidate_profile_id: string;
+  kind: string;
+  storage_key: string;
+  language: string;
+  duration_seconds: number | null;
+  size_bytes: number;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface IndustryRow {
+  id: string;
+  slug: string;
+  name: string;
+  created_at: Date;
+}
+
+export interface OccupationRow {
+  id: string;
+  industry_id: string;
+  slug: string;
+  name: string;
+  created_at: Date;
+}
+
+export interface AdminCandidateListRow {
+  id: string;
+  clerk_user_id: string;
+  email: string | null;
+  status: string;
+  created_at: Date;
+  name: string | null;
+  headline: string | null;
+  verification_status: string | null;
+  profile_completion: number | null;
+}
+
+export interface AdminCandidateDetailRow {
+  id: string;
+  clerk_user_id: string;
+  email: string | null;
+  status: string;
+  created_at: Date;
+  profile_id: string | null;
+  name: string | null;
+  headline: string | null;
+  bio: string | null;
+  verification_status: string | null;
+  profile_completion: number | null;
+  profile_status: string | null;
+  county_id: string | null;
+  phone: string | null;
+}
+
+export interface SearchFilters {
+  query: string | null;
+  countyId: string | null;
+  industryId: string | null;
+  occupationId: string | null;
+}
+
+async function query<T>(tx: TransactionClient | null, text: string, params: unknown[]): Promise<QueryResult<T>> {
+  if (tx) return tx.query<T>(text, params);
+  return getPool().query<T>(text, params);
+}
+
+export const candidateProfilesRepository = {
+  async findByUserId(userId: string): Promise<CandidateProfileRow | null> {
+    const rows = await getPool().query<CandidateProfileRow>(
+      `SELECT * FROM candidate_profiles WHERE user_id = $1`,
+      [userId],
+    );
+    return rows[0] ?? null;
+  },
+
+  async findById(id: string): Promise<CandidateProfileRow | null> {
+    const rows = await getPool().query<CandidateProfileRow>(
+      `SELECT * FROM candidate_profiles WHERE id = $1`,
+      [id],
+    );
+    return rows[0] ?? null;
+  },
+
+  async listPublished(limit: number, offset: number): Promise<CandidateProfileRow[]> {
+    return getPool().query<CandidateProfileRow>(
+      `SELECT * FROM candidate_profiles
+       WHERE profile_status = 'published'
+         AND visibility = 'visible'
+         AND last_updated_at > now() - interval '90 days'
+       ORDER BY last_updated_at DESC
+       LIMIT $1 OFFSET $2`,
+      [limit, offset],
+    );
+  },
+
+  async search(filters: SearchFilters, limit: number, offset: number): Promise<CandidateProfileRow[]> {
+    return getPool().query<CandidateProfileRow>(
+      `SELECT * FROM candidate_profiles
+       WHERE profile_status = 'published'
+         AND visibility = 'visible'
+         AND last_updated_at > now() - interval '90 days'
+         AND ($1::text IS NULL OR search_tsv @@ plainto_tsquery('english', $1))
+         AND ($2::uuid IS NULL OR county_id = $2)
+         AND ($3::uuid IS NULL OR industry_id = $3)
+         AND ($4::uuid IS NULL OR occupation_id = $4)
+       ORDER BY last_updated_at DESC
+       LIMIT $5 OFFSET $6`,
+      [filters.query, filters.countyId, filters.industryId, filters.occupationId, limit, offset],
+    );
+  },
+
+  async upsert(tx: TransactionClient | null, profile: {
+    userId: string; countyId: string | null; industryId: string | null; occupationId: string | null;
+    name: string; headline: string; field: string; qualification: string; years: number;
+    availability: string; rateLabel: string; bio: string; skills: string[]; phone: string; email: string;
+    profileStatus: string; visibility: string; details: Record<string, unknown> | null;
+  }): Promise<CandidateProfileRow> {
+    const rows = await query<CandidateProfileRow>(
+      tx,
+      `INSERT INTO candidate_profiles (
+          user_id, county_id, industry_id, occupation_id,
+          name, headline, field, qualification, years, availability, rate_label, bio, skills, phone, email,
+          profile_status, visibility, details, last_updated_at, updated_at
+      ) VALUES (
+          $1, $2, $3, $4,
+          $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
+          $16, $17, $18, now(), now()
+      )
+      ON CONFLICT (user_id) DO UPDATE SET
+          county_id = EXCLUDED.county_id,
+          industry_id = EXCLUDED.industry_id,
+          occupation_id = EXCLUDED.occupation_id,
+          name = EXCLUDED.name,
+          headline = EXCLUDED.headline,
+          field = EXCLUDED.field,
+          qualification = EXCLUDED.qualification,
+          years = EXCLUDED.years,
+          availability = EXCLUDED.availability,
+          rate_label = EXCLUDED.rate_label,
+          bio = EXCLUDED.bio,
+          skills = EXCLUDED.skills,
+          phone = EXCLUDED.phone,
+          email = EXCLUDED.email,
+          profile_status = EXCLUDED.profile_status,
+          visibility = EXCLUDED.visibility,
+          details = EXCLUDED.details,
+          last_updated_at = now(),
+          updated_at = now()
+      WHERE candidate_profiles.profile_status = 'hidden-inactivity' OR candidate_profiles.profile_status = 'draft' OR candidate_profiles.profile_status = 'published' OR candidate_profiles.profile_status = 'requires-attention'
+      RETURNING *`,
+      [
+        profile.userId, profile.countyId, profile.industryId, profile.occupationId,
+        profile.name, profile.headline, profile.field, profile.qualification, profile.years,
+        profile.availability, profile.rateLabel, profile.bio, profile.skills, profile.phone, profile.email,
+        profile.profileStatus, profile.visibility, profile.details,
+      ],
+    );
+    return rows[0];
+  },
+
+  async updateVisibility(tx: TransactionClient | null, userId: string, visibility: string): Promise<CandidateProfileRow> {
+    const rows = await query<CandidateProfileRow>(
+      tx,
+      `UPDATE candidate_profiles SET visibility = $2, updated_at = now() WHERE user_id = $1 RETURNING *`,
+      [userId, visibility],
+    );
+    return rows[0];
+  },
+
+  async updateStatus(tx: TransactionClient | null, id: string, profileStatus: string, verificationStatus: string): Promise<CandidateProfileRow> {
+    const rows = await query<CandidateProfileRow>(
+      tx,
+      `UPDATE candidate_profiles SET profile_status = $2, verification_status = $3, updated_at = now() WHERE id = $1 RETURNING *`,
+      [id, profileStatus, verificationStatus],
+    );
+    return rows[0];
+  },
+
+  async updateCompletion(tx: TransactionClient | null, id: string, completion: number): Promise<CandidateProfileRow> {
+    const rows = await query<CandidateProfileRow>(
+      tx,
+      `UPDATE candidate_profiles SET profile_completion = $2, updated_at = now() WHERE id = $1 RETURNING *`,
+      [id, completion],
+    );
+    return rows[0];
+  },
+
+  async upsertDraft(userId: string, step: number, data: Record<string, unknown>): Promise<CandidateDraftRow> {
+    const rows = await getPool().query<CandidateDraftRow>(
+      `INSERT INTO candidate_drafts (user_id, step, data, updated_at) VALUES ($1, $2, $3, now())
+       ON CONFLICT (user_id, step) DO UPDATE SET data = EXCLUDED.data, updated_at = now() RETURNING *`,
+      [userId, step, data],
+    );
+    return rows[0];
+  },
+
+  async getDrafts(userId: string): Promise<CandidateDraftRow[]> {
+    return getPool().query<CandidateDraftRow>(
+      `SELECT * FROM candidate_drafts WHERE user_id = $1 ORDER BY step ASC`,
+      [userId],
+    );
+  },
+
+  async deleteDrafts(userId: string): Promise<void> {
+    await getPool().query(`DELETE FROM candidate_drafts WHERE user_id = $1`, [userId]);
+  },
+
+  async listDocuments(profileId: string): Promise<CandidateDocumentRow[]> {
+    return getPool().query<CandidateDocumentRow>(
+      `SELECT * FROM candidate_documents WHERE candidate_profile_id = $1 ORDER BY created_at DESC`,
+      [profileId],
+    );
+  },
+
+  async createDocument(doc: {
+    profileId: string; kind: string; storageKey: string; originalFilename: string | null;
+    mimeType: string; sizeBytes: number; acl: string;
+  }): Promise<CandidateDocumentRow> {
+    const rows = await getPool().query<CandidateDocumentRow>(
+      `INSERT INTO candidate_documents (candidate_profile_id, kind, storage_key, original_filename, mime_type, size_bytes, acl)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [doc.profileId, doc.kind, doc.storageKey, doc.originalFilename, doc.mimeType, doc.sizeBytes, doc.acl],
+    );
+    return rows[0];
+  },
+
+  async deleteDocument(id: string, profileId: string): Promise<void> {
+    await getPool().query(
+      `DELETE FROM candidate_documents WHERE id = $1 AND candidate_profile_id = $2`,
+      [id, profileId],
+    );
+  },
+
+  async listVideos(profileId: string): Promise<CandidateVideoRow[]> {
+    return getPool().query<CandidateVideoRow>(
+      `SELECT * FROM candidate_videos WHERE candidate_profile_id = $1 ORDER BY created_at DESC`,
+      [profileId],
+    );
+  },
+
+  async createVideo(video: {
+    profileId: string; kind: string; storageKey: string; language: string;
+    durationSeconds: number | null; sizeBytes: number;
+  }): Promise<CandidateVideoRow> {
+    const rows = await getPool().query<CandidateVideoRow>(
+      `INSERT INTO candidate_videos (candidate_profile_id, kind, storage_key, language, duration_seconds, size_bytes)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [video.profileId, video.kind, video.storageKey, video.language, video.durationSeconds, video.sizeBytes],
+    );
+    return rows[0];
+  },
+
+  async deleteVideo(id: string, profileId: string): Promise<void> {
+    await getPool().query(
+      `DELETE FROM candidate_videos WHERE id = $1 AND candidate_profile_id = $2`,
+      [id, profileId],
+    );
+  },
+
+  async listIndustries(): Promise<IndustryRow[]> {
+    return getPool().query<IndustryRow>(`SELECT * FROM industries ORDER BY name ASC`);
+  },
+
+  async listOccupationsByIndustry(industryId: string): Promise<OccupationRow[]> {
+    return getPool().query<OccupationRow>(
+      `SELECT * FROM occupations WHERE industry_id = $1 ORDER BY name ASC`,
+      [industryId],
+    );
+  },
+
+  async listAllOccupations(): Promise<OccupationRow[]> {
+    return getPool().query<OccupationRow>(`SELECT * FROM occupations ORDER BY name ASC`);
+  },
+
+  async countShortlisted(candidateId: string): Promise<number> {
+    const rows = await getPool().query<{ count: bigint }>(
+      `SELECT count(DISTINCT employer_id) FROM saved_candidates WHERE candidate_id = $1`,
+      [candidateId],
+    );
+    return Number(rows[0].count);
+  },
+
+  async listForAdmin(limit: number, offset: number): Promise<AdminCandidateListRow[]> {
+    return getPool().query<AdminCandidateListRow>(
+      `SELECT u.id, u.clerk_user_id, u.email, u.status, u.created_at,
+              cp.name, cp.headline, cp.verification_status, cp.profile_completion
+       FROM users u
+       JOIN user_roles ur ON ur.user_id = u.id
+       LEFT JOIN candidate_profiles cp ON cp.user_id = u.id
+       WHERE ur.role = 'candidate' AND u.status != 'deleted'
+       ORDER BY u.created_at DESC
+       LIMIT $1 OFFSET $2`,
+      [limit, offset],
+    );
+  },
+
+  async countForAdmin(search: string, verificationStatus: string, status: string): Promise<number> {
+    const rows = await getPool().query<{ count: bigint }>(
+      `SELECT count(*)::bigint
+       FROM users u
+       JOIN user_roles ur ON ur.user_id = u.id
+       LEFT JOIN candidate_profiles cp ON cp.user_id = u.id
+       WHERE ur.role = 'candidate' AND u.status != 'deleted'
+       AND ($1::text = '' OR cp.name ILIKE '%' || $1 || '%')
+       AND ($2::text = '' OR cp.verification_status = $2)
+       AND ($3::text = '' OR u.status = $3)`,
+      [search, verificationStatus, status],
+    );
+    return Number(rows[0].count);
+  },
+
+  async getDetailForAdmin(id: string): Promise<AdminCandidateDetailRow | null> {
+    const rows = await getPool().query<AdminCandidateDetailRow>(
+      `SELECT u.id, u.clerk_user_id, u.email, u.status, u.created_at,
+              cp.id AS profile_id, cp.name, cp.headline, cp.bio, cp.verification_status,
+              cp.profile_completion, cp.profile_status, cp.county_id, cp.phone
+       FROM users u
+       JOIN user_roles ur ON ur.user_id = u.id
+       LEFT JOIN candidate_profiles cp ON cp.user_id = u.id
+       WHERE ur.role = 'candidate' AND u.id = $1`,
+      [id],
+    );
+    return rows[0] ?? null;
+  },
+};

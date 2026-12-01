@@ -1,0 +1,14 @@
+import { NextRequest } from "next/server";
+import { requireAuth } from "@/lib/server/auth/require-auth";
+import { messagesService } from "@/lib/server/services/messages.service";
+import { json, toProblem } from "@/lib/server/errors";
+
+export async function GET(_request: NextRequest) {
+  try {
+    const principal = await requireAuth();
+    const count = await messagesService.getUnreadCount(principal);
+    return json(200, { count });
+  } catch (err) {
+    return toProblem(err);
+  }
+}

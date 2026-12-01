@@ -8,7 +8,7 @@ import { getViewer } from "@/lib/marketplace/queries";
 import { DashboardShell, type DashboardNavItem } from "@/components/shared/DashboardShell";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { marketplaceSource } from "@/lib/config";
+
 import type { MessageJson } from "@/lib/marketplace/api-client";
 import { ComposeFormWrapper } from "./compose-form";
 
@@ -30,9 +30,7 @@ const SIDEBAR_ITEMS: DashboardNavItem[] = [
 ];
 
 async function fetchMessages(): Promise<MessageJson[]> {
-  if (marketplaceSource() !== "api") {
-    return [];
-  }
+
   try {
     const { serverApiClient } = await import("@/lib/marketplace/api-client");
     const client = await serverApiClient();
