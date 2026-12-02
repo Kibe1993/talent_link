@@ -80,12 +80,16 @@ export const entitlementsService = {
     });
   },
 
-  async getActive(userId: string): Promise<ActiveEntitlementRow | null> {
+  async getActive(userId: string): Promise<ActiveEntitlementRow> {
     const employerProfile = await employerProfilesRepository.findByUserId(userId);
     if (!employerProfile) {
       throw ErrNotFound;
     }
-    return entitlementsRepository.getActiveForEmployer(employerProfile.id);
+    const entitlement = await entitlementsRepository.getActiveForEmployer(employerProfile.id);
+    if (!entitlement) {
+      throw ErrNotFound;
+    }
+    return entitlement;
   },
 
   async listUnlocked(userId: string) {

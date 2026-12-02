@@ -1,23 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
-    "api": {
-      "root": "apps/api",
-      "runtime": "go",
-      "entrypoint": "cmd/api/main.go"
-    },
     "web": {
       "root": "apps/web",
-      "framework": "nextjs",
-      "bindings": [
-        { "type": "service", "service": "api", "format": "url", "env": "API_URL" }
-      ]
+      "framework": "nextjs"
     }
-  },
-  "rewrites": [
-    { "source": "/v1/(.*)", "destination": { "service": "api" } },
-    { "source": "/health", "destination": { "service": "api" } },
-    { "source": "/ready", "destination": { "service": "api" } },
-    { "source": "/(.*)", "destination": { "service": "web" } }
-  ]
+  }
 }

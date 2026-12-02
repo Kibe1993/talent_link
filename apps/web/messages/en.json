@@ -323,10 +323,10 @@
   },
   "dashboard": {
     "title": "Your account",
-    "lead": "This page calls the Go API with your Clerk session token. The browser does not choose your role.",
-    "setup": "Add the Clerk keys to apps/web/.env.local and the JWKS settings to apps/api/.env before this page can load your account.",
+    "lead": "This page calls the Next.js API with your Clerk session token. The browser does not choose your role.",
+    "setup": "Add the Clerk keys to apps/web/.env.local before this page can load your account.",
     "missingToken": "Clerk did not provide a session token.",
-    "unreachable": "The API could not be reached. Start it with go run ./cmd/api from apps/api.",
+    "unreachable": "The API could not be reached. Ensure the Next.js server is running.",
     "email": "Email",
     "emailEmpty": "No email is stored yet. It appears after the session token includes one, or after the Clerk webhook runs.",
     "rolesLabel": "Roles",

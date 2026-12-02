@@ -24,19 +24,14 @@ const args = process.argv.slice(2);
 const command = args.length > 0 ? args : ["up"];
 
 const result = spawnSync(
-  "go",
+  "npx",
   [
-    "run",
-    "-C",
-    "apps/api",
-    "github.com/pressly/goose/v3/cmd/goose@v3.26.0",
-    "-dir",
-    "migrations",
-    "postgres",
-    env.DATABASE_URL,
+    "node-pg-migrate",
+    "--migrations-dir=./apps/web/migrations",
+    "--database-url-var=DATABASE_URL",
     ...command,
   ],
-  { stdio: "inherit", env },
+  { stdio: "inherit", env, cwd: resolve(".") },
 );
 
 process.exit(result.status ?? 1);

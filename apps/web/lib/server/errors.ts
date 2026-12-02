@@ -71,6 +71,12 @@ export function toProblem(err: unknown): NextResponse {
     return problem(err.httpStatus, err.code, err.title, err.message);
   }
   if (err instanceof Error) {
+    if (err.name === "ZodError") {
+      return problem(400, "invalid_request", "Bad request", err.message);
+    }
+    if (err instanceof SyntaxError) {
+      return problem(400, "invalid_body", "Invalid body", "The request body was not valid JSON.");
+    }
     return problem(500, "internal", "Internal error", err.message);
   }
   return problem(500, "internal", "Internal error", "An unexpected error occurred.");

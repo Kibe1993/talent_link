@@ -1,4 +1,0 @@
--- Marketplace packages queries.
--- Queries for listing active packages (Bronze/Silver/Gold) and package lookup.
--- Existing package queries are in marketplace_payments.sql (ListActivePackages, GetPackageByID, etc.).
--- Additional queries for the packages service will be added here as needed.
