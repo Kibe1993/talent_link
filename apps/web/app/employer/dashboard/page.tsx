@@ -32,7 +32,7 @@ const SIDEBAR_ITEMS: DashboardNavItem[] = [
   { href: "/employer/saved", label: "Saved Candidates", icon: "bookmark" },
   { href: "/employer/unlocked", label: "Unlocked Contacts", icon: "key-round" },
   { href: "/employer/messages", label: "Messages", icon: "mail" },
-  { href: "/jobs", label: "Job Listings", icon: "briefcase" },
+  { href: "/employer/jobs", label: "Job Listings", icon: "briefcase" },
   { href: "/employer/payments", label: "Payments and Access", icon: "credit-card" },
   { href: "/employer/profile", label: "Company Profile", icon: "building-2" },
   { href: "/employer/notifications", label: "Notifications", icon: "bell" },
@@ -129,7 +129,7 @@ export default async function EmployerDashboardPage({
             ) : (
               <div className={styles.noPackage}>
                 <p className={styles.noPackageText}>No active package</p>
-                <Link href="/pricing" className={styles.pricingLink}>
+                <Link href="/employer/pricing" className={styles.pricingLink}>
                   View pricing
                   <ArrowUpRight size={14} aria-hidden="true" />
                 </Link>
@@ -157,7 +157,7 @@ export default async function EmployerDashboardPage({
           <Card className={styles.actionsCard}>
             <h2 className={styles.cardTitle}>Quick actions</h2>
             <div className={styles.actionsList}>
-              <Link href="/find-talent" className={styles.actionLink}>
+                <Link href="/employer/search" className={styles.actionLink}>
                 <Search size={18} aria-hidden="true" />
                 <span>Find Talent</span>
               </Link>
@@ -165,11 +165,11 @@ export default async function EmployerDashboardPage({
                 <Bookmark size={18} aria-hidden="true" />
                 <span>Saved Candidates</span>
               </Link>
-              <Link href="/jobs/new" className={styles.actionLink}>
+              <Link href="/employer/jobs/new" className={styles.actionLink}>
                 <Briefcase size={18} aria-hidden="true" />
                 <span>Post a Job</span>
               </Link>
-              <Link href="/pricing" className={styles.actionLink}>
+                <Link href="/employer/pricing" className={styles.actionLink}>
                 <CreditCard size={18} aria-hidden="true" />
                 <span>View Pricing</span>
               </Link>

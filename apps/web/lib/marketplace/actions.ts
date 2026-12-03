@@ -12,6 +12,8 @@ import { employmentTypes } from "./types";
 import { marketplace } from "./store";
 import { emptyCandidateDetails, parseCandidateDetails, parseEmployerDetails } from "./onboarding";
 import { employerProfilesRepository } from "@/lib/server/repositories/employer-profiles.repository";
+import { syncRoleMetadataBestEffort } from "@/lib/server/clerk";
+import { clerkConfigured } from "@/lib/config";
 import type { CandidateDetails, ProfileInput, Role } from "./types";
 
 export type ActionState = { error: string };
@@ -267,7 +269,20 @@ export async function setCandidateSaved(formData: FormData) {
 
 export async function postJob(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { getViewer } = await import("./queries");
-  const viewer = await getViewer();
+  let viewer = await getViewer();
+  if (!viewer && clerkConfigured) {
+    try {
+      const { auth, currentUser } = await import("@clerk/nextjs/server");
+      const { userId } = await auth();
+      if (userId) {
+        const clerkUser = await currentUser();
+        const email = clerkUser?.primaryEmailAddress?.emailAddress ?? clerkUser?.emailAddresses[0]?.emailAddress ?? "";
+        const name = clerkUser?.fullName || clerkUser?.firstName || email;
+        const direct = await marketplace.syncClerk({ clerkId: userId, email, name });
+        if (direct) viewer = { ...direct, isAdmin: false };
+      }
+    } catch {}
+  }
   if (!viewer) {
     return { error: t("jobs.signIn") };
   }
@@ -379,6 +394,13 @@ export async function completeCandidateOnboarding(_prev: ActionState, formData: 
     };
     return { error: messages[result.code] ?? t("profile.invalid") };
   }
+  if (clerkConfigured) {
+    try {
+      const { auth } = await import("@clerk/nextjs/server");
+      const { userId } = await auth();
+      if (userId) await syncRoleMetadataBestEffort(userId, "candidate");
+    } catch {}
+  }
   redirect(`/talent/${result.id}?saved=1`);
 }
 
@@ -444,6 +466,13 @@ export async function completeEmployerOnboarding(_prev: ActionState, formData: F
     });
   } catch {
     // Supabase write is best-effort; file store is authoritative for onboarding.
+  }
+  if (clerkConfigured) {
+    try {
+      const { auth } = await import("@clerk/nextjs/server");
+      const { userId } = await auth();
+      if (userId) await syncRoleMetadataBestEffort(userId, "employer");
+    } catch {}
   }
   redirect("/employer/dashboard?saved=1");
 }

@@ -5,6 +5,8 @@ import { requireEmployer } from "@/lib/marketplace/accounts";
 import { getViewer } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import styles from "./payments.module.css";
+import { DashboardShell } from "@/components/shared/DashboardShell";
+import { EMPLOYER_NAV } from "@/lib/dashboard-nav";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +17,8 @@ export default async function EmployerPaymentsPage() {
   const payments = await marketplace.paymentsFor(viewer!.id);
 
   return (
-    <div className={shell.page}>
+    <DashboardShell items={EMPLOYER_NAV} name={viewer!.name}>
+      <div className={shell.page}>
       <h1 className={shell.title}>Payment history</h1>
       <p className={shell.lead}>Review package payments and their current status.</p>
       {payments.length === 0 ? (
@@ -35,7 +38,8 @@ export default async function EmployerPaymentsPage() {
           </table>
         </div>
       )}
-      <p className={styles.actions}><Link href="/pricing">View packages</Link><Link href="/employer/dashboard">Back to dashboard</Link></p>
-    </div>
+      <p className={styles.actions}><Link href="/employer/pricing">View packages</Link><Link href="/employer/dashboard">Back to dashboard</Link></p>
+      </div>
+    </DashboardShell>
   );
 }

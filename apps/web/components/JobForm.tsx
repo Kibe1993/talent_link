@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useState, useTransition, useRef } from "react";
 import { postJob, type ActionState } from "@/lib/marketplace/actions";
 import { counties, qualifications } from "@/lib/marketplace/catalog";
 import { t } from "@/lib/messages";
@@ -8,13 +8,22 @@ import { CategoryFields } from "./CategoryFields";
 import { employmentTypes } from "@/lib/marketplace/types";
 import styles from "./forms.module.css";
 
-const initial: ActionState = { error: "" };
-
 export function JobForm() {
-  const [state, action, pending] = useActionState(postJob, initial);
+  const [state, setState] = useState<ActionState>({ error: "" });
+  const [pending, startTransition] = useTransition();
+  const formRef = useRef<HTMLFormElement>(null);
+
+  function handleSubmit() {
+    if (!formRef.current) return;
+    const formData = new FormData(formRef.current);
+    startTransition(async () => {
+      const result = await postJob({ error: "" }, formData);
+      setState(result);
+    });
+  }
 
   return (
-    <form className={styles.form} action={action}>
+    <form className={styles.form} ref={formRef} onSubmit={(e) => e.preventDefault()}>
       {state.error ? (
         <p className={styles.error} role="alert">
           {state.error}
@@ -66,7 +75,7 @@ export function JobForm() {
         {t("jobs.description")}
         <textarea name="description" required />
       </label>
-      <button className={styles.submit} type="submit" disabled={pending}>
+      <button className={styles.submit} type="button" disabled={pending} onClick={handleSubmit}>
         {pending ? t("auth.working") : t("jobs.submit")}
       </button>
     </form>

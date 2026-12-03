@@ -6,27 +6,13 @@ import styles from "./page.module.css";
 import { requireCandidate } from "@/lib/marketplace/accounts";
 import { getViewer } from "@/lib/marketplace/queries";
 import { markMessageAsRead } from "@/lib/marketplace/actions";
-import { DashboardShell, type DashboardNavItem } from "@/components/shared/DashboardShell";
+import { DashboardShell } from "@/components/shared/DashboardShell";
 import { Card } from "@/components/ui/card";
+import { CANDIDATE_NAV } from "@/lib/dashboard-nav";
 
 import type { MessageJson } from "@/lib/marketplace/api-client";
 
 export const dynamic = "force-dynamic";
-
-const SIDEBAR_ITEMS: DashboardNavItem[] = [
-  { href: "/candidate/dashboard", label: "Overview", icon: "layout-dashboard" },
-  { href: "/candidate/profile", label: "My Profile", icon: "user" },
-  { href: "/candidate/documents", label: "CV and Documents", icon: "file-text" },
-  { href: "/candidate/videos", label: "Video Introduction", icon: "video" },
-  { href: "/candidate/profile", label: "Skills and Experience", icon: "briefcase" },
-  { href: "/candidate/profile", label: "Work Preferences", icon: "sliders-horizontal" },
-  { href: "/candidate/visibility", label: "Profile Visibility", icon: "eye" },
-  { href: "/candidate/verification", label: "Verification", icon: "shield-check" },
-  { href: "/candidate/messages", label: "Messages", icon: "mail" },
-  { href: "/candidate/notifications", label: "Notifications", icon: "bell" },
-  { href: "/account", label: "Settings", icon: "settings" },
-  { href: "/account", label: "Logout", icon: "log-out", pinned: true },
-];
 
 async function fetchMessage(id: string): Promise<MessageJson | null> {
 
@@ -62,7 +48,7 @@ export default async function CandidateMessageViewPage({
   }
 
   return (
-    <DashboardShell items={SIDEBAR_ITEMS} name={viewer!.name}>
+    <DashboardShell items={CANDIDATE_NAV} name={viewer!.name}>
       <div className={styles.main}>
         <Link href="/candidate/messages" className={styles.backLink}>
           <ArrowLeft size={16} aria-hidden="true" />

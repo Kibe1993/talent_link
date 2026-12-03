@@ -27,7 +27,7 @@ export async function GET(): Promise<NextResponse> {
     return new NextResponse(null, { status: 404 });
   }
 
-  const url = (process.env.SUPABASE_DATABASE_URL ?? "").trim();
+  const url = (process.env.DATABASE_URL ?? process.env.SUPABASE_DATABASE_URL ?? "").trim();
   if (!url) {
     return NextResponse.json<DiagnosticReport>(
       { status: "env_missing", hostPresent: false, runtime: runtime() },

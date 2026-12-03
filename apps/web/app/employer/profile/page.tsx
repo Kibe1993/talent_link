@@ -4,6 +4,8 @@ import shell from "@/components/shell.module.css";
 import { requireEmployer } from "@/lib/marketplace/accounts";
 import { getViewer } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
+import { DashboardShell } from "@/components/shared/DashboardShell";
+import { EMPLOYER_NAV } from "@/lib/dashboard-nav";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +17,8 @@ export default async function EmployerProfilePage() {
   }
   const profile = await marketplace.employerProfile(viewer!.id);
   return (
-    <div className={shell.page}>
+    <DashboardShell items={EMPLOYER_NAV} name={profile?.organization ?? viewer!.name}>
+      <div className={shell.page}>
       <h1 className={shell.title}>Edit your company</h1>
       <p className={shell.lead}>Updating the company profile does not change your subscription.</p>
       <EmployerOnboarding
@@ -25,6 +28,7 @@ export default async function EmployerProfilePage() {
         details={profile?.details ?? null}
         userId={viewer!.id}
       />
-    </div>
+      </div>
+    </DashboardShell>
   );
 }

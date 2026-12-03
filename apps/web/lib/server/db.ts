@@ -151,11 +151,11 @@ export function classifyDbError(err: unknown): FailureCategory {
 export function operatorHintFor(category: FailureCategory): string {
   switch (category) {
     case "env_missing":
-      return "SUPABASE_DATABASE_URL is not loaded; verify apps/web/.env.local and restart the server.";
+      return "DATABASE_URL is not loaded; verify apps/web/.env.local and restart the server.";
     case "env_malformed":
-      return "SUPABASE_DATABASE_URL failed validation; expect postgres scheme and sslmode=require for remote hosts.";
+      return "DATABASE_URL failed validation; expect postgres scheme and sslmode=require for remote hosts.";
     case "network_unreachable":
-      return "Supabase Postgres unreachable; check network/DNS/VPN, the project region, and the SUPABASE_DATABASE_URL host.";
+      return "Database unreachable; check network/DNS/VPN, the project region, and the DATABASE_URL host.";
     case "timeout":
       return "Database probe timed out; check Supabase latency or increase DB_PROBE_TIMEOUT_MS.";
     case "sql_error":
@@ -192,7 +192,7 @@ let pool: DatabasePool | null = null;
 export async function getPool(): Promise<DatabasePool> {
   if (pool) return pool;
 
-  const url = (process.env.SUPABASE_DATABASE_URL ?? "").trim();
+  const url = (process.env.DATABASE_URL ?? process.env.SUPABASE_DATABASE_URL ?? "").trim();
   if (!url) {
     throw categorizedDbError("env_missing");
   }

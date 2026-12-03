@@ -3,6 +3,8 @@ import { Bell } from "lucide-react";
 import { CandidateComing } from "@/components/candidate-coming";
 import { requireCandidate } from "@/lib/marketplace/accounts";
 import { getViewer } from "@/lib/marketplace/queries";
+import { DashboardShell } from "@/components/shared/DashboardShell";
+import { CANDIDATE_NAV } from "@/lib/dashboard-nav";
 
 export const dynamic = "force-dynamic";
 
@@ -14,10 +16,12 @@ export default async function CandidateNotificationsPage() {
   }
 
   return (
-    <CandidateComing
-      title="Notifications"
-      description="Verification updates, employer interest indicators, profile maintenance reminders, and payment confirmations."
-      icon={Bell}
-    />
+    <DashboardShell items={CANDIDATE_NAV} name={viewer!.name}>
+      <CandidateComing
+        title="Notifications"
+        description="Verification updates, employer interest indicators, profile maintenance reminders, and payment confirmations."
+        icon={Bell}
+      />
+    </DashboardShell>
   );
 }

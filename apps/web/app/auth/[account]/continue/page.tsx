@@ -18,6 +18,10 @@ export default async function AuthContinuePage({ params }: { params: Promise<{ a
   if (!viewer) {
     redirect(`/auth/${account}`);
   }
+  const otherAccount = account === "employer" ? "candidate" : "employer";
+  if (viewer.memberships.includes(otherAccount) && !viewer.memberships.includes(account)) {
+    redirect(dashboardPath(otherAccount));
+  }
   if (viewer.memberships.includes(account)) {
     await marketplace.resolveAccount(viewer.id, account);
     redirect(dashboardPath(account));

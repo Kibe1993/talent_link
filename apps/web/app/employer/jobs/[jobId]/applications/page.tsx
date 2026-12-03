@@ -6,6 +6,8 @@ import { one } from "@/lib/marketplace/params";
 import { getViewer } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import styles from "./applications.module.css";
+import { DashboardShell } from "@/components/shared/DashboardShell";
+import { EMPLOYER_NAV } from "@/lib/dashboard-nav";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +28,8 @@ export default async function EmployerJobApplicationsPage({
   const forJob = applications.filter((item) => item.application.jobId === jobId);
 
   return (
-    <div className={shell.page}>
+    <DashboardShell items={EMPLOYER_NAV} name={viewer!.name}>
+      <div className={shell.page}>
       <h1 className={shell.title}>Applications for {job.title}</h1>
       <p className={shell.lead}>Review candidate-submitted applications for this opportunity.</p>
       {one(query.updated) === "1" ? <p role="status" className={shell.status}>Application status updated.</p> : null}
@@ -39,6 +42,7 @@ export default async function EmployerJobApplicationsPage({
           {application.status !== "declined" ? <form action={reviewJobApplication}><input type="hidden" name="applicationId" value={application.id} /><input type="hidden" name="jobId" value={jobId} /><input type="hidden" name="status" value="declined" /><button type="submit">Decline</button></form> : null}
         </div>
       </article>)}
-    </div>
+      </div>
+    </DashboardShell>
   );
 }

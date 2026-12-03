@@ -12,7 +12,7 @@ import {
   Mail,
 } from "lucide-react";
 import shell from "@/components/shell.module.css";
-import { DashboardShell, type DashboardNavItem } from "@/components/shared/DashboardShell";
+import { DashboardShell } from "@/components/shared/DashboardShell";
 import styles from "./page.module.css";
 import { requireCandidate } from "@/lib/marketplace/accounts";
 import { getViewer, ownProfile, candidateDashboardAggregate } from "@/lib/marketplace/queries";
@@ -22,23 +22,10 @@ import { Card } from "@/components/ui/card";
 import { VerificationBadge } from "@/components/ui/verification-badge";
 import { PremiumChip } from "@/components/ui/premium-chip";
 import { EmptyState } from "@/components/ui/empty-state";
+import { CANDIDATE_NAV } from "@/lib/dashboard-nav";
 import type { ProfileStatus, VerificationStatus, PremiumCategory } from "@/lib/marketplace/types";
 
 export const dynamic = "force-dynamic";
-
-const SIDEBAR_ITEMS: DashboardNavItem[] = [
-  { href: "/candidate/dashboard", label: "Overview", icon: "layout-dashboard" },
-  { href: "/candidate/profile", label: "My Profile", icon: "user" },
-  { href: "/candidate/documents", label: "CV and Documents", icon: "file-text" },
-  { href: "/candidate/videos", label: "Video Introduction", icon: "video" },
-  { href: "/candidate/profile", label: "Skills and Experience", icon: "briefcase" },
-  { href: "/candidate/profile", label: "Work Preferences", icon: "sliders-horizontal" },
-  { href: "/candidate/visibility", label: "Profile Visibility", icon: "eye" },
-  { href: "/candidate/verification", label: "Verification", icon: "shield-check" },
-  { href: "/candidate/notifications", label: "Notifications", icon: "bell" },
-  { href: "/account", label: "Settings", icon: "settings" },
-  { href: "/account", label: "Logout", icon: "log-out", pinned: true },
-];
 
 const STATUS_LABELS: Record<ProfileStatus, string> = {
   draft: "Draft",
@@ -71,7 +58,7 @@ export default async function CandidateDashboardPage({ searchParams }: { searchP
     : profile?.profileStatus ?? (profile ? "published" : "draft");
 
   return (
-    <DashboardShell items={SIDEBAR_ITEMS} name={viewer!.name}>
+    <DashboardShell items={CANDIDATE_NAV} name={viewer!.name}>
       <div className={styles.main}>
         <div className={styles.header}>
           <h1 className={shell.title}>Dashboard</h1>
@@ -168,7 +155,7 @@ export default async function CandidateDashboardPage({ searchParams }: { searchP
                   <span>View Public Profile</span>
                 </Link>
               ) : null}
-              <Link href="/find-work" className={styles.actionLink}>
+              <Link href="/candidate/jobs" className={styles.actionLink}>
                 <Briefcase size={18} aria-hidden="true" />
                 <span>Browse Opportunities</span>
               </Link>
@@ -195,7 +182,7 @@ export default async function CandidateDashboardPage({ searchParams }: { searchP
               <EmptyState
                 title="No applications yet"
                 description="Browse available opportunities and apply to roles that match your skills."
-                action={{ label: "Browse opportunities", href: "/find-work" }}
+                action={{ label: "Browse opportunities", href: "/candidate/jobs" }}
               />
             )}
           </Card>

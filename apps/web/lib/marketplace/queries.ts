@@ -93,6 +93,25 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
       stage = "syncClerk";
       const viewer = await marketplace.syncClerk({ clerkId: userId, email, name });
       if (!viewer) {
+        const metadata = (clerkUser as { publicMetadata?: unknown } | null)?.publicMetadata;
+        const metadataRole =
+          typeof metadata === "object" && metadata !== null
+            ? (metadata as { role?: unknown }).role
+            : undefined;
+        if (metadataRole === "employer" || metadataRole === "candidate") {
+          return {
+            id: userId,
+            email,
+            name,
+            role: metadataRole,
+            memberships: [metadataRole],
+            accountReview: false,
+            subscribed: false,
+            plan: null,
+            subscriptionExpiresAt: null,
+            isAdmin: false,
+          };
+        }
         return null;
       }
       let isAdmin = false;

@@ -57,9 +57,9 @@ export function ComposeFormWrapper({ candidateId }: { candidateId: string }) {
       {result && !result.ok ? (
         <div className={styles.composeError}>
           {result.code === "candidate_not_unlocked" ? (
-            <p>You must unlock this candidate&apos;s contact before sending a message. <a href="/pricing" className={styles.errorLink}>View pricing</a></p>
+            <p>You must unlock this candidate&apos;s contact before sending a message. <a href="/employer/pricing" className={styles.errorLink}>View pricing</a></p>
           ) : result.code === "no_active_entitlement" ? (
-            <p>You need an active access package to send messages. <a href="/pricing" className={styles.errorLink}>Purchase a package</a></p>
+            <p>You need an active access package to send messages. <a href="/employer/pricing" className={styles.errorLink}>Purchase a package</a></p>
           ) : result.code === "invalid" ? (
             <p>Please check your subject and message body.</p>
           ) : (

@@ -3,6 +3,8 @@ import { KeyRound } from "lucide-react";
 import { EmployerComing } from "@/components/employer-coming";
 import { requireEmployer } from "@/lib/marketplace/accounts";
 import { getViewer } from "@/lib/marketplace/queries";
+import { DashboardShell } from "@/components/shared/DashboardShell";
+import { EMPLOYER_NAV } from "@/lib/dashboard-nav";
 
 export const dynamic = "force-dynamic";
 
@@ -14,10 +16,12 @@ export default async function EmployerUnlockedPage() {
   }
 
   return (
-    <EmployerComing
-      title="Unlocked Contacts"
-      description="Candidates whose contact details you have unlocked through your access package."
-      icon={KeyRound}
-    />
+    <DashboardShell items={EMPLOYER_NAV} name={viewer!.name}>
+      <EmployerComing
+        title="Unlocked Contacts"
+        description="Candidates whose contact details you have unlocked through your access package."
+        icon={KeyRound}
+      />
+    </DashboardShell>
   );
 }

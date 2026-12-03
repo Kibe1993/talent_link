@@ -32,3 +32,22 @@ export async function syncAdminMetadataBestEffort(clerkUserId: string, adminRole
     });
   }
 }
+export async function provisionRoleMetadata(clerkUserId: string, role: string): Promise<void> {
+  const client = getClerkBackend();
+  await client.users.updateUserMetadata(clerkUserId, {
+    publicMetadata: { role },
+  });
+  log.info("clerk.role.metadata.updated", { clerkUserId, role });
+}
+
+export async function syncRoleMetadataBestEffort(clerkUserId: string, role: string): Promise<void> {
+  try {
+    await provisionRoleMetadata(clerkUserId, role);
+  } catch (err) {
+    log.warn("clerk.role.metadata.update.failed", {
+      clerkUserId,
+      role,
+      err: err instanceof Error ? err.message : String(err),
+    });
+  }
+}

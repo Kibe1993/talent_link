@@ -3,6 +3,8 @@ import { Video } from "lucide-react";
 import { CandidateComing } from "@/components/candidate-coming";
 import { requireCandidate } from "@/lib/marketplace/accounts";
 import { getViewer } from "@/lib/marketplace/queries";
+import { DashboardShell } from "@/components/shared/DashboardShell";
+import { CANDIDATE_NAV } from "@/lib/dashboard-nav";
 
 export const dynamic = "force-dynamic";
 
@@ -14,10 +16,12 @@ export default async function CandidateVideosPage() {
   }
 
   return (
-    <CandidateComing
-      title="Video Introduction"
-      description="Record a general video introduction or guided video responses to showcase your personality and communication skills."
-      icon={Video}
-    />
+    <DashboardShell items={CANDIDATE_NAV} name={viewer!.name}>
+      <CandidateComing
+        title="Video Introduction"
+        description="Record a general video introduction or guided video responses to showcase your personality and communication skills."
+        icon={Video}
+      />
+    </DashboardShell>
   );
 }

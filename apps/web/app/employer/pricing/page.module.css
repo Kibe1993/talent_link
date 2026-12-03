@@ -1,0 +1,96 @@
+.page {
+  width: min(100% - 3rem, 78rem);
+  margin: 0 auto;
+  padding: 2rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 1.5rem;
+}
+
+.sectionTitle {
+  margin: 0;
+  color: var(--color-text-heading);
+  font-size: 1.75rem;
+}
+
+.sectionLead {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--color-text-soft);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  align-items: stretch;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.empty {
+  margin-top: 1rem;
+}
+
+.checkout {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: auto;
+}
+
+.payForm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.payButton {
+  min-height: 42px;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-card);
+  font-weight: var(--font-weight-bold);
+  cursor: pointer;
+}
+
+.payButton:disabled {
+  background: var(--color-text-soft);
+  cursor: not-allowed;
+}
+
+.payLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.payInput {
+  min-height: 40px;
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-md);
+  padding: 0 0.75rem;
+}
+
+.note {
+  margin-top: 0.75rem;
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-tint);
+  color: var(--color-warning);
+  font-size: var(--font-size-sm);
+}
+
+@media (max-width: 640px) {
+  .grid { grid-template-columns: 1fr; }
+}
