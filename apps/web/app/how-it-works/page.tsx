@@ -9,6 +9,9 @@ export default async function HowItWorksPage() {
   const showCandidate = !viewer || viewer.isAdmin || viewer.role === "candidate";
   const showEmployer = !viewer || viewer.isAdmin || viewer.role === "employer";
 
+  const candidateOnboarded = !viewer || viewer.isAdmin || viewer.memberships.includes("candidate");
+  const employerOnboarded = !viewer || viewer.isAdmin || viewer.memberships.includes("employer");
+
   return (
     <div className={styles.page}>
       <p className={styles.eyebrow}>Talent Link guide</p>
@@ -23,7 +26,16 @@ export default async function HowItWorksPage() {
               <li>Choose the profile information and documents you want to share.</li>
               <li>Keep your profile up to date so employers can find relevant experience.</li>
             </ul>
-            <div className={styles.actions}><Link className={styles.button} href="/get-started/candidate">Create a candidate account</Link><Link className={`${styles.button} ${styles.secondary}`} href="/candidate/profile">Manage a profile</Link></div>
+            <div className={styles.actions}>
+              {candidateOnboarded ? (
+                <>
+                  <Link className={styles.button} href="/candidate/jobs">Browse jobs</Link>
+                  <Link className={`${styles.button} ${styles.secondary}`} href="/candidate/profile">Manage profile</Link>
+                </>
+              ) : (
+                <Link className={styles.button} href="/auth/candidate/continue">Continue onboarding</Link>
+              )}
+            </div>
           </section>
         ) : null}
         {showEmployer ? (
@@ -34,7 +46,16 @@ export default async function HowItWorksPage() {
               <li>Open public profile previews and review package access details.</li>
               <li>Post an opportunity through the employer account flow.</li>
             </ul>
-            <div className={styles.actions}><Link className={styles.button} href="/employer/search">Find talent</Link><Link className={`${styles.button} ${styles.secondary}`} href="/employer/jobs">Browse opportunities</Link></div>
+            <div className={styles.actions}>
+              {employerOnboarded ? (
+                <>
+                  <Link className={styles.button} href="/employer/search">Find talent</Link>
+                  <Link className={`${styles.button} ${styles.secondary}`} href="/employer/jobs">Browse opportunities</Link>
+                </>
+              ) : (
+                <Link className={styles.button} href="/auth/employer/continue">Continue onboarding</Link>
+              )}
+            </div>
           </section>
         ) : null}
       </div>
