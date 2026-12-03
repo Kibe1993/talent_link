@@ -31,12 +31,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const featuredTalent = featured.slice(0, 3);
   const viewer = await getViewer();
 
-  const findWorkHref = viewer?.role === "employer" ? "/employer/jobs"
-    : viewer?.role === "candidate" ? "/candidate/jobs"
-    : "/jobs";
-  const findTalentHref = viewer?.role === "employer" ? "/employer/search"
-    : viewer?.role === "candidate" ? "/find-talent"
-    : "/hire";
+  const showFindWork = !viewer || viewer.isAdmin || viewer.role === "candidate";
+  const showFindTalent = !viewer || viewer.isAdmin || viewer.role === "employer";
+
+  const findWorkHref = viewer?.role === "candidate" ? "/candidate/jobs" : "/jobs";
+  const findTalentHref = viewer?.role === "employer" ? "/employer/search" : "/hire";
 
   return (
     <div>
@@ -49,8 +48,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             <h1 className={styles.title}>The right talent.<br /><span className={styles.secondLine}>The right <span className={styles.accent}>opportunities.<svg viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 11C76 9 177 10 296 11" /></svg></span></span></h1>
             <p className={styles.lead}>{t("home.lead")}</p>
             <div className={styles.actions}>
-              <Link className={styles.find} href={findWorkHref}>Find Work <ArrowRight size={17} aria-hidden="true" /></Link>
-              <Link href={findTalentHref} className={styles.join}>Find Talent <ArrowRight size={17} aria-hidden="true" /></Link>
+              {showFindWork ? <Link className={styles.find} href={findWorkHref}>Find Work <ArrowRight size={17} aria-hidden="true" /></Link> : null}
+              {showFindTalent ? <Link href={findTalentHref} className={styles.join}>Find Talent <ArrowRight size={17} aria-hidden="true" /></Link> : null}
             </div>
             <div className={styles.trustStrip}>
               <div className={styles.avatarStack} aria-hidden="true"><span>JM</span><span>AK</span><span>WN</span><span>+</span></div>
