@@ -16,7 +16,16 @@ export const employersService = {
   async getDashboard(userId: string): Promise<Record<string, unknown>> {
     const profile = await employerProfilesRepository.findByUserId(userId);
     if (!profile) {
-      throw ErrNotFound;
+      return {
+        profile: null,
+        stats: {
+          savedCount: 0,
+          unlockedCount: 0,
+          unreadMessages: 0,
+          activeEntitlement: null,
+          recentPayments: [],
+        },
+      };
     }
 
     const [savedCount, unlockedCount, activeEntitlement, recentPayments, unreadMessages] = await Promise.all([
@@ -42,7 +51,13 @@ export const employersService = {
   async getAnalytics(userId: string): Promise<Record<string, unknown>> {
     const profile = await employerProfilesRepository.findByUserId(userId);
     if (!profile) {
-      throw ErrNotFound;
+      return {
+        savedCount: 0,
+        unlockedCount: 0,
+        searchCount: 0,
+        distinctViewed: 0,
+        activeEntitlement: null,
+      };
     }
 
     const [savedCount, unlockedCount, searchCount, distinctViewed, activeEntitlement] = await Promise.all([
@@ -65,7 +80,7 @@ export const employersService = {
   async getTrends(userId: string, period: TrendPeriod): Promise<{ search: TrendRow[]; saves: TrendRow[]; unlocks: TrendRow[] }> {
     const profile = await employerProfilesRepository.findByUserId(userId);
     if (!profile) {
-      throw ErrNotFound;
+      return { search: [], saves: [], unlocks: [] };
     }
 
     const since = periodToSince(period);

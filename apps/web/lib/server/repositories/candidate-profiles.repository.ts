@@ -115,12 +115,12 @@ export interface SearchFilters {
 
 async function query<T>(tx: TransactionClient | null, text: string, params: unknown[]): Promise<QueryResult<T>> {
   if (tx) return tx.query<T>(text, params);
-  return getPool().query<T>(text, params);
+  return (await getPool()).query<T>(text, params);
 }
 
 export const candidateProfilesRepository = {
   async findByUserId(userId: string): Promise<CandidateProfileRow | null> {
-    const rows = await getPool().query<CandidateProfileRow>(
+    const rows = await (await getPool()).query<CandidateProfileRow>(
       `SELECT * FROM candidate_profiles WHERE user_id = $1`,
       [userId],
     );
@@ -128,7 +128,7 @@ export const candidateProfilesRepository = {
   },
 
   async findById(id: string): Promise<CandidateProfileRow | null> {
-    const rows = await getPool().query<CandidateProfileRow>(
+    const rows = await (await getPool()).query<CandidateProfileRow>(
       `SELECT * FROM candidate_profiles WHERE id = $1`,
       [id],
     );
@@ -136,7 +136,7 @@ export const candidateProfilesRepository = {
   },
 
   async listPublished(limit: number, offset: number): Promise<CandidateProfileRow[]> {
-    return getPool().query<CandidateProfileRow>(
+    return (await getPool()).query<CandidateProfileRow>(
       `SELECT * FROM candidate_profiles
        WHERE profile_status = 'published'
          AND visibility = 'visible'
@@ -148,7 +148,7 @@ export const candidateProfilesRepository = {
   },
 
   async search(filters: SearchFilters, limit: number, offset: number): Promise<CandidateProfileRow[]> {
-    return getPool().query<CandidateProfileRow>(
+    return (await getPool()).query<CandidateProfileRow>(
       `SELECT * FROM candidate_profiles
        WHERE profile_status = 'published'
          AND visibility = 'visible'
@@ -240,7 +240,7 @@ export const candidateProfilesRepository = {
   },
 
   async upsertDraft(userId: string, step: number, data: Record<string, unknown>): Promise<CandidateDraftRow> {
-    const rows = await getPool().query<CandidateDraftRow>(
+    const rows = await (await getPool()).query<CandidateDraftRow>(
       `INSERT INTO candidate_drafts (user_id, step, data, updated_at) VALUES ($1, $2, $3, now())
        ON CONFLICT (user_id, step) DO UPDATE SET data = EXCLUDED.data, updated_at = now() RETURNING *`,
       [userId, step, data],
@@ -249,18 +249,18 @@ export const candidateProfilesRepository = {
   },
 
   async getDrafts(userId: string): Promise<CandidateDraftRow[]> {
-    return getPool().query<CandidateDraftRow>(
+    return (await getPool()).query<CandidateDraftRow>(
       `SELECT * FROM candidate_drafts WHERE user_id = $1 ORDER BY step ASC`,
       [userId],
     );
   },
 
   async deleteDrafts(userId: string): Promise<void> {
-    await getPool().query(`DELETE FROM candidate_drafts WHERE user_id = $1`, [userId]);
+    await (await getPool()).query(`DELETE FROM candidate_drafts WHERE user_id = $1`, [userId]);
   },
 
   async listDocuments(profileId: string): Promise<CandidateDocumentRow[]> {
-    return getPool().query<CandidateDocumentRow>(
+    return (await getPool()).query<CandidateDocumentRow>(
       `SELECT * FROM candidate_documents WHERE candidate_profile_id = $1 ORDER BY created_at DESC`,
       [profileId],
     );
@@ -270,7 +270,7 @@ export const candidateProfilesRepository = {
     profileId: string; kind: string; storageKey: string; originalFilename: string | null;
     mimeType: string; sizeBytes: number; acl: string;
   }): Promise<CandidateDocumentRow> {
-    const rows = await getPool().query<CandidateDocumentRow>(
+    const rows = await (await getPool()).query<CandidateDocumentRow>(
       `INSERT INTO candidate_documents (candidate_profile_id, kind, storage_key, original_filename, mime_type, size_bytes, acl)
        VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
       [doc.profileId, doc.kind, doc.storageKey, doc.originalFilename, doc.mimeType, doc.sizeBytes, doc.acl],
@@ -279,14 +279,14 @@ export const candidateProfilesRepository = {
   },
 
   async deleteDocument(id: string, profileId: string): Promise<void> {
-    await getPool().query(
+    await (await getPool()).query(
       `DELETE FROM candidate_documents WHERE id = $1 AND candidate_profile_id = $2`,
       [id, profileId],
     );
   },
 
   async listVideos(profileId: string): Promise<CandidateVideoRow[]> {
-    return getPool().query<CandidateVideoRow>(
+    return (await getPool()).query<CandidateVideoRow>(
       `SELECT * FROM candidate_videos WHERE candidate_profile_id = $1 ORDER BY created_at DESC`,
       [profileId],
     );
@@ -296,7 +296,7 @@ export const candidateProfilesRepository = {
     profileId: string; kind: string; storageKey: string; language: string;
     durationSeconds: number | null; sizeBytes: number;
   }): Promise<CandidateVideoRow> {
-    const rows = await getPool().query<CandidateVideoRow>(
+    const rows = await (await getPool()).query<CandidateVideoRow>(
       `INSERT INTO candidate_videos (candidate_profile_id, kind, storage_key, language, duration_seconds, size_bytes)
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
       [video.profileId, video.kind, video.storageKey, video.language, video.durationSeconds, video.sizeBytes],
@@ -305,29 +305,29 @@ export const candidateProfilesRepository = {
   },
 
   async deleteVideo(id: string, profileId: string): Promise<void> {
-    await getPool().query(
+    await (await getPool()).query(
       `DELETE FROM candidate_videos WHERE id = $1 AND candidate_profile_id = $2`,
       [id, profileId],
     );
   },
 
   async listIndustries(): Promise<IndustryRow[]> {
-    return getPool().query<IndustryRow>(`SELECT * FROM industries ORDER BY name ASC`);
+    return (await getPool()).query<IndustryRow>(`SELECT * FROM industries ORDER BY name ASC`);
   },
 
   async listOccupationsByIndustry(industryId: string): Promise<OccupationRow[]> {
-    return getPool().query<OccupationRow>(
+    return (await getPool()).query<OccupationRow>(
       `SELECT * FROM occupations WHERE industry_id = $1 ORDER BY name ASC`,
       [industryId],
     );
   },
 
   async listAllOccupations(): Promise<OccupationRow[]> {
-    return getPool().query<OccupationRow>(`SELECT * FROM occupations ORDER BY name ASC`);
+    return (await getPool()).query<OccupationRow>(`SELECT * FROM occupations ORDER BY name ASC`);
   },
 
   async countShortlisted(candidateId: string): Promise<number> {
-    const rows = await getPool().query<{ count: bigint }>(
+    const rows = await (await getPool()).query<{ count: bigint }>(
       `SELECT count(DISTINCT employer_id) FROM saved_candidates WHERE candidate_id = $1`,
       [candidateId],
     );
@@ -335,7 +335,7 @@ export const candidateProfilesRepository = {
   },
 
   async listForAdmin(limit: number, offset: number): Promise<AdminCandidateListRow[]> {
-    return getPool().query<AdminCandidateListRow>(
+    return (await getPool()).query<AdminCandidateListRow>(
       `SELECT u.id, u.clerk_user_id, u.email, u.status, u.created_at,
               cp.name, cp.headline, cp.verification_status, cp.profile_completion
        FROM users u
@@ -349,7 +349,7 @@ export const candidateProfilesRepository = {
   },
 
   async countForAdmin(search: string, verificationStatus: string, status: string): Promise<number> {
-    const rows = await getPool().query<{ count: bigint }>(
+    const rows = await (await getPool()).query<{ count: bigint }>(
       `SELECT count(*)::bigint
        FROM users u
        JOIN user_roles ur ON ur.user_id = u.id
@@ -364,7 +364,7 @@ export const candidateProfilesRepository = {
   },
 
   async getDetailForAdmin(id: string): Promise<AdminCandidateDetailRow | null> {
-    const rows = await getPool().query<AdminCandidateDetailRow>(
+    const rows = await (await getPool()).query<AdminCandidateDetailRow>(
       `SELECT u.id, u.clerk_user_id, u.email, u.status, u.created_at,
               cp.id AS profile_id, cp.name, cp.headline, cp.bio, cp.verification_status,
               cp.profile_completion, cp.profile_status, cp.county_id, cp.phone

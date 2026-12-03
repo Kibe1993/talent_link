@@ -18,7 +18,7 @@ export interface MessageWithPartiesRow extends MessageRow {
 
 async function query<T>(tx: TransactionClient | null, text: string, params: unknown[]): Promise<QueryResult<T>> {
   if (tx) return tx.query<T>(text, params);
-  return getPool().query<T>(text, params);
+  return (await getPool()).query<T>(text, params);
 }
 
 export const messagesRepository = {
@@ -33,7 +33,7 @@ export const messagesRepository = {
   },
 
   async listForCandidate(candidateId: string, unreadOnly: boolean): Promise<MessageWithPartiesRow[]> {
-    return getPool().query<MessageWithPartiesRow>(
+    return (await getPool()).query<MessageWithPartiesRow>(
       `SELECT m.*, cp.name AS candidate_name, ep.organization AS employer_name
        FROM messages m
        JOIN candidate_profiles cp ON m.candidate_id = cp.id
@@ -45,7 +45,7 @@ export const messagesRepository = {
   },
 
   async listForEmployer(employerId: string, unreadOnly: boolean): Promise<MessageWithPartiesRow[]> {
-    return getPool().query<MessageWithPartiesRow>(
+    return (await getPool()).query<MessageWithPartiesRow>(
       `SELECT m.*, cp.name AS candidate_name, ep.organization AS employer_name
        FROM messages m
        JOIN candidate_profiles cp ON m.candidate_id = cp.id
@@ -57,7 +57,7 @@ export const messagesRepository = {
   },
 
   async countUnreadForCandidate(candidateId: string): Promise<number> {
-    const rows = await getPool().query<{ count: bigint }>(
+    const rows = await (await getPool()).query<{ count: bigint }>(
       `SELECT count(*) FROM messages WHERE candidate_id = $1 AND sender_role = 'employer' AND read = false`,
       [candidateId],
     );
@@ -65,7 +65,7 @@ export const messagesRepository = {
   },
 
   async countUnreadForEmployer(employerId: string): Promise<number> {
-    const rows = await getPool().query<{ count: bigint }>(
+    const rows = await (await getPool()).query<{ count: bigint }>(
       `SELECT count(*) FROM messages WHERE employer_id = $1 AND sender_role = 'candidate' AND read = false`,
       [employerId],
     );
@@ -73,7 +73,7 @@ export const messagesRepository = {
   },
 
   async getById(id: string): Promise<MessageRow | null> {
-    const rows = await getPool().query<MessageRow>(`SELECT * FROM messages WHERE id = $1`, [id]);
+    const rows = await (await getPool()).query<MessageRow>(`SELECT * FROM messages WHERE id = $1`, [id]);
     return rows[0] ?? null;
   },
 
@@ -82,7 +82,7 @@ export const messagesRepository = {
   },
 
   async checkCandidateUnlocked(employerId: string, candidateId: string): Promise<boolean> {
-    const rows = await getPool().query<{ "?column?": number }>(
+    const rows = await (await getPool()).query<{ "?column?": number }>(
       `SELECT 1 FROM unlocked_contacts WHERE employer_id = $1 AND candidate_id = $2`,
       [employerId, candidateId],
     );

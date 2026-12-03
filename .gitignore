@@ -3,7 +3,6 @@
 .env.*
 !.env.example
 apps/web/.env.local
-apps/api/.env
 
 # Dependencies and build output
 node_modules/
@@ -12,11 +11,6 @@ out/
 dist/
 coverage/
 tmp/
-
-# Go
-bin/
-*.exe
-*.test
 
 # Local marketplace records and uploads
 apps/web/data/store.json
@@ -28,3 +22,4 @@ Thumbs.db
 *.log
 .idea/
 .vscode/
+.neon

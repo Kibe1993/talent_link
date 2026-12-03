@@ -1,3 +1,4 @@
+
 import { apiUrl, readProblem } from "@/lib/api";
 import type {
   AdminActivityEntry,
@@ -26,8 +27,28 @@ export class AdminApiError extends Error {
   }
 }
 
+function getBaseUrl(): string {
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
+  if (process.env.NEXT_PUBLIC_VERCEL_URL) return process.env.NEXT_PUBLIC_VERCEL_URL;
+  return `http://localhost:${process.env.PORT ?? 3000}`;
+}
+
+function snakeToCamel(obj: unknown): unknown {
+  if (Array.isArray(obj)) return obj.map(snakeToCamel);
+  if (obj !== null && typeof obj === "object") {
+    const result: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(obj as Record<string, unknown>)) {
+      const camelKey = key.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase());
+      result[camelKey] = snakeToCamel(value);
+    }
+    return result;
+  }
+  return obj;
+}
+
 async function adminFetch<T>(token: string, path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(apiUrl(path), {
+  const url = `${getBaseUrl()}${apiUrl(path)}`;
+  const response = await fetch(url, {
     ...init,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -47,7 +68,8 @@ async function adminFetch<T>(token: string, path: string, init?: RequestInit): P
   if (response.status === 204) {
     return undefined as T;
   }
-  return response.json() as Promise<T>;
+  const data = await response.json();
+  return snakeToCamel(data) as T;
 }
 
 async function adminMutate<T>(token: string, path: string, method: string, body?: unknown): Promise<T> {
@@ -76,7 +98,12 @@ export async function fetchAdminCandidates(
   if (params.page) query.set("page", String(params.page));
   if (params.pageSize) query.set("pageSize", String(params.pageSize));
   const qs = query.toString();
-  return adminFetch<PaginationEnvelope<AdminCandidateListItem>>(token, `/v1/admin/candidates${qs ? "?" + qs : ""}`);
+  const result = await adminFetch<PaginationEnvelope<AdminCandidateListItem>>(token, `/v1/admin/candidates${qs ? "?" + qs : ""}`);
+  for (const item of result.items) {
+    if (!("fullName" in item) && "name" in item) (item as Record<string, unknown>).fullName = (item as Record<string, unknown>).name;
+    if (!("accountStatus" in item) && "status" in item) (item as Record<string, unknown>).accountStatus = (item as Record<string, unknown>).status;
+  }
+  return result;
 }
 
 export async function fetchAdminCandidateDetail(token: string, id: string): Promise<AdminCandidateDetail> {
@@ -93,7 +120,11 @@ export async function fetchAdminEmployers(
   if (params.page) query.set("page", String(params.page));
   if (params.pageSize) query.set("pageSize", String(params.pageSize));
   const qs = query.toString();
-  return adminFetch<PaginationEnvelope<AdminEmployerListItem>>(token, `/v1/admin/employers${qs ? "?" + qs : ""}`);
+  const result = await adminFetch<PaginationEnvelope<AdminEmployerListItem>>(token, `/v1/admin/employers${qs ? "?" + qs : ""}`);
+  for (const item of result.items) {
+    if (!("accountStatus" in item) && "status" in item) (item as Record<string, unknown>).accountStatus = (item as Record<string, unknown>).status;
+  }
+  return result;
 }
 
 export async function fetchAdminEmployerDetail(token: string, id: string): Promise<AdminEmployerDetail> {

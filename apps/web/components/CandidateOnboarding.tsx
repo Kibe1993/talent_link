@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { useActionState } from "react";
+import { useState, useTransition, useRef } from "react";
 import { completeCandidateOnboarding, saveCandidateDraft, type ActionState } from "@/lib/marketplace/actions";
 import { categories, counties, fieldsFor, qualifications, rateLabels } from "@/lib/marketplace/catalog";
 import { emptyCandidateDetails } from "@/lib/marketplace/onboarding";
@@ -45,12 +44,14 @@ export function CandidateOnboarding({
   bio?: string;
   years?: number;
 }) {
-  const [state, action, pending] = useActionState(completeCandidateOnboarding, initial);
+  const [state, setState] = useState<ActionState>({ error: "" });
+  const [pending, startTransition] = useTransition();
   const [step, setStep] = useState(0);
   const [details, setDetails] = useState<CandidateDetails>(draft ?? emptyCandidateDetails());
   const [skill, setSkill] = useState("");
   const [notice, setNotice] = useState("");
   const [category, setCategory] = useState<string>(categories[0].id);
+  const formRef = useRef<HTMLFormElement>(null);
 
   const stepperSteps: Step[] = stepLabels.map((label, index) => {
     const status: StepStatus = index < step ? "complete" : index === step ? "current" : "upcoming";
@@ -92,8 +93,23 @@ export function CandidateOnboarding({
     setNotice("");
   }
 
+  function handlePublish() {
+    if (!formRef.current) return;
+    const formData = new FormData(formRef.current);
+    startTransition(async () => {
+      const result = await completeCandidateOnboarding(state, formData);
+      if (result.error) {
+        setState(result);
+      }
+    });
+  }
+
   return (
-    <form className={styles.wrap} action={action}>
+    <form
+      ref={formRef}
+      className={styles.wrap}
+      onSubmit={(e) => e.preventDefault()}
+    >
       <input type="hidden" name="details" value={JSON.stringify(details)} />
       <Stepper steps={stepperSteps} current={step} />
       {state.error ? <p className={styles.error}>{state.error}</p> : null}
@@ -106,7 +122,7 @@ export function CandidateOnboarding({
         {step === 4 ? <DocumentsStep /> : null}
         {step === 5 ? <VideoStep /> : null}
         {step === 6 ? <SocialStep details={details} patch={patch} /> : null}
-        {step === 7 ? <ReviewStep details={details} name={name} headline={headline} goTo={goTo} pending={pending} /> : null}
+        {step === 7 ? <ReviewStep details={details} name={name} headline={headline} goTo={goTo} pending={pending} onPublish={handlePublish} /> : null}
       </div>
       {step < 7 ? (
         <div className={styles.actions}>
@@ -301,12 +317,13 @@ function SocialStep({ details, patch }: {
   );
 }
 
-function ReviewStep({ details, name, headline, goTo, pending }: {
+function ReviewStep({ details, name, headline, goTo, pending, onPublish }: {
   details: CandidateDetails;
   name: string;
   headline: string;
   goTo: (step: number) => void;
   pending: boolean;
+  onPublish: () => void;
 }) {
   return (
     <>
@@ -351,7 +368,7 @@ function ReviewStep({ details, name, headline, goTo, pending }: {
       </div>
       <div className={styles.publishSection}>
         <p className={styles.notice}>Publishing makes your profile visible to employers searching for talent. You can hide it at any time from your dashboard.</p>
-        <button type="submit" className={styles.publishButton} disabled={pending}>{pending ? "Publishing..." : "Publish profile"}</button>
+        <button type="button" className={styles.publishButton} disabled={pending} onClick={onPublish}>{pending ? "Publishing..." : "Publish profile"}</button>
       </div>
     </>
   );

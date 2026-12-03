@@ -1,7 +1,7 @@
 /**
  * T5.5 — Tier enforcement bypass E2E tests.
  *
- * Requires: Playwright + TEST_DATABASE_URL + MARKETPLACE_SOURCE=api
+ * Requires: Playwright + TEST_DATABASE_URL
  *
  * Verifies tier restrictions cannot be bypassed by direct API calls.
  *

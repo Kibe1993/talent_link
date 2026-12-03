@@ -49,7 +49,7 @@ describe("GET /v1/counties — contract", () => {
 
   beforeEach(() => {
     pool = createFakePool();
-    mocks.getPool.mockReturnValue(pool);
+    mocks.getPool.mockResolvedValue(pool);
   });
 
   afterEach(() => vi.clearAllMocks());
@@ -80,7 +80,7 @@ describe("GET /v1/packages — contract", () => {
 
   beforeEach(() => {
     pool = createFakePool();
-    mocks.getPool.mockReturnValue(pool);
+    mocks.getPool.mockResolvedValue(pool);
   });
 
   afterEach(() => vi.clearAllMocks());

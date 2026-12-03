@@ -1,7 +1,7 @@
 /**
  * T5.3 — Unlock and message flow E2E test.
  *
- * Requires: Playwright + TEST_DATABASE_URL + MARKETPLACE_SOURCE=api
+ * Requires: Playwright + TEST_DATABASE_URL
  *
  * Steps:
  * 1. Seed an employer with a Bronze entitlement (5 unlocks)

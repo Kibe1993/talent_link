@@ -1,7 +1,7 @@
 /**
  * T5.6 — Responsive UI tests for new pages.
  *
- * Requires: Playwright + TEST_DATABASE_URL + MARKETPLACE_SOURCE=api
+ * Requires: Playwright + TEST_DATABASE_URL
  *
  * Tests all new and modified pages at 360/640/768/1024/1280px:
  * - /candidate/dashboard (with messages indicator)

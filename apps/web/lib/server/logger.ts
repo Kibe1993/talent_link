@@ -10,6 +10,7 @@ const SECRET_KEYS = new Set([
   "PAYPAL_CLIENT_SECRET",
   "MPESA_CONSUMER_SECRET",
   "MPESA_PASSKEY",
+  "MPESA_WEBHOOK_SECRET",
   "SESSION_SECRET",
 ]);
 
@@ -26,6 +27,8 @@ const ALLOWED_CONTEXT_KEYS = new Set([
   "messageId",
   "svixId",
   "eventType",
+  "checkoutRequestId",
+  "approved",
   "err",
   "status",
   "reason",
@@ -45,6 +48,10 @@ const ALLOWED_CONTEXT_KEYS = new Set([
   "period",
   "resultCount",
   "viewerRole",
+  "failureCategory",
+  "operatorHint",
+  "runtime",
+  "hostPresent",
 ]);
 
 function redact(context: LogContext): LogContext {

@@ -18,30 +18,30 @@ export interface PackageRow {
 
 async function query<T>(tx: TransactionClient | null, text: string, params: unknown[]): Promise<QueryResult<T>> {
   if (tx) return tx.query<T>(text, params);
-  return getPool().query<T>(text, params);
+  return (await getPool()).query<T>(text, params);
 }
 
 export const packagesRepository = {
   async findById(id: string): Promise<PackageRow | null> {
-    const rows = await getPool().query<PackageRow>(`SELECT * FROM packages WHERE id = $1`, [id]);
+    const rows = await (await getPool()).query<PackageRow>(`SELECT * FROM packages WHERE id = $1`, [id]);
     return rows[0] ?? null;
   },
 
   async listActive(): Promise<PackageRow[]> {
-    return getPool().query<PackageRow>(
+    return (await getPool()).query<PackageRow>(
       `SELECT * FROM packages WHERE active = true ORDER BY package_type, price_cents`,
     );
   },
 
   async listByType(packageType: string): Promise<PackageRow[]> {
-    return getPool().query<PackageRow>(
+    return (await getPool()).query<PackageRow>(
       `SELECT * FROM packages WHERE package_type = $1 AND active = true ORDER BY price_cents`,
       [packageType],
     );
   },
 
   async listAll(): Promise<PackageRow[]> {
-    return getPool().query<PackageRow>(
+    return (await getPool()).query<PackageRow>(
       `SELECT id, name, description, price_cents, currency, access_duration_days,
               contact_unlock_limit, permitted_features, package_type, active, created_at, updated_at
        FROM packages WHERE deleted_at IS NULL ORDER BY created_at ASC`,
@@ -81,7 +81,7 @@ export const packagesRepository = {
   },
 
   async countActiveEntitlements(packageId: string): Promise<number> {
-    const rows = await getPool().query<{ count: bigint }>(
+    const rows = await (await getPool()).query<{ count: bigint }>(
       `SELECT count(*)::bigint FROM entitlements WHERE package_id = $1 AND status = 'active'`,
       [packageId],
     );

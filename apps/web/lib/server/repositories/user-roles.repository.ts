@@ -6,12 +6,12 @@ export interface RoleRow {
 
 async function query<T>(tx: TransactionClient | null, text: string, params: unknown[]): Promise<QueryResult<T>> {
   if (tx) return tx.query<T>(text, params);
-  return getPool().query<T>(text, params);
+  return (await getPool()).query<T>(text, params);
 }
 
 export const userRolesRepository = {
   async findByUserId(userId: string): Promise<string[]> {
-    const rows = await getPool().query<RoleRow>(
+    const rows = await (await getPool()).query<RoleRow>(
       `SELECT role FROM user_roles WHERE user_id = $1 ORDER BY role`,
       [userId],
     );

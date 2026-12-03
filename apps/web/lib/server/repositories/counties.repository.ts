@@ -9,7 +9,7 @@ export interface CountyRow {
 
 export const countiesRepository = {
   async listAll(): Promise<CountyRow[]> {
-    return getPool().query<CountyRow>(
+    return (await getPool()).query<CountyRow>(
       `SELECT id, code, name FROM counties ORDER BY name`,
     );
   },

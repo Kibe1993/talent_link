@@ -17,7 +17,7 @@ function formatCurrency(cents: number): string {
 }
 
 function ActivityFeed({ items }: { items: AdminActivityEntry[] }) {
-  if (items.length === 0) {
+  if (!items || items.length === 0) {
     return <EmptyState title="No recent activity" description="Admin actions will appear here." />;
   }
   return (
@@ -48,7 +48,7 @@ async function AdminContent() {
     return <AdminErrorState message="Authentication required." />;
   }
 
-  let stats: { totalCandidates: number; totalEmployers: number; pendingVerifications: number; activePackages: number; revenueCents: number } | null = null;
+  let stats: Record<string, unknown> | null = null;
   let activity: AdminActivityEntry[] = [];
   let error: string | null = null;
 
@@ -57,8 +57,8 @@ async function AdminContent() {
       fetchAdminStats(token),
       fetchAdminActivity(token),
     ]);
-    stats = statsResult;
-    activity = activityResult.items;
+    stats = statsResult as unknown as Record<string, unknown>;
+    activity = Array.isArray(activityResult) ? (activityResult as AdminActivityEntry[]) : ((activityResult as { items?: AdminActivityEntry[] })?.items) ?? [];
   } catch (err) {
     error = err instanceof AdminApiError ? err.message : "Could not load dashboard data.";
   }
@@ -67,14 +67,20 @@ async function AdminContent() {
     return <AdminErrorState message={error} retryHref="/admin" />;
   }
 
+  const totalCandidates = Number(stats?.candidates ?? 0);
+  const totalEmployers = Number(stats?.employers ?? 0);
+  const pendingVerifications = Number(stats?.pendingVerifications ?? 0);
+  const revenue = stats?.revenue as Record<string, unknown> | null | undefined;
+  const revenueCents = Number(revenue?.totalRevenueCents ?? 0);
+
   return (
     <div className={styles.main}>
       <AdminPageHeader eyebrow="TALENT LINK / ADMINISTRATION" title="Platform overview" lead="Monitor marketplace activity and manage platform operations." />
       <div className={styles.stats}>
-        <StatTile icon={<Users size={20} aria-hidden="true" />} label="Candidates" value={stats?.totalCandidates ?? 0} />
-        <StatTile icon={<Building2 size={20} aria-hidden="true" />} label="Employers" value={stats?.totalEmployers ?? 0} />
-        <StatTile icon={<FileCheck size={20} aria-hidden="true" />} label="Pending verifications" value={stats?.pendingVerifications ?? 0} />
-        <StatTile icon={<CreditCard size={20} aria-hidden="true" />} label="Revenue" value={stats ? formatCurrency(stats.revenueCents) : "KES 0"} />
+        <StatTile icon={<Users size={20} aria-hidden="true" />} label="Candidates" value={totalCandidates} />
+        <StatTile icon={<Building2 size={20} aria-hidden="true" />} label="Employers" value={totalEmployers} />
+        <StatTile icon={<FileCheck size={20} aria-hidden="true" />} label="Pending verifications" value={pendingVerifications} />
+        <StatTile icon={<CreditCard size={20} aria-hidden="true" />} label="Revenue" value={formatCurrency(revenueCents)} />
       </div>
       <div className={styles.section}>
         <h2 className={styles.heading}>Recent activity</h2>

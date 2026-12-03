@@ -82,6 +82,17 @@ describe("profile privacy", () => {
     expect(presentProfile(sample(), viewer({ role: "candidate", subscribed: true })).phone).toBeNull();
     expect(presentProfile(sample(), employer).resumeUrl).toBe("/media/resumes/amina-hassan");
   });
+
+  it("reveals full profile to an admin regardless of subscription", () => {
+    const admin = viewer({ id: "admin-user", role: "candidate", subscribed: false, isAdmin: true });
+    expect(canRevealPrivate(admin, "seed-amina")).toBe(true);
+    const view = presentProfile(sample(), admin);
+    expect(view.locked).toBe(false);
+    expect(view.phone).toBe("+254712000101");
+    expect(view.email).toBe("amina.hassan@example.co.ke");
+    expect(view.bio).toBe("Private background that mentions a referee.");
+    expect(view.resumeUrl).toBe("/media/resumes/amina-hassan");
+  });
 });
 
 describe("search", () => {

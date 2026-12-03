@@ -15,6 +15,9 @@ import type {
   EmployerTrendsApiResponse,
   MeApiResponse,
 } from "./api-client";
+import { employersService, type TrendPeriod } from "@/lib/server/services/employers.service";
+import { candidatesService } from "@/lib/server/services/candidates.service";
+import { ErrValidation } from "@/lib/server/errors";
 
 async function readRouteBestEffort(): Promise<string> {
   try {
@@ -105,12 +108,25 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
             : "metadata_absent";
         try { console.warn("viewer.admin.fallback", { reason, clerkUserId: userId }); } catch {}
         try {
-          const { serverApiClient } = await import("./api-client");
-          const client = await serverApiClient();
-          const { data } = await client.get<MeApiResponse>("/v1/me");
-          isAdmin = Array.isArray(data.roles) && data.roles.includes("admin");
+          const { buildPrincipal } = await import("@/lib/server/auth/principal");
+          const principal = await buildPrincipal();
+          isAdmin = principal.roles.includes("admin");
           adminSource = "api_roles";
-        } catch {
+        } catch (err) {
+          if (
+            err !== null &&
+            typeof err === "object" &&
+            "code" in err &&
+            (err as { code: unknown }).code === "database_unavailable"
+          ) {
+            const failureCategory =
+              "failureCategory" in err
+                ? (err as { failureCategory: unknown }).failureCategory
+                : undefined;
+            try {
+              console.warn("viewer.admin.db_unavailable", { clerkUserId: userId, failureCategory });
+            } catch {}
+          }
           isAdmin = false;
           adminSource = "default_false";
         }
@@ -162,32 +178,96 @@ export async function listTestimonies() {
 export async function listJobs() {
   return marketplace.jobs();
 }
-export async function candidateDashboardAggregate(_viewer: Viewer): Promise<CandidateDashboardApiResponse> {
-  const { serverApiClient } = await import("./api-client");
-  const client = await serverApiClient();
-  const { data } = await client.get<CandidateDashboardApiResponse>("/v1/candidates/dashboard");
-  return data;
+export async function candidateDashboardAggregate(viewer: Viewer): Promise<CandidateDashboardApiResponse> {
+  const dashboard = await candidatesService.getDashboard(viewer.id);
+  return dashboard as unknown as CandidateDashboardApiResponse;
 }
 
-export async function employerDashboardAggregate(_viewer: Viewer): Promise<EmployerDashboardApiResponse> {
-  const { serverApiClient } = await import("./api-client");
-  const client = await serverApiClient();
-  const { data } = await client.get<EmployerDashboardApiResponse>("/v1/employers/dashboard");
-  return data;
+interface EntitlementRow {
+  unlocks_used?: number;
+  unlock_limit?: number;
+  expires_at?: Date | null;
+  tier?: string;
 }
 
-export async function employerAnalyticsAggregate(_viewer: Viewer): Promise<EmployerAnalyticsApiResponse> {
-  const { serverApiClient } = await import("./api-client");
-  const client = await serverApiClient();
-  const { data } = await client.get<EmployerAnalyticsApiResponse>("/v1/employers/analytics");
-  return data;
+function daysRemainingFrom(expiresAt: Date | null | undefined): number {
+  if (!expiresAt) return 0;
+  return Math.max(0, Math.ceil((expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000)));
 }
 
-export async function employerTrendsAggregate(_viewer: Viewer, period: string): Promise<EmployerTrendsApiResponse> {
-  const { serverApiClient } = await import("./api-client");
-  const client = await serverApiClient();
-  const { data } = await client.get<EmployerTrendsApiResponse>(`/v1/employers/analytics/trends`, {
-    params: { period },
-  });
-  return data;
+function unlocksRemainingFrom(used: number, limit: number): number | null {
+  if (limit === -1) return null;
+  return Math.max(0, limit - used);
+}
+
+function mapEntitlementSummary(e: EntitlementRow | null | undefined) {
+  if (!e || !e.tier) return null;
+  return {
+    tier: e.tier,
+    status: "active",
+    daysRemaining: daysRemainingFrom(e.expires_at),
+    unlocksUsed: e.unlocks_used ?? 0,
+    unlocksRemaining: unlocksRemainingFrom(e.unlocks_used ?? 0, e.unlock_limit ?? 0),
+  };
+}
+
+function mapAccessUsage(e: EntitlementRow | null | undefined) {
+  if (!e || !e.tier) return null;
+  return {
+    tier: e.tier,
+    daysRemaining: daysRemainingFrom(e.expires_at),
+    unlocksUsed: e.unlocks_used ?? 0,
+    unlocksRemaining: unlocksRemainingFrom(e.unlocks_used ?? 0, e.unlock_limit ?? 0),
+  };
+}
+
+export async function employerDashboardAggregate(viewer: Viewer): Promise<EmployerDashboardApiResponse> {
+  const dashboard = await employersService.getDashboard(viewer.id) as {
+    stats?: { savedCount?: number; unlockedCount?: number; activeEntitlement?: EntitlementRow | null };
+  };
+  const stats = dashboard.stats;
+  return {
+    savedCandidatesCount: stats?.savedCount ?? 0,
+    unlockedContactsCount: stats?.unlockedCount ?? 0,
+    jobListingsCount: 0,
+    activeEntitlement: mapEntitlementSummary(stats?.activeEntitlement),
+    recentPayments: [],
+  };
+}
+
+export async function employerAnalyticsAggregate(viewer: Viewer): Promise<EmployerAnalyticsApiResponse> {
+  const analytics = await employersService.getAnalytics(viewer.id) as {
+    savedCount?: number;
+    unlockedCount?: number;
+    searchCount?: number;
+    distinctViewed?: number;
+    activeEntitlement?: EntitlementRow | null;
+  };
+  return {
+    overview: {
+      viewedProfiles: analytics.searchCount ?? 0,
+      shortlistedCandidates: analytics.savedCount ?? 0,
+      contactUnlocks: analytics.unlockedCount ?? 0,
+      distinctViewedCandidates: analytics.distinctViewed ?? 0,
+    },
+    accessUsage: mapAccessUsage(analytics.activeEntitlement),
+    recentPayments: [],
+  };
+}
+
+export async function employerTrendsAggregate(viewer: Viewer, period: string): Promise<EmployerTrendsApiResponse> {
+  const validPeriods: TrendPeriod[] = ["30d", "90d", "all"];
+  const resolved = (period ?? "30d") as TrendPeriod;
+  if (!validPeriods.includes(resolved)) {
+    throw ErrValidation;
+  }
+  const trends = await employersService.getTrends(viewer.id, resolved);
+  const toPoints = (rows: { day: Date; count: bigint }[]) =>
+    rows.map((r) => ({ date: r.day.toISOString(), count: Number(r.count) }));
+  return {
+    period: resolved,
+    searches: toPoints(trends.search),
+    saves: toPoints(trends.saves),
+    unlocks: toPoints(trends.unlocks),
+  };
 }

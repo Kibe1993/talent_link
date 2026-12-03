@@ -9,6 +9,9 @@
     "test:web": "npm run test --prefix apps/web",
     "build": "npm run build --prefix apps/web",
     "pipeline": "npm run test:web && npm run build",
-    "migrate": "node scripts/migrate.mjs"
-  }
+    "migrate": "node scripts/migrate.mjs",
+    "bootstrap-admin": "node scripts/bootstrap-admin.mjs"
+  },
+  "dependencies": {}
+
 }

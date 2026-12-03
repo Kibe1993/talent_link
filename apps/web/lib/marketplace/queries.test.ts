@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Viewer } from "./types";
 
-const { mockAuth, mockCurrentUser, mockServerApiClient, mockSyncClerk } = vi.hoisted(() => ({
+const { mockAuth, mockCurrentUser, mockBuildPrincipal, mockSyncClerk } = vi.hoisted(() => ({
   mockAuth: vi.fn(),
   mockCurrentUser: vi.fn(),
-  mockServerApiClient: vi.fn(),
+  mockBuildPrincipal: vi.fn(),
   mockSyncClerk: vi.fn(),
 }));
 
@@ -15,10 +15,9 @@ vi.mock("@clerk/nextjs/server", () => ({
   currentUser: mockCurrentUser,
 }));
 
-vi.mock("./api-client", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./api-client")>();
-  return { ...actual, serverApiClient: mockServerApiClient };
-});
+vi.mock("@/lib/server/auth/principal", () => ({
+  buildPrincipal: mockBuildPrincipal,
+}));
 
 vi.mock("./store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./store")>();
@@ -41,16 +40,10 @@ function mkViewer(partial: Partial<Viewer> & Pick<Viewer, "role" | "subscribed">
 }
 void mkViewer;
 
-const origSource = process.env.MARKETPLACE_SOURCE;
-const origApiUrl = process.env.MARKETPLACE_API_BASE_URL;
 const origClerkPub = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
 const origClerkSecret = process.env.CLERK_SECRET_KEY;
 
 afterEach(() => {
-  if (origSource === undefined) delete process.env.MARKETPLACE_SOURCE;
-  else process.env.MARKETPLACE_SOURCE = origSource;
-  if (origApiUrl === undefined) delete process.env.MARKETPLACE_API_BASE_URL;
-  else process.env.MARKETPLACE_API_BASE_URL = origApiUrl;
   if (origClerkPub === undefined) delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
   else process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = origClerkPub;
   if (origClerkSecret === undefined) delete process.env.CLERK_SECRET_KEY;
@@ -86,19 +79,13 @@ function setupClerkMocks(publicMetadata: Record<string, unknown> = {}) {
 
 describe("getViewer (api source)", () => {
   beforeEach(() => {
-    process.env.MARKETPLACE_SOURCE = "api";
-    process.env.MARKETPLACE_API_BASE_URL = "http://localhost:8080";
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = "pk_test_123";
     process.env.CLERK_SECRET_KEY = "sk_test_123";
     setupClerkMocks();
   });
 
   it("derives isAdmin=true when /v1/me roles include admin", async () => {
-    mockServerApiClient.mockResolvedValue({
-      get: vi.fn().mockResolvedValue({
-        data: { id: "user_1", clerkUserId: "user_1", email: "admin@example.com", status: "active", roles: ["admin"] },
-      }),
-    });
+    mockBuildPrincipal.mockResolvedValue({ userId: "user_1", clerkUserId: "user_1", email: "admin@example.com", roles: ["admin"] });
 
     const { getViewer } = await import("./queries");
     const viewer = await getViewer();
@@ -107,11 +94,7 @@ describe("getViewer (api source)", () => {
   });
 
   it("derives isAdmin=false when /v1/me roles do not include admin", async () => {
-    mockServerApiClient.mockResolvedValue({
-      get: vi.fn().mockResolvedValue({
-        data: { id: "user_1", clerkUserId: "user_1", email: "person@example.com", status: "active", roles: ["candidate"] },
-      }),
-    });
+    mockBuildPrincipal.mockResolvedValue({ userId: "user_1", clerkUserId: "user_1", email: "person@example.com", roles: ["candidate"] });
 
     const { getViewer } = await import("./queries");
     const viewer = await getViewer();
@@ -120,9 +103,7 @@ describe("getViewer (api source)", () => {
   });
 
   it("fails closed to isAdmin=false when /v1/me rejects", async () => {
-    mockServerApiClient.mockResolvedValue({
-      get: vi.fn().mockRejectedValue(new Error("network error")),
-    });
+    mockBuildPrincipal.mockRejectedValue(new Error("network error"));
 
     const { getViewer } = await import("./queries");
     const viewer = await getViewer();
@@ -131,13 +112,57 @@ describe("getViewer (api source)", () => {
   });
 });
 
+describe("getViewer (admin fallback db_unavailable logging)", () => {
+  let consoleWarnSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = "pk_test_123";
+    process.env.CLERK_SECRET_KEY = "sk_test_123";
+    setupClerkMocks();
+    consoleWarnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    consoleWarnSpy.mockRestore();
+  });
+
+  it("emits viewer.admin.db_unavailable with failureCategory when buildPrincipal throws database_unavailable", async () => {
+    const dbErr = Object.assign(new Error("The database could not be reached."), {
+      code: "database_unavailable",
+      failureCategory: "env_missing",
+    });
+    mockBuildPrincipal.mockRejectedValue(dbErr);
+
+    const { getViewer } = await import("./queries");
+    const viewer = await getViewer();
+    expect(viewer).not.toBeNull();
+    expect(viewer?.isAdmin).toBe(false);
+    const dbUnavailableCall = consoleWarnSpy.mock.calls.find(
+      (c: unknown[]) => c[0] === "viewer.admin.db_unavailable",
+    );
+    expect(dbUnavailableCall).toBeDefined();
+    expect((dbUnavailableCall?.[1] as { failureCategory: string }).failureCategory).toBe("env_missing");
+  });
+
+  it("does not emit viewer.admin.db_unavailable for non-db errors", async () => {
+    mockBuildPrincipal.mockRejectedValue(new Error("network error"));
+
+    const { getViewer } = await import("./queries");
+    const viewer = await getViewer();
+    expect(viewer).not.toBeNull();
+    expect(viewer?.isAdmin).toBe(false);
+    const dbUnavailableCall = consoleWarnSpy.mock.calls.find(
+      (c: unknown[]) => c[0] === "viewer.admin.db_unavailable",
+    );
+    expect(dbUnavailableCall).toBeUndefined();
+  });
+});
+
 describe("getViewer (clerk metadata primary)", () => {
   let consoleInfoSpy: ReturnType<typeof vi.spyOn>;
   let consoleWarnSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
-    process.env.MARKETPLACE_SOURCE = "api";
-    process.env.MARKETPLACE_API_BASE_URL = "http://localhost:8080";
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = "pk_test_123";
     process.env.CLERK_SECRET_KEY = "sk_test_123";
     consoleInfoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
@@ -151,60 +176,50 @@ describe("getViewer (clerk metadata primary)", () => {
 
   it("isAdmin=true from metadata adminRole=admin, skips /v1/me", async () => {
     setupClerkMocks({ adminRole: "admin" });
-    mockServerApiClient.mockResolvedValue({
-      get: vi.fn().mockResolvedValue({ data: { roles: ["candidate"] } }),
-    });
+    mockBuildPrincipal.mockResolvedValue({ userId: "user_1", clerkUserId: "user_1", email: "", roles: ["candidate"] });
 
     const { getViewer } = await import("./queries");
     const viewer = await getViewer();
     expect(viewer).not.toBeNull();
     expect(viewer?.isAdmin).toBe(true);
-    expect(mockServerApiClient).not.toHaveBeenCalled();
+    expect(mockBuildPrincipal).not.toHaveBeenCalled();
   });
 
   it("isAdmin=false from metadata adminRole=not_admin, skips /v1/me even if API would say admin", async () => {
     setupClerkMocks({ adminRole: "not_admin" });
-    mockServerApiClient.mockResolvedValue({
-      get: vi.fn().mockResolvedValue({ data: { roles: ["admin"] } }),
-    });
+    mockBuildPrincipal.mockResolvedValue({ userId: "user_1", clerkUserId: "user_1", email: "", roles: ["admin"] });
 
     const { getViewer } = await import("./queries");
     const viewer = await getViewer();
     expect(viewer).not.toBeNull();
     expect(viewer?.isAdmin).toBe(false);
-    expect(mockServerApiClient).not.toHaveBeenCalled();
+    expect(mockBuildPrincipal).not.toHaveBeenCalled();
   });
 
   it("falls back to /v1/me when metadata adminRole is malformed (number)", async () => {
     setupClerkMocks({ adminRole: 42 });
-    mockServerApiClient.mockResolvedValue({
-      get: vi.fn().mockResolvedValue({ data: { roles: ["admin"] } }),
-    });
+    mockBuildPrincipal.mockResolvedValue({ userId: "user_1", clerkUserId: "user_1", email: "", roles: ["admin"] });
 
     const { getViewer } = await import("./queries");
     const viewer = await getViewer();
     expect(viewer).not.toBeNull();
     expect(viewer?.isAdmin).toBe(true);
-    expect(mockServerApiClient).toHaveBeenCalled();
+    expect(mockBuildPrincipal).toHaveBeenCalled();
   });
 
   it("falls back to /v1/me when metadata adminRole is unknown string", async () => {
     setupClerkMocks({ adminRole: "superuser" });
-    mockServerApiClient.mockResolvedValue({
-      get: vi.fn().mockResolvedValue({ data: { roles: ["candidate"] } }),
-    });
+    mockBuildPrincipal.mockResolvedValue({ userId: "user_1", clerkUserId: "user_1", email: "", roles: ["candidate"] });
 
     const { getViewer } = await import("./queries");
     const viewer = await getViewer();
     expect(viewer?.isAdmin).toBe(false);
-    expect(mockServerApiClient).toHaveBeenCalled();
+    expect(mockBuildPrincipal).toHaveBeenCalled();
   });
 
   it("emits viewer.admin.resolved with source=clerk_metadata on primary path", async () => {
     setupClerkMocks({ adminRole: "admin" });
-    mockServerApiClient.mockResolvedValue({
-      get: vi.fn().mockResolvedValue({ data: { roles: [] } }),
-    });
+    mockBuildPrincipal.mockResolvedValue({ userId: "user_1", clerkUserId: "user_1", email: "", roles: [] });
 
     const { getViewer } = await import("./queries");
     await getViewer();
@@ -215,9 +230,7 @@ describe("getViewer (clerk metadata primary)", () => {
 
   it("emits viewer.admin.fallback with reason=metadata_absent on fallback path", async () => {
     setupClerkMocks({});
-    mockServerApiClient.mockResolvedValue({
-      get: vi.fn().mockResolvedValue({ data: { roles: ["admin"] } }),
-    });
+    mockBuildPrincipal.mockResolvedValue({ userId: "user_1", clerkUserId: "user_1", email: "", roles: ["admin"] });
 
     const { getViewer } = await import("./queries");
     await getViewer();
@@ -229,18 +242,14 @@ describe("getViewer (clerk metadata primary)", () => {
 
 describe("getViewer (json source)", () => {
   beforeEach(() => {
-    process.env.MARKETPLACE_SOURCE = "json";
+
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = "pk_test_123";
     process.env.CLERK_SECRET_KEY = "sk_test_123";
     setupClerkMocks();
   });
 
   it("still calls /v1/me for admin role check and derives isAdmin", async () => {
-    mockServerApiClient.mockResolvedValue({
-      get: vi.fn().mockResolvedValue({
-        data: { id: "user_1", clerkUserId: "user_1", email: "person@example.com", status: "active", roles: ["candidate"] },
-      }),
-    });
+    mockBuildPrincipal.mockResolvedValue({ userId: "user_1", clerkUserId: "user_1", email: "person@example.com", roles: ["candidate"] });
 
     const { getViewer } = await import("./queries");
     const viewer = await getViewer();
@@ -249,11 +258,7 @@ describe("getViewer (json source)", () => {
   });
 
   it("derives isAdmin=true from /v1/me even in json mode", async () => {
-    mockServerApiClient.mockResolvedValue({
-      get: vi.fn().mockResolvedValue({
-        data: { id: "user_1", clerkUserId: "user_1", email: "admin@example.com", status: "active", roles: ["admin"] },
-      }),
-    });
+    mockBuildPrincipal.mockResolvedValue({ userId: "user_1", clerkUserId: "user_1", email: "admin@example.com", roles: ["admin"] });
 
     const { getViewer } = await import("./queries");
     const viewer = await getViewer();
@@ -265,8 +270,6 @@ describe("getViewer (fail-closed on Clerk throw)", () => {
   let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
-    process.env.MARKETPLACE_SOURCE = "api";
-    process.env.MARKETPLACE_API_BASE_URL = "http://localhost:8080";
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = "pk_test_123";
     process.env.CLERK_SECRET_KEY = "sk_test_123";
     setupClerkMocks();

@@ -1,7 +1,7 @@
 /**
  * T5.2 — Employer analytics with real trends E2E test.
  *
- * Requires: Playwright + TEST_DATABASE_URL + MARKETPLACE_SOURCE=api
+ * Requires: Playwright + TEST_DATABASE_URL
  *
  * Steps:
  * 1. Seed an employer with an active Bronze entitlement

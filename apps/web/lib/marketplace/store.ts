@@ -276,12 +276,9 @@ export function openMarketplace(root: string) {
           };
           db.users.push(user);
           await persist(root, db);
-        } else if (user.clerkId !== input.clerkId || user.email !== email || (input.name.trim() && user.name !== input.name.trim())) {
+        } else if (user.clerkId !== input.clerkId || user.email !== email) {
           user.clerkId = input.clerkId;
           user.email = email;
-          if (input.name.trim()) {
-            user.name = input.name.trim();
-          }
           await persist(root, db);
         }
         return toViewer(user, db);

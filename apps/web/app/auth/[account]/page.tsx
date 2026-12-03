@@ -3,9 +3,10 @@ import { notFound, redirect } from "next/navigation";
 import { RegisterForm } from "@/components/RegisterForm";
 import { SignInForm } from "@/components/SignInForm";
 import shell from "@/components/shell.module.css";
-import { isAccount } from "@/lib/marketplace/accounts";
+import { dashboardPath, isAccount } from "@/lib/marketplace/accounts";
 import { clerkConfigured } from "@/lib/config";
 import { getViewer } from "@/lib/marketplace/queries";
+import { marketplace } from "@/lib/marketplace/store";
 import styles from "./auth.module.css";
 
 export default async function AuthAccountPage({ params }: { params: Promise<{ account: string }> }) {
@@ -15,6 +16,10 @@ export default async function AuthAccountPage({ params }: { params: Promise<{ ac
   }
   const viewer = await getViewer();
   if (viewer) {
+    if (viewer.memberships.includes(account)) {
+      await marketplace.resolveAccount(viewer.id, account);
+      redirect(dashboardPath(account));
+    }
     redirect(`/auth/${account}/continue`);
   }
   const title = account === "employer" ? "Register as an employer" : "Create your candidate account";

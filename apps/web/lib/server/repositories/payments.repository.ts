@@ -47,7 +47,7 @@ export interface ScreeningPaymentRow {
 
 async function query<T>(tx: TransactionClient | null, text: string, params: unknown[]): Promise<QueryResult<T>> {
   if (tx) return tx.query<T>(text, params);
-  return getPool().query<T>(text, params);
+  return (await getPool()).query<T>(text, params);
 }
 
 export const paymentsRepository = {
@@ -64,12 +64,12 @@ export const paymentsRepository = {
   },
 
   async findById(id: string): Promise<PaymentRow | null> {
-    const rows = await getPool().query<PaymentRow>(`SELECT * FROM payments WHERE id = $1`, [id]);
+    const rows = await (await getPool()).query<PaymentRow>(`SELECT * FROM payments WHERE id = $1`, [id]);
     return rows[0] ?? null;
   },
 
   async findByProviderRef(providerRef: string): Promise<PaymentRow | null> {
-    const rows = await getPool().query<PaymentRow>(`SELECT * FROM payments WHERE provider_ref = $1`, [providerRef]);
+    const rows = await (await getPool()).query<PaymentRow>(`SELECT * FROM payments WHERE provider_ref = $1`, [providerRef]);
     return rows[0] ?? null;
   },
 
@@ -82,7 +82,7 @@ export const paymentsRepository = {
   },
 
   async findByEmployer(employerId: string): Promise<EmployerPaymentRow[]> {
-    return getPool().query<EmployerPaymentRow>(
+    return (await getPool()).query<EmployerPaymentRow>(
       `SELECT p.*, pkg.name AS package_name
        FROM payments p JOIN packages pkg ON p.package_id = pkg.id
        WHERE p.employer_id = $1 ORDER BY p.created_at DESC`,
@@ -91,7 +91,7 @@ export const paymentsRepository = {
   },
 
   async listForAdmin(status: string, limit: number, offset: number): Promise<AdminPaymentRow[]> {
-    return getPool().query<AdminPaymentRow>(
+    return (await getPool()).query<AdminPaymentRow>(
       `SELECT p.id, p.employer_id, p.package_id, p.provider, p.provider_ref, p.status,
               p.amount_cents, p.currency, p.paid_at, p.created_at, p.updated_at,
               ep.organization, pkg.name AS package_name
@@ -105,7 +105,7 @@ export const paymentsRepository = {
   },
 
   async countForAdmin(status: string): Promise<number> {
-    const rows = await getPool().query<{ count: bigint }>(
+    const rows = await (await getPool()).query<{ count: bigint }>(
       `SELECT count(*)::bigint FROM payments WHERE ($1::text = '' OR status = $1)`,
       [status],
     );
@@ -121,7 +121,7 @@ export const paymentsRepository = {
   },
 
   async getRevenueSummary(): Promise<RevenueSummaryRow> {
-    const rows = await getPool().query<RevenueSummaryRow>(
+    const rows = await (await getPool()).query<RevenueSummaryRow>(
       `SELECT
          COALESCE(sum(CASE WHEN status = 'paid' THEN amount_cents ELSE 0 END), 0)::bigint AS total_revenue_cents,
          count(*)::bigint AS transaction_count,
@@ -144,7 +144,7 @@ export const paymentsRepository = {
   },
 
   async getScreeningPaymentByProviderRef(providerRef: string): Promise<ScreeningPaymentRow | null> {
-    const rows = await getPool().query<ScreeningPaymentRow>(
+    const rows = await (await getPool()).query<ScreeningPaymentRow>(
       `SELECT * FROM screening_payments WHERE provider_ref = $1`,
       [providerRef],
     );

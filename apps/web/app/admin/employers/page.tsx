@@ -1,4 +1,5 @@
 import { auth } from "@clerk/nextjs/server";
+import Link from "next/link";
 import { AdminAccessGuard } from "@/components/admin/admin-access-guard";
 import { AdminErrorState } from "@/components/admin/admin-error-state";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
@@ -51,7 +52,7 @@ async function EmployersContent({ params }: { params: SearchParams }) {
   if (error) return <AdminErrorState message={error} retryHref="/admin/employers" />;
 
   const columns: Column<AdminEmployerListItem>[] = [
-    { key: "organization", header: "Organization", render: (row) => row.organization },
+    { key: "organization", header: "Organization", render: (row) => <Link href={`/admin/employers/${row.id}`}>{row.organization || "—"}</Link> },
     { key: "contact", header: "Contact", render: (row) => row.contactName },
     { key: "status", header: "Account", render: (row) => row.accountStatus },
     { key: "created", header: "Joined", render: (row) => new Date(row.createdAt).toLocaleDateString() },

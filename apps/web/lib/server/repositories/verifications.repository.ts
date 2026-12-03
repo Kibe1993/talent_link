@@ -39,7 +39,7 @@ export interface VerificationQueueRow {
 
 async function query<T>(tx: TransactionClient | null, text: string, params: unknown[]): Promise<QueryResult<T>> {
   if (tx) return tx.query<T>(text, params);
-  return getPool().query<T>(text, params);
+  return (await getPool()).query<T>(text, params);
 }
 
 export const verificationsRepository = {
@@ -52,12 +52,12 @@ export const verificationsRepository = {
   },
 
   async findById(id: string): Promise<VerificationRow | null> {
-    const rows = await getPool().query<VerificationRow>(`SELECT * FROM verifications WHERE id = $1`, [id]);
+    const rows = await (await getPool()).query<VerificationRow>(`SELECT * FROM verifications WHERE id = $1`, [id]);
     return rows[0] ?? null;
   },
 
   async listPending(): Promise<PendingVerificationRow[]> {
-    return getPool().query<PendingVerificationRow>(
+    return (await getPool()).query<PendingVerificationRow>(
       `SELECT v.*, cp.name AS candidate_name
        FROM verifications v JOIN candidate_profiles cp ON v.candidate_id = cp.id
        WHERE v.status = 'pending' ORDER BY v.created_at ASC`,
@@ -65,7 +65,7 @@ export const verificationsRepository = {
   },
 
   async listForCandidate(candidateId: string): Promise<VerificationRow[]> {
-    return getPool().query<VerificationRow>(
+    return (await getPool()).query<VerificationRow>(
       `SELECT * FROM verifications WHERE candidate_id = $1 ORDER BY created_at DESC`,
       [candidateId],
     );
@@ -85,7 +85,7 @@ export const verificationsRepository = {
   },
 
   async listForQueue(limit: number, offset: number): Promise<VerificationQueueRow[]> {
-    return getPool().query<VerificationQueueRow>(
+    return (await getPool()).query<VerificationQueueRow>(
       `SELECT v.id, v.candidate_id, v.document_type, v.status, v.created_at, v.updated_at,
               cp.name AS candidate_name
        FROM verifications v JOIN candidate_profiles cp ON v.candidate_id = cp.id
@@ -95,7 +95,7 @@ export const verificationsRepository = {
   },
 
   async countPending(): Promise<number> {
-    const rows = await getPool().query<{ count: bigint }>(
+    const rows = await (await getPool()).query<{ count: bigint }>(
       `SELECT count(*)::bigint FROM verifications WHERE status = 'pending'`,
     );
     return Number(rows[0].count);
@@ -112,7 +112,7 @@ export const verificationsRepository = {
   },
 
   async listScreeningRecords(verificationId: string): Promise<ScreeningRecordRow[]> {
-    return getPool().query<ScreeningRecordRow>(
+    return (await getPool()).query<ScreeningRecordRow>(
       `SELECT * FROM verification_screening_records WHERE verification_id = $1`,
       [verificationId],
     );

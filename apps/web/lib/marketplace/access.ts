@@ -7,6 +7,9 @@ export function canRevealPrivate(viewer: Viewer | null, ownerId: string) {
   if (viewer.id === ownerId) {
     return true;
   }
+  if (viewer.isAdmin) {
+    return true;
+  }
   return viewer.role === "employer" && viewer.memberships.includes("employer") && viewer.subscribed;
 }
 

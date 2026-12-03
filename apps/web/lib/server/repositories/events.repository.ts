@@ -35,7 +35,7 @@ export interface SearchTrendRow {
 
 async function query<T>(tx: TransactionClient | null, text: string, params: unknown[]): Promise<QueryResult<T>> {
   if (tx) return tx.query<T>(text, params);
-  return getPool().query<T>(text, params);
+  return (await getPool()).query<T>(text, params);
 }
 
 export const eventsRepository = {
@@ -56,7 +56,7 @@ export const eventsRepository = {
   },
 
   async countProfileViewsForCandidate(candidateId: string): Promise<number> {
-    const rows = await getPool().query<{ count: bigint }>(
+    const rows = await (await getPool()).query<{ count: bigint }>(
       `SELECT count(*) FROM profile_views WHERE candidate_id = $1 AND viewer_role = 'employer'`,
       [candidateId],
     );
@@ -64,7 +64,7 @@ export const eventsRepository = {
   },
 
   async countDistinctViewedForEmployer(employerId: string): Promise<number> {
-    const rows = await getPool().query<{ count: bigint }>(
+    const rows = await (await getPool()).query<{ count: bigint }>(
       `SELECT count(DISTINCT candidate_id) FROM profile_views WHERE viewer_id = $1 AND viewer_role = 'employer'`,
       [employerId],
     );
@@ -72,7 +72,7 @@ export const eventsRepository = {
   },
 
   async countEmployerSearches(employerId: string): Promise<number> {
-    const rows = await getPool().query<{ count: bigint }>(
+    const rows = await (await getPool()).query<{ count: bigint }>(
       `SELECT count(*) FROM search_events WHERE employer_id = $1`,
       [employerId],
     );
@@ -80,7 +80,7 @@ export const eventsRepository = {
   },
 
   async getSearchTrends(employerId: string, since: Date): Promise<SearchTrendRow[]> {
-    return getPool().query<SearchTrendRow>(
+    return (await getPool()).query<SearchTrendRow>(
       `SELECT date_trunc('day', searched_at) AS day, count(*) AS count
        FROM search_events WHERE employer_id = $1 AND searched_at >= $2 GROUP BY day ORDER BY day`,
       [employerId, since],
@@ -88,7 +88,7 @@ export const eventsRepository = {
   },
 
   async listRecentActivity(limit: number): Promise<RecentActivityRow[]> {
-    return getPool().query<RecentActivityRow>(
+    return (await getPool()).query<RecentActivityRow>(
       `SELECT a.id, a.admin_id, a.action_type, a.entity_type, a.entity_id, a.details, a.created_at, u.email AS admin_email
        FROM audit_log a JOIN users u ON a.admin_id = u.id
        ORDER BY a.created_at DESC LIMIT $1`,

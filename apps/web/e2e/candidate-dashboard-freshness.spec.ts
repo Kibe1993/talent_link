@@ -1,7 +1,7 @@
 /**
  * T5.1 — Candidate dashboard data freshness E2E test.
  *
- * Requires: Playwright + TEST_DATABASE_URL + MARKETPLACE_SOURCE=api
+ * Requires: Playwright + TEST_DATABASE_URL
  *
  * Steps:
  * 1. Seed an employer and a candidate in the test database

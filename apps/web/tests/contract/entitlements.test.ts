@@ -50,7 +50,7 @@ function setupAuth(seed: PrincipalSeed | null): void {
 }
 
 function setupPool(pool: FakePool, seed: PrincipalSeed | null): void {
-  mocks.getPool.mockReturnValue(pool);
+  mocks.getPool.mockResolvedValue(pool);
   mocks.withTransaction.mockImplementation(async (cb: (tx: { query: FakePool["query"] }) => Promise<unknown>) => {
     return cb({ query: pool.query });
   });

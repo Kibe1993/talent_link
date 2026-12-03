@@ -49,12 +49,12 @@ export interface CandidateContactRow {
 
 async function query<T>(tx: TransactionClient | null, text: string, params: unknown[]): Promise<QueryResult<T>> {
   if (tx) return tx.query<T>(text, params);
-  return getPool().query<T>(text, params);
+  return (await getPool()).query<T>(text, params);
 }
 
 export const entitlementsRepository = {
   async getActiveForEmployer(employerId: string): Promise<ActiveEntitlementRow | null> {
-    const rows = await getPool().query<ActiveEntitlementRow>(
+    const rows = await (await getPool()).query<ActiveEntitlementRow>(
       `SELECT id, employer_id, unlock_limit, unlocks_used, expires_at
        FROM entitlements
        WHERE employer_id = $1 AND status = 'active' AND expires_at > now()
@@ -75,7 +75,7 @@ export const entitlementsRepository = {
   },
 
   async checkAlreadyUnlocked(employerId: string, candidateId: string): Promise<boolean> {
-    const rows = await getPool().query<{ "?column?": number }>(
+    const rows = await (await getPool()).query<{ "?column?": number }>(
       `SELECT 1 FROM unlocked_contacts WHERE employer_id = $1 AND candidate_id = $2`,
       [employerId, candidateId],
     );
@@ -105,14 +105,14 @@ export const entitlementsRepository = {
   },
 
   async countActive(): Promise<number> {
-    const rows = await getPool().query<{ count: bigint }>(
+    const rows = await (await getPool()).query<{ count: bigint }>(
       `SELECT count(*)::bigint FROM entitlements WHERE status = 'active'`,
     );
     return Number(rows[0].count);
   },
 
   async listUnlocked(employerId: string): Promise<UnlockedContactWithCandidateRow[]> {
-    return getPool().query<UnlockedContactWithCandidateRow>(
+    return (await getPool()).query<UnlockedContactWithCandidateRow>(
       `SELECT uc.id, uc.candidate_id, uc.unlocked_at, cp.name, cp.headline, cp.phone, cp.email
        FROM unlocked_contacts uc
        JOIN candidate_profiles cp ON uc.candidate_id = cp.id
@@ -123,7 +123,7 @@ export const entitlementsRepository = {
   },
 
   async getCandidateContact(candidateId: string): Promise<CandidateContactRow | null> {
-    const rows = await getPool().query<CandidateContactRow>(
+    const rows = await (await getPool()).query<CandidateContactRow>(
       `SELECT phone, email FROM candidate_profiles WHERE id = $1`,
       [candidateId],
     );

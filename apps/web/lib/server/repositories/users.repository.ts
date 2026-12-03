@@ -18,17 +18,17 @@ export interface AdminUserRow {
 
 async function query<T>(tx: TransactionClient | null, text: string, params: unknown[]): Promise<QueryResult<T>> {
   if (tx) return tx.query<T>(text, params);
-  return getPool().query<T>(text, params);
+  return (await getPool()).query<T>(text, params);
 }
 
 export const usersRepository = {
   async findById(id: string): Promise<UserRow | null> {
-    const rows = await getPool().query<UserRow>(`SELECT * FROM users WHERE id = $1`, [id]);
+    const rows = await (await getPool()).query<UserRow>(`SELECT * FROM users WHERE id = $1`, [id]);
     return rows[0] ?? null;
   },
 
   async findByClerkId(clerkUserId: string): Promise<UserRow | null> {
-    const rows = await getPool().query<UserRow>(
+    const rows = await (await getPool()).query<UserRow>(
       `SELECT * FROM users WHERE clerk_user_id = $1`,
       [clerkUserId],
     );
@@ -67,7 +67,7 @@ export const usersRepository = {
   },
 
   async markDeleted(clerkUserId: string): Promise<void> {
-    await getPool().query(
+    await (await getPool()).query(
       `UPDATE users SET status = 'deleted', updated_at = now()
        WHERE clerk_user_id = $1 AND status <> 'deleted'`,
       [clerkUserId],
@@ -75,7 +75,7 @@ export const usersRepository = {
   },
 
   async listAdminUsers(): Promise<AdminUserRow[]> {
-    return getPool().query<AdminUserRow>(
+    return (await getPool()).query<AdminUserRow>(
       `SELECT u.id, u.clerk_user_id, u.email, u.created_at
        FROM users u
        JOIN user_roles ur ON ur.user_id = u.id

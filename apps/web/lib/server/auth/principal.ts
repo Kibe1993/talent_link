@@ -1,6 +1,6 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
-import { getPool, type QueryResult } from "../db";
-import { ErrUnauthenticated, ErrAccountInactive, ErrDatabaseUnavailable } from "../errors";
+import { getPool, classifyDbError, operatorHintFor, type QueryResult } from "../db";
+import { DomainError, ErrUnauthenticated, ErrAccountInactive, ErrDatabaseUnavailable } from "../errors";
 import { log } from "../logger";
 
 export type Role = "candidate" | "employer" | "staff" | "admin";
@@ -24,7 +24,7 @@ interface RoleRow {
 async function syncUser(clerkUserId: string, email: string | null): Promise<SyncedUserRow> {
   let rows: QueryResult<SyncedUserRow>;
   try {
-    rows = await getPool().query<SyncedUserRow>(
+    rows = await (await getPool()).query<SyncedUserRow>(
       `INSERT INTO users (clerk_user_id, email)
        VALUES ($1, $2)
        ON CONFLICT (clerk_user_id) DO UPDATE
@@ -33,10 +33,14 @@ async function syncUser(clerkUserId: string, email: string | null): Promise<Sync
       [clerkUserId, email],
     );
   } catch (err) {
+    const failureCategory = classifyDbError(err);
     log.error("auth.sync.db_error", {
       clerkUserId,
+      failureCategory,
+      operatorHint: operatorHintFor(failureCategory),
       err: err instanceof Error ? err.message : String(err),
     });
+    if (err instanceof DomainError && err.code === "database_unavailable") throw err;
     throw ErrDatabaseUnavailable;
   }
   if (rows.length === 0) {
@@ -48,15 +52,19 @@ async function syncUser(clerkUserId: string, email: string | null): Promise<Sync
 async function loadRoles(userId: string): Promise<Role[]> {
   let rows: QueryResult<RoleRow>;
   try {
-    rows = await getPool().query<RoleRow>(
+    rows = await (await getPool()).query<RoleRow>(
       `SELECT role FROM user_roles WHERE user_id = $1`,
       [userId],
     );
   } catch (err) {
+    const failureCategory = classifyDbError(err);
     log.error("auth.roles.db_error", {
       userId,
+      failureCategory,
+      operatorHint: operatorHintFor(failureCategory),
       err: err instanceof Error ? err.message : String(err),
     });
+    if (err instanceof DomainError && err.code === "database_unavailable") throw err;
     throw ErrDatabaseUnavailable;
   }
   return rows.map((r) => r.role as Role);

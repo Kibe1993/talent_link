@@ -58,13 +58,14 @@ export default async function EmployerDashboardPage({
   const aggregate = await employerDashboardAggregate(viewer!);
   const readiness = employerReadiness(profile ?? { organization: "", county: "", about: "" });
 
+  const displayName = profile?.organization ?? viewer!.name;
   return (
-    <DashboardShell items={SIDEBAR_ITEMS} name={viewer!.name}>
+    <DashboardShell items={SIDEBAR_ITEMS} name={displayName}>
       <div className={styles.main}>
         <div className={styles.header}>
           <h1 className={shell.title}>Dashboard</h1>
           <p className={shell.lead}>
-            Welcome back, {viewer!.name}. Manage your hiring activity and access.
+            Welcome back, {displayName}. Manage your hiring activity and access.
           </p>
         </div>
 
@@ -75,7 +76,7 @@ export default async function EmployerDashboardPage({
         <div className={styles.statsRow}>
           <StatTile className={styles.statSolid} icon={<Bookmark size={20} aria-hidden="true" />} label="Saved candidates" value={aggregate.savedCandidatesCount} />
           <StatTile className={styles.statTint} icon={<KeyRound size={20} aria-hidden="true" />} label="Unlocked contacts" value={aggregate.unlockedContactsCount} />
-          <StatTile className={styles.statOutline} icon={<Briefcase size={20} aria-hidden="true" />} label="Job listings" value={aggregate.jobListingsCount} />
+          <StatTile className={styles.statOutline} icon={<Briefcase size={20} aria-hidden="true" />} label="Job listings" value={jobs.length} />
           <StatTile className={styles.statTint} icon={<CreditCard size={20} aria-hidden="true" />} label="Payments" value={payments.length} />
         </div>
 

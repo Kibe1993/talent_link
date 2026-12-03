@@ -48,7 +48,7 @@ function setupAuth(seed: PrincipalSeed | null): void {
 }
 
 function setupPool(pool: FakePool, seed: PrincipalSeed | null): void {
-  mocks.getPool.mockReturnValue(pool);
+  mocks.getPool.mockResolvedValue(pool);
   mocks.withTransaction.mockImplementation(async (cb: (tx: { query: FakePool["query"] }) => Promise<unknown>) => cb({ query: pool.query }));
   if (seed) seedPrincipalQueries(pool, seed);
 }
@@ -103,16 +103,23 @@ describe("GET /v1/employers/dashboard — contract", () => {
     expect(res.status).toBe(401);
   });
 
-  it("returns 404 when employer profile missing", async () => {
+  it("returns 200 with empty stats when employer profile missing", async () => {
     const seed = employerPrincipal();
     setupAuth(seed);
     setupPool(pool, seed);
     pool.when("FROM employer_profiles WHERE user_id", () => []);
 
     const res = await dashboardGET();
-    expect(res.status).toBe(404);
-    const problem = await readProblem(res);
-    expect(problem?.code).toBe("not_found");
+    expect(res.status).toBe(200);
+    const body = await readJson(res);
+    expect(body).toMatchObject({
+      profile: null,
+      stats: {
+        savedCount: 0,
+        unlockedCount: 0,
+        activeEntitlement: null,
+      },
+    });
   });
 });
 

@@ -11,12 +11,12 @@ export interface CategoryRow {
 
 async function query<T>(tx: TransactionClient | null, text: string, params: unknown[]): Promise<QueryResult<T>> {
   if (tx) return tx.query<T>(text, params);
-  return getPool().query<T>(text, params);
+  return (await getPool()).query<T>(text, params);
 }
 
 export const categoriesRepository = {
   async list(): Promise<CategoryRow[]> {
-    return getPool().query<CategoryRow>(
+    return (await getPool()).query<CategoryRow>(
       `SELECT id, name, type, active, created_at, updated_at
        FROM categories WHERE deleted_at IS NULL ORDER BY type ASC, name ASC`,
     );

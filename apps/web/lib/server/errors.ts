@@ -77,7 +77,7 @@ export function toProblem(err: unknown): NextResponse {
     if (err instanceof SyntaxError) {
       return problem(400, "invalid_body", "Invalid body", "The request body was not valid JSON.");
     }
-    return problem(500, "internal", "Internal error", err.message);
+    return problem(500, "internal", "Internal error", "An unexpected error occurred.");
   }
   return problem(500, "internal", "Internal error", "An unexpected error occurred.");
 }

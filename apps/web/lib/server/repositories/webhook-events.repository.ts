@@ -8,7 +8,7 @@ export interface WebhookEventRow {
 
 async function query<T>(tx: TransactionClient | null, text: string, params: unknown[]): Promise<QueryResult<T>> {
   if (tx) return tx.query<T>(text, params);
-  return getPool().query<T>(text, params);
+  return (await getPool()).query<T>(text, params);
 }
 
 export const webhookEventsRepository = {
@@ -22,7 +22,7 @@ export const webhookEventsRepository = {
   },
 
   async exists(svixId: string): Promise<boolean> {
-    const rows = await getPool().query<{ id: string }>(
+    const rows = await (await getPool()).query<{ id: string }>(
       `SELECT id FROM clerk_webhook_events WHERE id = $1`,
       [svixId],
     );

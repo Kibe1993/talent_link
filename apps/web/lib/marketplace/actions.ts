@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { counties, fieldBelongs, isCategory, qualifications } from "./catalog";
+import { apiUrl } from "@/lib/api";
 import { t } from "@/lib/messages";
 import { isPlan, isProvider, normalizeKenyaPhone, providerMode } from "./payments";
 import { clearSession, setSession } from "./session";
@@ -10,6 +11,7 @@ import { dashboardPath, isAccount } from "./accounts";
 import { employmentTypes } from "./types";
 import { marketplace } from "./store";
 import { emptyCandidateDetails, parseCandidateDetails, parseEmployerDetails } from "./onboarding";
+import { employerProfilesRepository } from "@/lib/server/repositories/employer-profiles.repository";
 import type { CandidateDetails, ProfileInput, Role } from "./types";
 
 export type ActionState = { error: string };
@@ -425,6 +427,24 @@ export async function completeEmployerOnboarding(_prev: ActionState, formData: F
     };
     return { error: messages[result.code] ?? t("jobs.invalid") };
   }
+  try {
+    await employerProfilesRepository.upsert(null, {
+      userId: viewer.id,
+      countyId: null,
+      industryId: null,
+      organization: text(formData, "organization"),
+      about: text(formData, "about"),
+      businessEmail: viewer.email,
+      contactName: parsed.details.contactName,
+      contactTitle: parsed.details.contactTitle,
+      contactPhone: parsed.details.contactPhone,
+      businessLocation: parsed.details.address || parsed.details.town,
+      website: parsed.details.website,
+      details: parsed.details as unknown as Record<string, unknown>,
+    });
+  } catch {
+    // Supabase write is best-effort; file store is authoritative for onboarding.
+  }
   redirect("/employer/dashboard?saved=1");
 }
 const EVENT_RECORD_TIMEOUT_MS = 2_000;
@@ -439,7 +459,7 @@ async function postEvent(path: string, body: Record<string, unknown>): Promise<v
     const token = await session.getToken();
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), EVENT_RECORD_TIMEOUT_MS);
-    await fetch(path, {
+    await fetch(apiUrl(path), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -477,7 +497,7 @@ export async function sendMessage(candidateId: string, subject: string, body: st
       return { ok: false, code: "server" };
     }
     const token = await session.getToken();
-    const resp = await fetch("/v1/messages", {
+    const resp = await fetch(apiUrl("/v1/messages"), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -511,7 +531,7 @@ export async function markMessageAsRead(messageId: string): Promise<void> {
       return;
     }
     const token = await session.getToken();
-    await fetch(`/v1/messages/${messageId}/read`, {
+    await fetch(apiUrl(`/v1/messages/${messageId}/read`), {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",

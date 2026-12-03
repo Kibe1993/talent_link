@@ -1,7 +1,7 @@
 /**
  * T5.4 — Auth and role boundary E2E tests.
  *
- * Requires: Playwright + TEST_DATABASE_URL + MARKETPLACE_SOURCE=api
+ * Requires: Playwright + TEST_DATABASE_URL
  *
  * Verifies cross-role access is denied, unauthenticated access is denied,
  * and fail-closed behavior on database errors.

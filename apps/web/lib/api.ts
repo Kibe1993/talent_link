@@ -1,11 +1,11 @@
 import axios from "axios";
 
 export function apiUrl(path: string): string {
-  return path;
+  return "/api" + path;
 }
 
 export const apiClient = axios.create({
-  baseURL: "/",
+  baseURL: "/api",
   timeout: 10_000,
   headers: { Accept: "application/json" },
 });

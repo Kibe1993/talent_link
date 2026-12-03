@@ -78,12 +78,12 @@ export interface TrendRow {
 
 async function query<T>(tx: TransactionClient | null, text: string, params: unknown[]): Promise<QueryResult<T>> {
   if (tx) return tx.query<T>(text, params);
-  return getPool().query<T>(text, params);
+  return (await getPool()).query<T>(text, params);
 }
 
 export const employerProfilesRepository = {
   async findByUserId(userId: string): Promise<EmployerProfileRow | null> {
-    const rows = await getPool().query<EmployerProfileRow>(
+    const rows = await (await getPool()).query<EmployerProfileRow>(
       `SELECT * FROM employer_profiles WHERE user_id = $1`,
       [userId],
     );
@@ -129,21 +129,21 @@ export const employerProfilesRepository = {
   },
 
   async saveCandidate(employerId: string, candidateId: string): Promise<void> {
-    await getPool().query(
+    await (await getPool()).query(
       `INSERT INTO saved_candidates (employer_id, candidate_id) VALUES ($1, $2) ON CONFLICT (employer_id, candidate_id) DO NOTHING`,
       [employerId, candidateId],
     );
   },
 
   async removeSavedCandidate(employerId: string, candidateId: string): Promise<void> {
-    await getPool().query(
+    await (await getPool()).query(
       `DELETE FROM saved_candidates WHERE employer_id = $1 AND candidate_id = $2`,
       [employerId, candidateId],
     );
   },
 
   async listSavedCandidates(employerId: string): Promise<SavedCandidateRow[]> {
-    return getPool().query<SavedCandidateRow>(
+    return (await getPool()).query<SavedCandidateRow>(
       `SELECT sc.*, cp.name, cp.headline, cp.field, cp.county_id
        FROM saved_candidates sc
        JOIN candidate_profiles cp ON sc.candidate_id = cp.id
@@ -154,7 +154,7 @@ export const employerProfilesRepository = {
   },
 
   async countSaved(employerId: string): Promise<number> {
-    const rows = await getPool().query<{ count: bigint }>(
+    const rows = await (await getPool()).query<{ count: bigint }>(
       `SELECT count(*) FROM saved_candidates WHERE employer_id = $1`,
       [employerId],
     );
@@ -162,7 +162,7 @@ export const employerProfilesRepository = {
   },
 
   async countUnlockedContacts(employerId: string): Promise<number> {
-    const rows = await getPool().query<{ count: bigint }>(
+    const rows = await (await getPool()).query<{ count: bigint }>(
       `SELECT count(*) FROM unlocked_contacts WHERE employer_id = $1`,
       [employerId],
     );
@@ -170,14 +170,14 @@ export const employerProfilesRepository = {
   },
 
   async getRecentPayments(employerId: string): Promise<RecentPaymentRow[]> {
-    return getPool().query<RecentPaymentRow>(
+    return (await getPool()).query<RecentPaymentRow>(
       `SELECT id, amount_cents, status, created_at FROM payments WHERE employer_id = $1 ORDER BY created_at DESC LIMIT 5`,
       [employerId],
     );
   },
 
   async getActiveEntitlementWithTier(employerId: string): Promise<ActiveEntitlementWithTierRow | null> {
-    const rows = await getPool().query<ActiveEntitlementWithTierRow>(
+    const rows = await (await getPool()).query<ActiveEntitlementWithTierRow>(
       `SELECT e.id, e.employer_id, e.unlocks_used, e.unlock_limit, e.expires_at, p.name AS tier
        FROM entitlements e
        JOIN packages p ON e.package_id = p.id
@@ -189,7 +189,7 @@ export const employerProfilesRepository = {
   },
 
   async getSearchTrends(employerId: string, since: Date | null): Promise<TrendRow[]> {
-    return getPool().query<TrendRow>(
+    return (await getPool()).query<TrendRow>(
       `SELECT date_trunc('day', searched_at)::date AS day, count(*) AS count
        FROM search_events
        WHERE employer_id = $1 AND ($2::timestamptz IS NULL OR searched_at >= $2)
@@ -199,7 +199,7 @@ export const employerProfilesRepository = {
   },
 
   async getSaveTrends(employerId: string, since: Date | null): Promise<TrendRow[]> {
-    return getPool().query<TrendRow>(
+    return (await getPool()).query<TrendRow>(
       `SELECT date_trunc('day', created_at)::date AS day, count(*) AS count
        FROM saved_candidates
        WHERE employer_id = $1 AND ($2::timestamptz IS NULL OR created_at >= $2)
@@ -209,7 +209,7 @@ export const employerProfilesRepository = {
   },
 
   async getUnlockTrends(employerId: string, since: Date | null): Promise<TrendRow[]> {
-    return getPool().query<TrendRow>(
+    return (await getPool()).query<TrendRow>(
       `SELECT date_trunc('day', unlocked_at)::date AS day, count(*) AS count
        FROM unlocked_contacts
        WHERE employer_id = $1 AND ($2::timestamptz IS NULL OR unlocked_at >= $2)
@@ -219,7 +219,7 @@ export const employerProfilesRepository = {
   },
 
   async listForAdmin(limit: number, offset: number): Promise<AdminEmployerListRow[]> {
-    return getPool().query<AdminEmployerListRow>(
+    return (await getPool()).query<AdminEmployerListRow>(
       `SELECT u.id, u.clerk_user_id, u.email, u.status, u.created_at,
               ep.organization, ep.contact_name, ep.county_id
        FROM users u
@@ -233,7 +233,7 @@ export const employerProfilesRepository = {
   },
 
   async countForAdmin(search: string, status: string): Promise<number> {
-    const rows = await getPool().query<{ count: bigint }>(
+    const rows = await (await getPool()).query<{ count: bigint }>(
       `SELECT count(*)::bigint
        FROM users u
        JOIN user_roles ur ON ur.user_id = u.id
@@ -247,7 +247,7 @@ export const employerProfilesRepository = {
   },
 
   async getDetailForAdmin(id: string): Promise<AdminEmployerDetailRow | null> {
-    const rows = await getPool().query<AdminEmployerDetailRow>(
+    const rows = await (await getPool()).query<AdminEmployerDetailRow>(
       `SELECT u.id, u.clerk_user_id, u.email, u.status, u.created_at,
               ep.id AS profile_id, ep.organization, ep.contact_name, ep.county_id, ep.about
        FROM users u

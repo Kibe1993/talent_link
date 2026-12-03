@@ -318,7 +318,7 @@
     "title": "Counties",
     "lead": "These names come from the database, not from a list typed into the page.",
     "loading": "Loading counties.",
-    "error": "The API did not return counties. Start the Go API and check DATABASE_URL.",
+    "error": "The API did not return counties. Check DATABASE_URL and run the database migrations.",
     "empty": "No counties are stored yet. Run the database migrations."
   },
   "dashboard": {

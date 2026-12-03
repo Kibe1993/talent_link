@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { useActionState } from "react";
+import { useState, useTransition, useRef } from "react";
 import { completeEmployerOnboarding, type ActionState } from "@/lib/marketplace/actions";
 import { counties, categories } from "@/lib/marketplace/catalog";
 import { emptyEmployerDetails } from "@/lib/marketplace/onboarding";
@@ -19,28 +18,53 @@ const stepLabels = [
   "Hiring preferences",
 ];
 
-const initial: ActionState = { error: "" };
-
 export function EmployerOnboarding({
   organization,
   county,
   about,
   details,
+  userId,
 }: {
   organization: string;
   county: string;
   about: string;
   details: EmployerDetails | null;
+  userId?: string;
 }) {
-  const [state, action, pending] = useActionState(completeEmployerOnboarding, initial);
+  const [state, setState] = useState<ActionState>({ error: "" });
+  const [pending, startTransition] = useTransition();
   const [step, setStep] = useState(0);
   const [company, setCompany] = useState(details ?? emptyEmployerDetails());
   const [orgName, setOrgName] = useState(organization);
   const [countyValue, setCountyValue] = useState(county || "Nairobi");
   const [aboutValue, setAboutValue] = useState(about);
+  const [jobTitlesText, setJobTitlesText] = useState(details?.jobTitles.join(", ") ?? "");
+  const [skillsText, setSkillsText] = useState(details?.skills.join(", ") ?? "");
+  const [qualificationsText, setQualificationsText] = useState(details?.qualifications.join(", ") ?? "");
+  const [hiringLocationsText, setHiringLocationsText] = useState(details?.hiringLocations.join(", ") ?? "");
+  const formRef = useRef<HTMLFormElement>(null);
 
   function patch(partial: Partial<EmployerDetails>) {
     setCompany((current) => ({ ...current, ...partial }));
+  }
+
+  function handleSave() {
+    if (!formRef.current) return;
+    const finalCompany = {
+      ...company,
+      jobTitles: split(jobTitlesText),
+      skills: split(skillsText),
+      qualifications: split(qualificationsText),
+      hiringLocations: split(hiringLocationsText),
+    };
+    const formData = new FormData(formRef.current);
+    formData.set("details", JSON.stringify(finalCompany));
+    startTransition(async () => {
+      const result = await completeEmployerOnboarding(state, formData);
+      if (result.error) {
+        setState(result);
+      }
+    });
   }
 
   const steps: Step[] = stepLabels.map((label, index) => ({
@@ -49,7 +73,7 @@ export function EmployerOnboarding({
   }));
 
   return (
-    <form className={styles.wrap} action={action}>
+    <form ref={formRef} className={styles.wrap} onSubmit={(e) => e.preventDefault()}>
       <input type="hidden" name="details" value={JSON.stringify(company)} />
       <input type="hidden" name="organization" value={orgName} />
       <input type="hidden" name="county" value={countyValue} />
@@ -113,6 +137,15 @@ export function EmployerOnboarding({
             />
           </div>
           <div className={styles.fieldRow}>
+            {details?.logoFile && userId ? (
+              <img
+                src={`/media/logos/${userId}`}
+                alt="Current logo"
+                className={styles.logoPreview}
+                width={80}
+                height={80}
+              />
+            ) : null}
             <label className={styles.fileLabel}>
               Logo (JPEG, PNG, or WebP, max 2 MB)
               <input name="logo" type="file" accept="image/jpeg,image/png,image/webp" className={styles.fileInput} />
@@ -179,23 +212,23 @@ export function EmployerOnboarding({
           <div className={styles.fieldGrid}>
             <Input
               label="Job titles you hire (comma-separated)"
-              value={company.jobTitles.join(", ")}
-              onChange={(e) => patch({ jobTitles: split(e.target.value) })}
+              value={jobTitlesText}
+              onChange={(e) => setJobTitlesText(e.target.value)}
             />
             <Input
               label="Skills you often need (comma-separated)"
-              value={company.skills.join(", ")}
-              onChange={(e) => patch({ skills: split(e.target.value) })}
+              value={skillsText}
+              onChange={(e) => setSkillsText(e.target.value)}
             />
             <Input
               label="Qualifications (comma-separated)"
-              value={company.qualifications.join(", ")}
-              onChange={(e) => patch({ qualifications: split(e.target.value) })}
+              value={qualificationsText}
+              onChange={(e) => setQualificationsText(e.target.value)}
             />
             <Input
               label="Hiring locations (comma-separated)"
-              value={company.hiringLocations.join(", ")}
-              onChange={(e) => patch({ hiringLocations: split(e.target.value) })}
+              value={hiringLocationsText}
+              onChange={(e) => setHiringLocationsText(e.target.value)}
             />
           </div>
           <div className={styles.reviewSection}>
@@ -218,7 +251,7 @@ export function EmployerOnboarding({
             Continue
           </Button>
         ) : (
-          <Button type="submit" disabled={pending}>
+          <Button type="button" disabled={pending} onClick={handleSave}>
             {pending ? "Saving" : "Save company profile"}
           </Button>
         )}

@@ -23,6 +23,7 @@ export default async function EmployerProfilePage() {
         county={profile?.county ?? ""}
         about={profile?.about ?? ""}
         details={profile?.details ?? null}
+        userId={viewer!.id}
       />
     </div>
   );

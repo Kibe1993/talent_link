@@ -17,7 +17,7 @@ export interface UnlockedContactDetailRow extends UnlockedContactListRow {
 
 export const unlockedContactsRepository = {
   async listForEmployer(employerId: string): Promise<UnlockedContactListRow[]> {
-    return getPool().query<UnlockedContactListRow>(
+    return (await getPool()).query<UnlockedContactListRow>(
       `SELECT uc.id, uc.candidate_id, uc.unlocked_at, cp.name, cp.headline, cp.phone, cp.email
        FROM unlocked_contacts uc
        JOIN candidate_profiles cp ON uc.candidate_id = cp.id
@@ -28,7 +28,7 @@ export const unlockedContactsRepository = {
   },
 
   async countForEmployer(employerId: string): Promise<number> {
-    const rows = await getPool().query<{ count: bigint }>(
+    const rows = await (await getPool()).query<{ count: bigint }>(
       `SELECT count(*) FROM unlocked_contacts WHERE employer_id = $1`,
       [employerId],
     );
@@ -36,7 +36,7 @@ export const unlockedContactsRepository = {
   },
 
   async getWithCandidateContact(employerId: string, candidateId: string): Promise<UnlockedContactDetailRow | null> {
-    const rows = await getPool().query<UnlockedContactDetailRow>(
+    const rows = await (await getPool()).query<UnlockedContactDetailRow>(
       `SELECT uc.id, uc.employer_id, uc.candidate_id, uc.entitlement_id, uc.unlocked_at,
               cp.name, cp.headline, cp.phone, cp.email
        FROM unlocked_contacts uc
