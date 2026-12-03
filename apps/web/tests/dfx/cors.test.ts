@@ -4,9 +4,9 @@ import { resolve } from "node:path";
 
 const ORIG_WEB_ORIGIN = process.env.WEB_ORIGIN;
 
-describe("CORS enforcement (proxy.ts)", () => {
-  const proxyPath = resolve(__dirname, "../../proxy.ts");
-  const proxyContent = readFileSync(proxyPath, "utf8");
+describe("CORS enforcement (middleware.ts)", () => {
+  const middlewarePath = resolve(__dirname, "../../middleware.ts");
+  const middlewareContent = readFileSync(middlewarePath, "utf8");
 
   afterEach(() => {
     if (ORIG_WEB_ORIGIN === undefined) delete process.env.WEB_ORIGIN;
@@ -14,28 +14,28 @@ describe("CORS enforcement (proxy.ts)", () => {
     vi.resetModules();
   });
 
-  it("proxy.ts reads WEB_ORIGIN env var for allowlist", () => {
-    expect(proxyContent).toContain("WEB_ORIGIN");
+  it("middleware.ts reads WEB_ORIGIN env var for allowlist", () => {
+    expect(middlewareContent).toContain("WEB_ORIGIN");
   });
 
-  it("proxy.ts rejects cross-origin with 403 forbidden", () => {
-    expect(proxyContent).toContain("403");
-    expect(proxyContent).toContain("forbidden");
+  it("middleware.ts rejects cross-origin with 403 forbidden", () => {
+    expect(middlewareContent).toContain("403");
+    expect(middlewareContent).toContain("forbidden");
   });
 
-  it("proxy.ts handles OPTIONS preflight", () => {
-    expect(proxyContent).toContain("OPTIONS");
+  it("middleware.ts handles OPTIONS preflight", () => {
+    expect(middlewareContent).toContain("OPTIONS");
   });
 
-  it("proxy.ts sets Access-Control-Allow-Origin for allowed origins", () => {
-    expect(proxyContent).toContain("Access-Control-Allow-Origin");
+  it("middleware.ts sets Access-Control-Allow-Origin for allowed origins", () => {
+    expect(middlewareContent).toContain("Access-Control-Allow-Origin");
   });
 
-  it("proxy.ts includes Clerk middleware for auth", () => {
-    expect(proxyContent).toContain("clerkMiddleware");
+  it("middleware.ts includes Clerk middleware for auth", () => {
+    expect(middlewareContent).toContain("clerkMiddleware");
   });
 
-  it("proxy.ts matcher covers /api routes", () => {
-    expect(proxyContent).toMatch(/\(api\|trpc\)/);
+  it("middleware.ts matcher covers /api routes", () => {
+    expect(middlewareContent).toMatch(/\(api\|trpc\)/);
   });
 });
