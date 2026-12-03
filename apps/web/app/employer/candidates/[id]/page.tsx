@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { Lock, Bookmark, BookmarkCheck, Phone, Mail, FileText, ArrowLeft, ShieldCheck } from "lucide-react";
 import shell from "@/components/shell.module.css";
 import styles from "./page.module.css";
-import { requireEmployer } from "@/lib/marketplace/accounts";
+import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { categoryTitle } from "@/lib/marketplace/catalog";
 import { one } from "@/lib/marketplace/params";
 import { getViewer, talentProfile } from "@/lib/marketplace/queries";
@@ -29,7 +29,7 @@ export default async function EmployerCandidatePage({
   const viewer = await getViewer();
   const access = requireEmployer(viewer);
   if (!access.ok) {
-    redirect(access.reason === "other-account" ? "/sign-in/employer" : "/get-started/employer");
+    redirect(accessRedirect("employer", access.reason));
   }
 
   const { id } = await params;

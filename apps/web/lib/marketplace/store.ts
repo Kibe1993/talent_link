@@ -267,7 +267,7 @@ export function openMarketplace(root: string) {
             email,
             name: input.name.trim() || email,
             passwordHash: "clerk",
-            role: "candidate",
+            role: null,
             clerkId: input.clerkId,
             createdAt: new Date().toISOString(),
             memberships: [],

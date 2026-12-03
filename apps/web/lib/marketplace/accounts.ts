@@ -47,7 +47,7 @@ function validMembership(item: Membership) {
 
 export function sessionFrom(user: User): SessionUser {
   const memberships = user.memberships.filter((item) => item.status === "active").map((item) => item.accountType);
-  const role = user.activeAccount && memberships.includes(user.activeAccount) ? user.activeAccount : null;
+  const role = user.activeAccount ?? user.role ?? null;
   return {
     id: user.id,
     email: user.email,
@@ -93,4 +93,10 @@ export function requireActiveSubscription(viewer: Viewer | null) {
     return { ok: false as const, reason: "subscription" as const };
   }
   return { ok: true as const };
+}
+export function accessRedirect(account: Role, reason: string): string {
+  if (reason === "signed-out") return `/sign-in/${account}`;
+  if (reason === "missing") return `/auth/${account}/continue`;
+  const other: Role = account === "candidate" ? "employer" : "candidate";
+  return dashboardPath(other);
 }

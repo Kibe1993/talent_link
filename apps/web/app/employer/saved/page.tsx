@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { CandidateCard } from "@/components/ui/candidate-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import shell from "@/components/shell.module.css";
-import { requireEmployer } from "@/lib/marketplace/accounts";
+import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { one } from "@/lib/marketplace/params";
 import { getViewer } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
@@ -20,7 +20,7 @@ export default async function SavedCandidatesPage({
 }) {
   const viewer = await getViewer();
   const access = requireEmployer(viewer);
-  if (!access.ok) redirect(access.reason === "other-account" ? "/sign-in/employer" : "/get-started/employer");
+  if (!access.ok) redirect(accessRedirect("employer", access.reason));
   const params = await searchParams;
   const saved = await marketplace.savedProfilesFor(viewer!.id);
 

@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import shell from "@/components/shell.module.css";
 import styles from "./page.module.css";
-import { requireEmployer } from "@/lib/marketplace/accounts";
+import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { counties } from "@/lib/marketplace/catalog";
 import { employerReadiness } from "@/lib/marketplace/onboarding";
 import { one } from "@/lib/marketplace/params";
@@ -48,7 +48,7 @@ export default async function EmployerDashboardPage({
   const viewer = await getViewer();
   const access = requireEmployer(viewer);
   if (!access.ok) {
-    redirect(access.reason === "other-account" ? "/sign-in/employer" : "/get-started/employer");
+    redirect(accessRedirect("employer", access.reason));
   }
 
   const params = await searchParams;

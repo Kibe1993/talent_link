@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import shell from "@/components/shell.module.css";
 import styles from "./page.module.css";
-import { requireEmployer } from "@/lib/marketplace/accounts";
+import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { getViewer, listJobs, employerAnalyticsAggregate, employerTrendsAggregate } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { planContactUnlockLimit, planDays } from "@/lib/marketplace/payments";
@@ -50,7 +50,7 @@ export default async function EmployerAnalyticsPage() {
   const viewer = await getViewer();
   const access = requireEmployer(viewer);
   if (!access.ok) {
-    redirect(access.reason === "other-account" ? "/sign-in/employer" : "/get-started/employer");
+    redirect(accessRedirect("employer", access.reason));
   }
 
 

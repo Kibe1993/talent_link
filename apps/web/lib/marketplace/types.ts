@@ -23,7 +23,7 @@ export type User = {
   email: string;
   name: string;
   passwordHash: string;
-  role: Role;
+  role: Role | null;
   createdAt: string;
   clerkId?: string;
   memberships: Membership[];

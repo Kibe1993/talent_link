@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { EmployerOnboarding } from "@/components/EmployerOnboarding";
 import shell from "@/components/shell.module.css";
-import { requireEmployer } from "@/lib/marketplace/accounts";
+import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { getViewer } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { DashboardShell } from "@/components/shared/DashboardShell";
@@ -13,7 +13,7 @@ export default async function EmployerProfilePage() {
   const viewer = await getViewer();
   const access = requireEmployer(viewer);
   if (!access.ok) {
-    redirect("/auth/employer");
+    redirect(accessRedirect("employer", access.reason));
   }
   const profile = await marketplace.employerProfile(viewer!.id);
   return (

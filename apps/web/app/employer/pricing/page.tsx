@@ -4,7 +4,7 @@ import { DashboardShell } from "@/components/shared/DashboardShell";
 import { EMPLOYER_NAV } from "@/lib/dashboard-nav";
 import { PackageCard } from "@/components/ui/package-card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { requireEmployer } from "@/lib/marketplace/accounts";
+import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { beginPayment } from "@/lib/marketplace/actions";
 import { getViewer } from "@/lib/marketplace/queries";
 import { listPackageGroups } from "@/lib/marketplace/packages";
@@ -19,7 +19,7 @@ const ONE_TIME_MESSAGE = "One-time payment. No automatic recurring fees.";
 export default async function EmployerPricingPage() {
   const viewer = await getViewer();
   const access = requireEmployer(viewer);
-  if (!access.ok) redirect(access.reason === "other-account" ? "/sign-in/employer" : "/get-started/employer");
+  if (!access.ok) redirect(accessRedirect("employer", access.reason));
   const groups = await listPackageGroups();
   const paypalAvailable = providerMode("paypal") !== "disabled";
   const mpesaAvailable = providerMode("mpesa") !== "disabled";

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
 import shell from "@/components/shell.module.css";
 import styles from "./page.module.css";
-import { requireEmployer } from "@/lib/marketplace/accounts";
+import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { getViewer } from "@/lib/marketplace/queries";
 import { DashboardShell, type DashboardNavItem } from "@/components/shared/DashboardShell";
 import { Card } from "@/components/ui/card";
@@ -49,7 +49,7 @@ export default async function EmployerMessagesPage({
   const viewer = await getViewer();
   const access = requireEmployer(viewer);
   if (!access.ok) {
-    redirect(access.reason === "other-account" ? "/sign-in/employer" : "/get-started/employer");
+    redirect(accessRedirect("employer", access.reason));
   }
 
   const params = await searchParams;

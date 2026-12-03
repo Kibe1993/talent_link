@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import shell from "@/components/shell.module.css";
-import { requireEmployer } from "@/lib/marketplace/accounts";
+import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { getViewer } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import styles from "./payments.module.css";
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function EmployerPaymentsPage() {
   const viewer = await getViewer();
   const access = requireEmployer(viewer);
-  if (!access.ok) redirect(access.reason === "other-account" ? "/sign-in/employer" : "/get-started/employer");
+  if (!access.ok) redirect(accessRedirect("employer", access.reason));
   const payments = await marketplace.paymentsFor(viewer!.id);
 
   return (

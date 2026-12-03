@@ -14,7 +14,7 @@ import {
 import shell from "@/components/shell.module.css";
 import { DashboardShell } from "@/components/shared/DashboardShell";
 import styles from "./page.module.css";
-import { requireCandidate } from "@/lib/marketplace/accounts";
+import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
 import { getViewer, ownProfile, candidateDashboardAggregate } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { computeCompletion, isStale, daysSinceUpdate } from "@/lib/marketplace/completion";
@@ -40,7 +40,7 @@ export default async function CandidateDashboardPage({ searchParams }: { searchP
   const viewer = await getViewer();
   const access = requireCandidate(viewer);
   if (!access.ok) {
-    redirect(access.reason === "other-account" ? "/sign-in/candidate" : "/get-started/candidate");
+    redirect(accessRedirect("candidate", access.reason));
   }
 
   const profile = await ownProfile(viewer!);

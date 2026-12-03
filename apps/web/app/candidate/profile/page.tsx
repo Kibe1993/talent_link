@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { CandidateOnboarding } from "@/components/CandidateOnboarding";
 import shell from "@/components/shell.module.css";
-import { requireCandidate } from "@/lib/marketplace/accounts";
+import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
 import { getViewer, ownProfile } from "@/lib/marketplace/queries";
 import { DashboardShell } from "@/components/shared/DashboardShell";
 import { CANDIDATE_NAV } from "@/lib/dashboard-nav";
@@ -12,7 +12,7 @@ export default async function CandidateProfilePage() {
   const viewer = await getViewer();
   const access = requireCandidate(viewer);
   if (!access.ok) {
-    redirect(access.reason === "other-account" ? "/sign-in/candidate" : "/get-started/candidate");
+    redirect(accessRedirect("candidate", access.reason));
   }
   const profile = await ownProfile(viewer!);
   return (

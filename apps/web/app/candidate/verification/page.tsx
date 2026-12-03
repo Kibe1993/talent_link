@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { ShieldCheck, Clock, XCircle, Info, FileText, ArrowLeft } from "lucide-react";
 import shell from "@/components/shell.module.css";
 import styles from "./page.module.css";
-import { requireCandidate } from "@/lib/marketplace/accounts";
+import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
 import { getViewer, ownProfile } from "@/lib/marketplace/queries";
 import { VerificationBadge } from "@/components/ui/verification-badge";
 import { PremiumChip } from "@/components/ui/premium-chip";
@@ -57,7 +57,7 @@ export default async function CandidateVerificationPage() {
   const viewer = await getViewer();
   const access = requireCandidate(viewer);
   if (!access.ok) {
-    redirect(access.reason === "other-account" ? "/sign-in/candidate" : "/get-started/candidate");
+    redirect(accessRedirect("candidate", access.reason));
   }
 
   const profile = await ownProfile(viewer!);

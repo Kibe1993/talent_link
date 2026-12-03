@@ -4,7 +4,7 @@ import { DashboardShell } from "@/components/shared/DashboardShell";
 import { CANDIDATE_NAV } from "@/lib/dashboard-nav";
 import { EmptyState } from "@/components/ui/empty-state";
 import { JobApplicationForm } from "@/components/JobApplicationForm";
-import { requireCandidate } from "@/lib/marketplace/accounts";
+import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
 import { getViewer, listJobs } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function CandidateJobsPage() {
   const viewer = await getViewer();
   const access = requireCandidate(viewer);
-  if (!access.ok) redirect(access.reason === "other-account" ? "/sign-in/candidate" : "/get-started/candidate");
+  if (!access.ok) redirect(accessRedirect("candidate", access.reason));
   const jobs = await listJobs();
   const appliedJobIds = new Set(await marketplace.applicationJobIdsFor(viewer!.id));
 

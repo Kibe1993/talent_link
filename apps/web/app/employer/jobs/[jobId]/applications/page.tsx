@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import shell from "@/components/shell.module.css";
 import { reviewJobApplication } from "@/lib/marketplace/actions";
-import { requireEmployer } from "@/lib/marketplace/accounts";
+import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { one } from "@/lib/marketplace/params";
 import { getViewer } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
@@ -20,7 +20,7 @@ export default async function EmployerJobApplicationsPage({
 }) {
   const viewer = await getViewer();
   const access = requireEmployer(viewer);
-  if (!access.ok) redirect(access.reason === "other-account" ? "/sign-in/employer" : "/get-started/employer");
+  if (!access.ok) redirect(accessRedirect("employer", access.reason));
   const { jobId } = await params;
   const [jobs, applications, query] = await Promise.all([marketplace.jobs(), marketplace.applicationsForEmployer(viewer!), searchParams]);
   const job = jobs.find((item) => item.id === jobId && item.employerId === viewer!.id);

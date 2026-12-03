@@ -16,13 +16,14 @@ export default async function AuthAccountPage({ params }: { params: Promise<{ ac
   }
   const viewer = await getViewer();
   if (viewer) {
-
     if (viewer.memberships.includes(account)) {
       await marketplace.resolveAccount(viewer.id, account);
       redirect(dashboardPath(account));
     }
+    await marketplace.setRole(viewer.id, account);
     redirect(`/auth/${account}/continue`);
   }
+
   const title = account === "employer" ? "Register as an employer" : "Create your candidate account";
   const lead =
     account === "employer"
