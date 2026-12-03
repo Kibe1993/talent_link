@@ -144,11 +144,13 @@ describe("uploads", () => {
 });
 
 describe("marketplace store", () => {
-  it("starts production stores empty instead of loading demo marketplace records", async () => {
+  it("starts production stores empty when SEED_DEMO_DATA=false", async () => {
     const root = await mkdtemp(path.join(tmpdir(), "hra-prod-"));
     roots.push(root);
     const previous = process.env.NODE_ENV;
+    const previousSeed = process.env.SEED_DEMO_DATA;
     Reflect.set(process.env, "NODE_ENV", "production");
+    Reflect.set(process.env, "SEED_DEMO_DATA", "false");
     try {
       const market = openMarketplace(root);
       expect(await market.search({})).toEqual([]);
@@ -156,6 +158,8 @@ describe("marketplace store", () => {
     } finally {
       if (previous === undefined) Reflect.deleteProperty(process.env, "NODE_ENV");
       else Reflect.set(process.env, "NODE_ENV", previous);
+      if (previousSeed === undefined) Reflect.deleteProperty(process.env, "SEED_DEMO_DATA");
+      else Reflect.set(process.env, "SEED_DEMO_DATA", previousSeed);
     }
   });
 

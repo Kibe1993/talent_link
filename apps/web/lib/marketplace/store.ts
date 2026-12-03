@@ -54,7 +54,8 @@ async function load(root: string): Promise<Database> {
     if (code !== "ENOENT") {
       throw error;
     }
-    const initial: Database = process.env.NODE_ENV === "production"
+    const skipSeed = process.env.NODE_ENV === "production" && process.env.SEED_DEMO_DATA === "false";
+    const initial: Database = skipSeed
       ? { users: [], profiles: [], employerProfiles: [], subscriptions: [], payments: [], testimonies: [], messages: [], jobs: [], savedCandidates: [], applications: [] }
       : await buildSeed(root);
     await persist(root, initial);
