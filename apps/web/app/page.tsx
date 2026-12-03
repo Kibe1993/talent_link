@@ -8,6 +8,7 @@ import { listTestimonies, searchTalent, listJobs, getViewer } from "@/lib/market
 import { t } from "@/lib/messages";
 import { Stars } from "@/components/Stars";
 import { CandidateCard } from "@/components/ui/candidate-card";
+import { JobCard } from "@/components/ui/job-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import styles from "./page.module.css";
 
@@ -143,12 +144,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <h2 className={styles.heading}>Featured jobs</h2>
           <p className={styles.subhead}>Explore recent opportunities posted by employers on Talent Link.</p>
           {featuredJobs.length ? <div className={styles.featuredGrid}>{featuredJobs.map((job) => (
-            <article key={job.id} className={styles.reason}>
-              <div className={styles.icon}><Briefcase size={22} aria-hidden="true" /></div>
-              <h3>{job.title}</h3>
-              <p>{job.employerName} &middot; {job.county} &middot; {job.employmentType}</p>
-              <p className={styles.subhead}>{job.skills.slice(0, 4).join(", ")}</p>
-            </article>
+            <JobCard key={job.id} job={job} />
           ))}</div> : <div className={styles.emptyTalent}><EmptyState title="No jobs posted yet" description="Job opportunities will appear here as employers post them." action={{ label: "Browse all jobs", href: "/candidate/jobs" }} /></div>}
           <div className={styles.center}><Link className={styles.testimony} href="/candidate/jobs">Browse all jobs</Link></div>
         </section>

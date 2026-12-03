@@ -1,0 +1,263 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18rem;
+  gap: 2rem;
+  align-items: start;
+}
+
+@media (max-width: 64rem) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+  min-width: 0;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.categoryBadge {
+  display: inline-flex;
+  width: fit-content;
+  padding: 0.3rem 0.8rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  color: var(--color-forest);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  text-transform: capitalize;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  color: var(--color-charcoal);
+  line-height: 1.2;
+}
+
+.employerRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  color: var(--color-charcoal-soft);
+  font-size: var(--font-size-sm);
+}
+
+.employerName {
+  color: var(--color-copper);
+  font-weight: var(--font-weight-semibold);
+}
+
+.dot {
+  color: var(--color-text-muted);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 1.15rem;
+  font-family: var(--font-serif), Georgia, serif;
+  color: var(--color-charcoal);
+}
+
+.description {
+  margin: 0;
+  color: var(--color-charcoal);
+  line-height: var(--line-height-relaxed);
+  font-size: 0.95rem;
+}
+
+.skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.skill {
+  display: inline-flex;
+  padding: 0.35rem 0.7rem;
+  background-color: var(--color-surface-muted);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  color: var(--color-charcoal);
+  font-weight: var(--font-weight-medium);
+}
+
+.employerCard {
+  padding: 1.25rem;
+  border: var(--border-1);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-muted);
+}
+
+.employerCard h3 {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-serif), Georgia, serif;
+  color: var(--color-charcoal);
+}
+
+.employerAbout {
+  margin: 0 0 0.75rem;
+  color: var(--color-charcoal-soft);
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+}
+
+.employerMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  font-size: var(--font-size-sm);
+  color: var(--color-charcoal-soft);
+}
+
+.employerMeta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.applySection {
+  padding: 1.5rem;
+  border: var(--border-1);
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
+}
+
+.applyNote {
+  margin: 0 0 1rem;
+  color: var(--color-charcoal-soft);
+  font-size: var(--font-size-sm);
+}
+
+.appliedNotice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  color: var(--color-forest);
+}
+
+.appliedNotice p {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.55;
+}
+
+.paywall {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.6rem;
+  padding: 2rem 1.5rem;
+}
+
+.paywallIcon {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-surface-muted);
+  color: var(--color-forest);
+}
+
+.paywall h3 {
+  margin: 0;
+  font-family: var(--font-serif), Georgia, serif;
+  color: var(--color-charcoal);
+}
+
+.paywall p {
+  margin: 0;
+  max-width: 42ch;
+  color: var(--color-charcoal-soft);
+  font-size: var(--font-size-sm);
+  line-height: 1.55;
+}
+
+.paywallCta {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 0.5rem;
+  padding: 0.6rem 1.5rem;
+  border-radius: var(--radius-md);
+  background: var(--color-forest);
+  color: var(--color-white);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  transition: background 0.15s ease;
+}
+
+.paywallCta:hover {
+  background: var(--color-forest-dark);
+}
+
+.sidebar {
+  position: sticky;
+  top: 5rem;
+}
+
+.sidebarCard {
+  padding: 1.25rem;
+  border: var(--border-1);
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
+  box-shadow: var(--shadow-sm);
+}
+
+.sidebarTitle {
+  margin: 0 0 1rem;
+  font-size: 1.1rem;
+  font-family: var(--font-serif), Georgia, serif;
+  color: var(--color-charcoal);
+}
+
+.detailList {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.detailRow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.detailRow dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: var(--font-size-xs);
+  color: var(--color-charcoal-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.detailRow dd {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-charcoal);
+  font-weight: var(--font-weight-medium);
+  text-transform: capitalize;
+}

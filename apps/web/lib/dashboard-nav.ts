@@ -19,6 +19,7 @@ export const CANDIDATE_NAV: DashboardNavItem[] = [
   { href: "/candidate/dashboard", label: "Overview", icon: "layout-dashboard" },
   { href: "/candidate/profile", label: "My Profile", icon: "user" },
   { href: "/candidate/jobs", label: "Browse Jobs", icon: "briefcase" },
+  { href: "/candidate/pricing", label: "Packages", icon: "credit-card" },
   { href: "/candidate/documents", label: "CV and Documents", icon: "file-text" },
   { href: "/candidate/videos", label: "Video Introduction", icon: "video" },
   { href: "/candidate/visibility", label: "Profile Visibility", icon: "eye" },
