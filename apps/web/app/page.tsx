@@ -4,7 +4,7 @@ import { AuthLink } from "@/components/AuthLink";
 import { ArrowRight, MapPin, Search, Shield, Star, UserRound, Users, Zap } from "lucide-react";
 import { CategoryCarousel } from "@/components/CategoryCarousel";
 import { categories, counties } from "@/lib/marketplace/catalog";
-import { listTestimonies, searchTalent } from "@/lib/marketplace/queries";
+import { listTestimonies, searchTalent, getViewer } from "@/lib/marketplace/queries";
 import { t } from "@/lib/messages";
 import { Stars } from "@/components/Stars";
 import { CandidateCard } from "@/components/ui/candidate-card";
@@ -29,6 +29,14 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const params = await searchParams;
   const [testimonies, featured] = await Promise.all([listTestimonies(), searchTalent({})]);
   const featuredTalent = featured.slice(0, 3);
+  const viewer = await getViewer();
+
+  const findWorkHref = viewer?.role === "employer" ? "/employer/jobs"
+    : viewer?.role === "candidate" ? "/candidate/jobs"
+    : "/jobs";
+  const findTalentHref = viewer?.role === "employer" ? "/employer/search"
+    : viewer?.role === "candidate" ? "/find-talent"
+    : "/hire";
 
   return (
     <div>
@@ -41,8 +49,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             <h1 className={styles.title}>The right talent.<br /><span className={styles.secondLine}>The right <span className={styles.accent}>opportunities.<svg viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 11C76 9 177 10 296 11" /></svg></span></span></h1>
             <p className={styles.lead}>{t("home.lead")}</p>
             <div className={styles.actions}>
-              <Link className={styles.find} href="/jobs">Find Work <ArrowRight size={17} aria-hidden="true" /></Link>
-              <Link href="/hire" className={styles.join}>Find Talent <ArrowRight size={17} aria-hidden="true" /></Link>
+              <Link className={styles.find} href={findWorkHref}>Find Work <ArrowRight size={17} aria-hidden="true" /></Link>
+              <Link href={findTalentHref} className={styles.join}>Find Talent <ArrowRight size={17} aria-hidden="true" /></Link>
             </div>
             <div className={styles.trustStrip}>
               <div className={styles.avatarStack} aria-hidden="true"><span>JM</span><span>AK</span><span>WN</span><span>+</span></div>
