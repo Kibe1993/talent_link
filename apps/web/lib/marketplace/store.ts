@@ -322,6 +322,20 @@ export function openMarketplace(root: string) {
       });
     },
 
+    async setRole(userId: string, account: Role) {
+      return withLock(root, async () => {
+        const db = await load(root);
+        const user = db.users.find((item) => item.id === userId);
+        if (!user) {
+          return { ok: false as const, code: "missing" as const };
+        }
+        user.role = account;
+        user.activeAccount = account;
+        await persist(root, db);
+        return { ok: true as const, user: toViewer(user, db) };
+      });
+    },
+
     async search(query: TalentQuery) {
       return withLock(root, async () => {
         const db = await load(root);
