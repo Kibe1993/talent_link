@@ -53,20 +53,22 @@ export function AccountMenu({
 
 function SignedIn({ viewer }: { viewer: Viewer }) {
   const other = viewer.memberships.find((account) => account !== viewer.role);
+  const canJoinCandidate = viewer.isAdmin || viewer.role !== "employer";
+  const canJoinEmployer = viewer.isAdmin || viewer.role !== "candidate";
   return (
     <>
       <div className={styles.menuGroup}>
         <strong>{viewer.name}</strong>
         {viewer.memberships.includes("candidate") ? (
           <Link href="/candidate/dashboard">{t("nav.candidateDashboard")}</Link>
-        ) : (
+        ) : canJoinCandidate ? (
           <Link href="/auth/candidate">{t("nav.findWork")}</Link>
-        )}
+        ) : null}
         {viewer.memberships.includes("employer") ? (
           <Link href="/employer/dashboard">{t("nav.employerDashboard")}</Link>
-        ) : (
+        ) : canJoinEmployer ? (
           <Link href="/auth/employer">{t("nav.hireTalent")}</Link>
-        )}
+        ) : null}
         <Link href="/account">{t("nav.account")}</Link>
       </div>
       {other ? (

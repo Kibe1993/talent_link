@@ -64,3 +64,45 @@
 .panel dd {
   margin: 0 0 var(--space-4);
 }
+.options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+
+@media (max-width: 40rem) {
+  .options {
+    grid-template-columns: 1fr;
+  }
+}
+
+.optionCard {
+  display: block;
+  padding: var(--space-4);
+  border: var(--border-1);
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
+  color: var(--color-forest);
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-lg);
+  text-decoration: none;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.optionCard:hover {
+  border-color: var(--color-sage);
+  box-shadow: var(--shadow-sm);
+}
+
+.disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.disabledNote {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--color-charcoal-soft);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-normal);
+}

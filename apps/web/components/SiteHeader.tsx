@@ -10,20 +10,31 @@ import styles from "./SiteHeader.module.css";
 export async function PublicNavbar() {
   const viewer = await getViewer();
 
+  const showFindTalent = !viewer || viewer.isAdmin || viewer.role === "employer";
+  const showFindWork = !viewer || viewer.isAdmin || viewer.role === "candidate";
+
+  const navItems: { href: string; label: string; dropdown?: boolean }[] = [
+    { href: "/", label: t("nav.home") },
+  ];
+  if (showFindTalent) {
+    navItems.push({ href: "/find-talent", label: "Find Talent", dropdown: true });
+  }
+  if (showFindWork) {
+    navItems.push({ href: "/find-work", label: "Find Work", dropdown: true });
+  }
+  navItems.push(
+    { href: "/how-it-works", label: "How It Works" },
+    { href: "/about", label: "About Us" },
+    { href: "/pricing", label: "Pricing" },
+  );
+
   return (
     <header className={styles.bar}>
       <div className={styles.inner}>
         <Logo className={styles.brand} />
         <NavLinks
           label={t("nav.label")}
-          items={[
-            { href: "/", label: t("nav.home") },
-            { href: "/find-talent", label: "Find Talent", dropdown: true },
-            { href: "/find-work", label: "Find Work", dropdown: true },
-            { href: "/how-it-works", label: "How It Works" },
-            { href: "/about", label: "About Us" },
-            { href: "/pricing", label: "Pricing" },
-          ]}
+          items={navItems}
         />
         <div className={styles.actions}>
           <AccountMenu viewer={viewer} clerk={clerkConfigured} />
