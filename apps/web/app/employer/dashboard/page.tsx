@@ -193,7 +193,7 @@ export default async function EmployerDashboardPage({
               <EmptyState
                 title="No job listings yet"
                 description="Post a job to start receiving applications from candidates."
-                action={{ label: "Post a job", href: "/jobs/new" }}
+                action={{ label: "Post a job", href: "/employer/jobs/new" }}
               />
             )}
           </Card>
@@ -215,7 +215,7 @@ export default async function EmployerDashboardPage({
               <EmptyState
                 title="No payments yet"
                 description="Purchase an access package to unlock candidate contacts."
-                action={{ label: "View pricing", href: "/pricing" }}
+                action={{ label: "View pricing", href: "/employer/pricing" }}
               />
             )}
             {payments.length > 0 ? (
