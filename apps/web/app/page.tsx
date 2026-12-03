@@ -1,10 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { AuthLink } from "@/components/AuthLink";
-import { ArrowRight, MapPin, Search, Shield, Star, UserRound, Users, Zap } from "lucide-react";
+import { ArrowRight, Briefcase, MapPin, Search, Shield, Star, UserRound, Users, Zap } from "lucide-react";
 import { CategoryCarousel } from "@/components/CategoryCarousel";
 import { categories, counties } from "@/lib/marketplace/catalog";
-import { listTestimonies, searchTalent, getViewer } from "@/lib/marketplace/queries";
+import { listTestimonies, searchTalent, listJobs, getViewer } from "@/lib/marketplace/queries";
 import { t } from "@/lib/messages";
 import { Stars } from "@/components/Stars";
 import { CandidateCard } from "@/components/ui/candidate-card";
@@ -27,15 +27,20 @@ export const dynamic = "force-dynamic";
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ testimony?: string }> }) {
   const params = await searchParams;
-  const [testimonies, featured] = await Promise.all([listTestimonies(), searchTalent({})]);
+  const [testimonies, featured, jobs] = await Promise.all([listTestimonies(), searchTalent({}), listJobs()]);
   const featuredTalent = featured.slice(0, 3);
+  const featuredJobs = jobs.slice(0, 3);
   const viewer = await getViewer();
 
   const showFindWork = !viewer || viewer.isAdmin || viewer.role === "candidate";
   const showFindTalent = !viewer || viewer.isAdmin || viewer.role === "employer";
+  const showTalentSection = !viewer || viewer.isAdmin || viewer.role === "employer";
+  const showJobsSection = !viewer || viewer.isAdmin || viewer.role === "candidate";
 
   const findWorkHref = viewer?.role === "candidate" ? "/candidate/jobs" : "/jobs";
   const findTalentHref = viewer?.role === "employer" ? "/employer/search" : "/hire";
+  const searchAction = viewer?.role === "candidate" ? "/candidate/jobs" : viewer?.role === "employer" ? "/employer/search" : "/hire";
+  const categoriesHref = viewer?.role === "candidate" ? "/candidate/jobs" : viewer?.role === "employer" ? "/employer/search" : "/hire";
 
   return (
     <div>
@@ -57,7 +62,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             </div>
           </div>
         </div>
-        <form className={styles.homeSearch} action="/hire">
+        <form className={styles.homeSearch} action={searchAction}>
           <label className={styles.searchTerm}>
             <Search size={19} aria-hidden="true" />
             <span className={styles.srOnly}>Skills, occupation, or job title</span>
@@ -98,7 +103,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             srOnly: styles.srOnly,
           }}
         />
-        <div className={styles.center}><Link className={styles.inlineLink} href="/hire">View all categories <ArrowRight size={16} aria-hidden="true" /></Link></div>
+        <div className={styles.center}><Link className={styles.inlineLink} href={categoriesHref}>View all categories <ArrowRight size={16} aria-hidden="true" /></Link></div>
       </section>
 
       <section className={styles.howBand}>
@@ -123,13 +128,31 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </div>
       </section>
 
-      <section className={`${styles.section} ${styles.featuredSection}`}>
-        <p className={styles.kicker}>People ready to work</p>
-        <h2 className={styles.heading}>Featured talent</h2>
-        <p className={styles.subhead}>Explore profiles currently available in the Talent Link marketplace.</p>
-        {featuredTalent.length ? <div className={styles.featuredGrid}>{featuredTalent.map((person) => <CandidateCard key={person.id} person={person} />)}</div> : <div className={styles.emptyTalent}><EmptyState title="No published profiles yet" description="Candidate profiles will appear here as people publish them." action={{ label: "Browse all talent", href: "/find-talent" }} /></div>}
-        <div className={styles.center}><Link className={styles.testimony} href="/find-talent">Browse all talent</Link></div>
-      </section>
+      {showTalentSection ? (
+        <section className={`${styles.section} ${styles.featuredSection}`}>
+          <p className={styles.kicker}>People ready to work</p>
+          <h2 className={styles.heading}>Featured talent</h2>
+          <p className={styles.subhead}>Explore profiles currently available in the Talent Link marketplace.</p>
+          {featuredTalent.length ? <div className={styles.featuredGrid}>{featuredTalent.map((person) => <CandidateCard key={person.id} person={person} />)}</div> : <div className={styles.emptyTalent}><EmptyState title="No published profiles yet" description="Candidate profiles will appear here as people publish them." action={{ label: "Browse all talent", href: "/find-talent" }} /></div>}
+          <div className={styles.center}><Link className={styles.testimony} href="/find-talent">Browse all talent</Link></div>
+        </section>
+      ) : null}
+      {showJobsSection ? (
+        <section className={`${styles.section} ${styles.featuredSection}`}>
+          <p className={styles.kicker}>Opportunities waiting</p>
+          <h2 className={styles.heading}>Featured jobs</h2>
+          <p className={styles.subhead}>Explore recent opportunities posted by employers on Talent Link.</p>
+          {featuredJobs.length ? <div className={styles.featuredGrid}>{featuredJobs.map((job) => (
+            <article key={job.id} className={styles.reason}>
+              <div className={styles.icon}><Briefcase size={22} aria-hidden="true" /></div>
+              <h3>{job.title}</h3>
+              <p>{job.employerName} &middot; {job.county} &middot; {job.employmentType}</p>
+              <p className={styles.subhead}>{job.skills.slice(0, 4).join(", ")}</p>
+            </article>
+          ))}</div> : <div className={styles.emptyTalent}><EmptyState title="No jobs posted yet" description="Job opportunities will appear here as employers post them." action={{ label: "Browse all jobs", href: "/candidate/jobs" }} /></div>}
+          <div className={styles.center}><Link className={styles.testimony} href="/candidate/jobs">Browse all jobs</Link></div>
+        </section>
+      ) : null}
 
       <section className={`${styles.section} ${styles.whySection}`}>
         <p className={styles.kicker}>Built for real opportunity</p>
