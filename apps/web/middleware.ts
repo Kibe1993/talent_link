@@ -11,6 +11,17 @@ const isProtected = createRouteMatcher([
   "/checkout(.*)",
   "/jobs/new(.*)",
   "/testimony(.*)",
+  "/api/v1/applications(.*)",
+  "/api/v1/candidates(.*)",
+  "/api/v1/notifications(.*)",
+  "/api/v1/screening-payments(.*)",
+  "/api/v1/messages(.*)",
+  "/api/v1/employer-profile(.*)",
+  "/api/v1/candidate-profile(.*)",
+  "/api/v1/events(.*)",
+  "/api/v1/entitlements(.*)",
+  "/api/v1/payments(.*)",
+  "/api/v1/admin(.*)",
 ]);
 
 function getAllowedOrigins(): string[] {

@@ -1,13 +1,13 @@
 import { AuthLink } from "@/components/AuthLink";
 import { TestimonyForm } from "@/components/TestimonyForm";
 import shell from "@/components/shell.module.css";
-import { getViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { t } from "@/lib/messages";
 
 export const dynamic = "force-dynamic";
 
 export default async function TestimonyPage() {
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
 
   return (
     <div className={shell.page}>

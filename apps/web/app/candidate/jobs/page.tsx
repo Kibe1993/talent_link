@@ -6,7 +6,7 @@ import { CANDIDATE_NAV } from "@/lib/dashboard-nav";
 import { EmptyState } from "@/components/ui/empty-state";
 import { JobCard } from "@/components/ui/job-card";
 import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
-import { getViewer, listJobs } from "@/lib/marketplace/queries";
+import { getOptionalViewer, listJobs } from "@/lib/marketplace/queries";
 import { categories, counties } from "@/lib/marketplace/catalog";
 import { employmentTypes } from "@/lib/marketplace/types";
 import styles from "./page.module.css";
@@ -32,7 +32,7 @@ export default async function CandidateJobsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const access = requireCandidate(viewer);
   if (!access.ok) redirect(accessRedirect("candidate", access.reason));
 

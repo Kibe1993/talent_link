@@ -24,6 +24,8 @@ vi.mock("@/lib/server/db", () => ({
 import { POST as unlockPOST } from "@/app/api/v1/entitlements/unlock/route";
 import { GET as activeGET } from "@/app/api/v1/entitlements/active/route";
 import { GET as unlockedGET } from "@/app/api/v1/entitlements/unlocked/route";
+import { entitlementsService } from "@/lib/server/services/entitlements.service";
+import { settlementService } from "@/lib/server/services/settlement.service";
 import { createFakePool, type FakePool } from "@/tests/helpers/mock-pool";
 import {
   employerPrincipal,
@@ -381,5 +383,78 @@ describe("GET /v1/entitlements/unlocked — contract", () => {
 
     const res = await unlockedGET();
     expect(res.status).toBe(403);
+  });
+});
+describe("unlock after settlement — contract", () => {
+  let pool: FakePool;
+
+  beforeEach(() => {
+    pool = createFakePool();
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("entitlementsService.unlock succeeds after settlementService.settlePayment", async () => {
+    const seed = employerPrincipal();
+    setupAuth(seed);
+    setupPool(pool, seed);
+    seedEmployerProfile(pool);
+
+    const pkg = {
+      id: "pkg-1", name: "Starter", description: "", price_cents: 5000, currency: "KES",
+      access_duration_days: 30, contact_unlock_limit: 5, permitted_features: [],
+      package_type: "employer", active: true, created_at: new Date(), updated_at: new Date(), deleted_at: null,
+    };
+    const pendingPayment = {
+      id: "pay-1", employer_id: EMPLOYER_ID, package_id: "pkg-1", provider: "mpesa",
+      provider_ref: "ck-1", status: "pending", amount_cents: 5000, currency: "KES",
+      phone: "0700", paid_at: null, created_at: new Date(), updated_at: new Date(),
+    };
+    const settledPayment = { ...pendingPayment, status: "paid", paid_at: new Date() };
+    const entitlement = {
+      id: ENTITLEMENT_ID, employer_id: EMPLOYER_ID, package_id: "pkg-1", payment_id: "pay-1",
+      amount_cents: 5000, currency: "KES", status: "active", unlocks_used: 0, unlock_limit: 5,
+      starts_at: new Date(), expires_at: new Date(Date.now() + 30 * 86400000),
+      created_at: new Date(), updated_at: new Date(),
+    };
+
+    pool.when("FROM packages WHERE id", () => [pkg]);
+    pool.when("FROM payments WHERE id = $1", () => [pendingPayment]);
+    pool.when("UPDATE payments SET status", () => [settledPayment]);
+    pool.when("INSERT INTO entitlements", () => [entitlement]);
+
+    const settleResult = await settlementService.settlePayment({
+      paymentId: "pay-1", provider: "mpesa", result: "approved",
+      packageId: "pkg-1", employerId: EMPLOYER_ID, amountCents: 5000,
+      currency: "KES", providerRef: "ck-1",
+    });
+    expect(settleResult.ok).toBe(true);
+
+    pool.when("FOR UPDATE", () => [entitlement]);
+    pool.when("SELECT 1 FROM unlocked_contacts", () => []);
+    pool.when("INSERT INTO unlocked_contacts", () => [
+      { id: "uc-1", employer_id: EMPLOYER_ID, candidate_id: CANDIDATE_ID, entitlement_id: ENTITLEMENT_ID, unlocked_at: new Date() },
+    ]);
+    pool.when("UPDATE entitlements SET unlocks_used", () => []);
+    pool.when("SELECT phone, email FROM candidate_profiles", () => [
+      { phone: "0700123456", email: "jane@example.com" },
+    ]);
+
+    const unlockResult = await entitlementsService.unlock(seed.clerkUserId, CANDIDATE_ID);
+    expect(unlockResult.contact).toEqual({ phone: "0700123456", email: "jane@example.com" });
+    expect(unlockResult.remaining).toBe(4);
+  });
+
+  it("entitlementsService.unlock fails with no_active_entitlement before settlement", async () => {
+    const seed = employerPrincipal();
+    setupAuth(seed);
+    setupPool(pool, seed);
+    seedEmployerProfile(pool);
+    pool.when("FOR UPDATE", () => []);
+
+    await expect(entitlementsService.unlock(seed.clerkUserId, CANDIDATE_ID))
+      .rejects.toMatchObject({ code: "no_active_entitlement" });
   });
 });

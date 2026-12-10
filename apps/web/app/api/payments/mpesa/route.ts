@@ -3,6 +3,8 @@ import { rateLimit, WEBHOOK_RATE_LIMIT } from "@/lib/server/rate-limit";
 import { json, toProblem } from "@/lib/server/errors";
 import { ErrUnauthenticated } from "@/lib/server/errors";
 import { log } from "@/lib/server/logger";
+import { paymentsRepository } from "@/lib/server/repositories/payments.repository";
+import { settlementService } from "@/lib/server/services/settlement.service";
 
 export const dynamic = "force-dynamic";
 
@@ -40,8 +42,30 @@ export async function POST(request: Request) {
     }
 
     if (checkoutRequestId) {
-      await marketplace.applyProviderResult(checkoutRequestId, resultCode === 0 ? "approved" : "declined");
-      log.info("webhook.mpesa.processed", { checkoutRequestId, approved: resultCode === 0 });
+      const approved = resultCode === 0;
+      const payment = await paymentsRepository.findByProviderRef(checkoutRequestId);
+
+      if (payment) {
+        const result = await settlementService.settlePayment({
+          paymentId: payment.id,
+          provider: "mpesa",
+          result: approved ? "approved" : "declined",
+          packageId: payment.package_id,
+          employerId: payment.employer_id,
+          amountCents: payment.amount_cents,
+          currency: payment.currency,
+          providerRef: checkoutRequestId,
+        });
+        log.info("webhook.mpesa.processed", {
+          checkoutRequestId,
+          approved,
+          ok: result.ok,
+          code: result.ok ? undefined : result.code,
+        });
+      } else {
+        await marketplace.applyProviderResult(checkoutRequestId, approved ? "approved" : "declined");
+        log.info("webhook.mpesa.file_store_fallback", { checkoutRequestId, approved });
+      }
     }
 
     return Response.json({ ResultCode: 0, ResultDesc: "Accepted" });

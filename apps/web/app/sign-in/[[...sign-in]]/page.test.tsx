@@ -11,7 +11,7 @@ vi.mock("@/components/SignInForm", () => ({
 }));
 
 vi.mock("@/lib/marketplace/queries", () => ({
-  getViewer: vi.fn().mockResolvedValue(null),
+  getOptionalViewer: vi.fn().mockResolvedValue(null),
 }));
 
 vi.mock("@/lib/marketplace/actions", () => ({

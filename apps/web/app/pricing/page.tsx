@@ -4,7 +4,7 @@ import { Check } from "lucide-react";
 import { PackageCard } from "@/components/ui/package-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { listPackageGroups } from "@/lib/marketplace/packages";
-import { getViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { providerMode } from "@/lib/marketplace/payments";
 import { beginPayment } from "@/lib/marketplace/actions";
 import { one } from "@/lib/marketplace/params";
@@ -33,7 +33,7 @@ export default async function PricingPage({
 }) {
   const params = await searchParams;
   const groups = await listPackageGroups();
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const paypalAvailable = providerMode("paypal") !== "disabled";
   const mpesaAvailable = providerMode("mpesa") !== "disabled";
   const paymentsAvailable = paypalAvailable || mpesaAvailable;

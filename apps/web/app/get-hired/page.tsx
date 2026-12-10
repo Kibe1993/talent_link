@@ -2,14 +2,14 @@ import Link from "next/link";
 import { AuthLink } from "@/components/AuthLink";
 import { CandidateOnboarding } from "@/components/CandidateOnboarding";
 import shell from "@/components/shell.module.css";
-import { getViewer, ownProfile } from "@/lib/marketplace/queries";
+import { getOptionalViewer, ownProfile } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { t } from "@/lib/messages";
 
 export const dynamic = "force-dynamic";
 
 export default async function GetHiredPage() {
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const profile = viewer && viewer.role === "candidate" ? await ownProfile(viewer) : null;
 
   return (

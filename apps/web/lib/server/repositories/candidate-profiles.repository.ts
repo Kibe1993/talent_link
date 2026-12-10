@@ -111,6 +111,9 @@ export interface SearchFilters {
   countyId: string | null;
   industryId: string | null;
   occupationId: string | null;
+  field: string | null;
+  qualification: string | null;
+  availability: string | null;
 }
 
 async function query<T>(tx: TransactionClient | null, text: string, params: unknown[]): Promise<QueryResult<T>> {
@@ -157,9 +160,12 @@ export const candidateProfilesRepository = {
          AND ($2::uuid IS NULL OR county_id = $2)
          AND ($3::uuid IS NULL OR industry_id = $3)
          AND ($4::uuid IS NULL OR occupation_id = $4)
+         AND ($5::text IS NULL OR field = $5)
+         AND ($6::text IS NULL OR qualification = $6)
+         AND ($7::text IS NULL OR availability = $7)
        ORDER BY last_updated_at DESC
-       LIMIT $5 OFFSET $6`,
-      [filters.query, filters.countyId, filters.industryId, filters.occupationId, limit, offset],
+       LIMIT $8 OFFSET $9`,
+      [filters.query, filters.countyId, filters.industryId, filters.occupationId, filters.field, filters.qualification, filters.availability, limit, offset],
     );
   },
 

@@ -1,26 +1,33 @@
 import { redirect } from "next/navigation";
-import { Bell } from "lucide-react";
-import { EmployerComing } from "@/components/employer-coming";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
-import { getViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { DashboardShell } from "@/components/shared/DashboardShell";
 import { EMPLOYER_NAV } from "@/lib/dashboard-nav";
+import { NotificationsList } from "@/components/notifications/NotificationsList";
+import { notificationsService } from "@/lib/server/services/notifications.service";
 
 export const dynamic = "force-dynamic";
 
 export default async function EmployerNotificationsPage() {
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const access = requireEmployer(viewer);
   if (!access.ok) {
     redirect(accessRedirect("employer", access.reason));
   }
 
+  const [notifications, unreadCount] = await Promise.all([
+    notificationsService.listForUser(viewer!.id, 50, 0),
+    notificationsService.countUnread(viewer!.id),
+  ]);
+
   return (
     <DashboardShell items={EMPLOYER_NAV} name={viewer!.name}>
-      <EmployerComing
-        title="Notifications"
-        description="Payment confirmations, candidate activity, and platform updates."
-        icon={Bell}
+      <NotificationsList
+        notifications={notifications}
+        unreadCount={unreadCount}
+        backHref="/employer/dashboard"
+        emptyActionHref="/employer/search"
+        emptyActionLabel="Search talent"
       />
     </DashboardShell>
   );

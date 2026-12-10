@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, useRef } from "react";
+import { useState, useTransition, useRef, useMemo } from "react";
 import { completeCandidateOnboarding, saveCandidateDraft, type ActionState } from "@/lib/marketplace/actions";
 import { categories, counties, fieldsFor, qualifications, rateLabels } from "@/lib/marketplace/catalog";
 import { emptyCandidateDetails } from "@/lib/marketplace/onboarding";

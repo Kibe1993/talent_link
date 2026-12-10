@@ -6,7 +6,7 @@ import { DashboardShell, type DashboardNavItem } from "@/components/shared/Dashb
 import styles from "./page.module.css";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { one } from "@/lib/marketplace/params";
-import { getViewer, searchTalent } from "@/lib/marketplace/queries";
+import { getOptionalViewer, searchTalent } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { recordSearchEvent } from "@/lib/marketplace/actions";
 import { FilterSidebar, type FilterValues } from "@/components/ui/filter-sidebar";
@@ -33,7 +33,7 @@ export default async function EmployerSearchPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const access = requireEmployer(viewer);
   if (!access.ok) {
     redirect(accessRedirect("employer", access.reason));

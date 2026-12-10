@@ -6,7 +6,7 @@ import { PackageCard } from "@/components/ui/package-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { beginPayment } from "@/lib/marketplace/actions";
-import { getViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { listPackageGroups } from "@/lib/marketplace/packages";
 import { providerMode } from "@/lib/marketplace/payments";
 import { t } from "@/lib/messages";
@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 const ONE_TIME_MESSAGE = "One-time payment. No automatic recurring fees.";
 
 export default async function EmployerPricingPage() {
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const access = requireEmployer(viewer);
   if (!access.ok) redirect(accessRedirect("employer", access.reason));
   const groups = await listPackageGroups();

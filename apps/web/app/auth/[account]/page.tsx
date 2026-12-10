@@ -5,7 +5,7 @@ import { SignInForm } from "@/components/SignInForm";
 import shell from "@/components/shell.module.css";
 import { dashboardPath, isAccount } from "@/lib/marketplace/accounts";
 import { clerkConfigured } from "@/lib/config";
-import { getViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import styles from "./auth.module.css";
 
@@ -14,7 +14,7 @@ export default async function AuthAccountPage({ params }: { params: Promise<{ ac
   if (!isAccount(account)) {
     notFound();
   }
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   if (viewer) {
     if (viewer.memberships.includes(account)) {
       await marketplace.resolveAccount(viewer.id, account);

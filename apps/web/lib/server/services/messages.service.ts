@@ -1,8 +1,11 @@
 import { withTransaction } from "../db";
 import type { Principal } from "../auth/principal";
 import { employerProfilesRepository } from "../repositories/employer-profiles.repository";
+import { candidateProfilesRepository } from "../repositories/candidate-profiles.repository";
 import { messagesRepository, type MessageRow, type MessageWithPartiesRow } from "../repositories/messages.repository";
 import { ErrContactNotUnlocked, ErrForbidden, ErrNotFound } from "../errors";
+import { log } from "../logger";
+import { notificationsService } from "./notifications.service";
 
 export interface SendMessageInput {
   candidateId: string;
@@ -25,7 +28,7 @@ export const messagesService = {
       throw ErrContactNotUnlocked;
     }
 
-    return withTransaction(async (tx) => {
+    const message = await withTransaction(async (tx) => {
       return messagesRepository.insert(tx, {
         employerId: employerProfile.id,
         candidateId: input.candidateId,
@@ -34,6 +37,32 @@ export const messagesService = {
         body: input.body,
       });
     });
+
+    try {
+      const candidateProfile = await candidateProfilesRepository.findById(input.candidateId);
+      if (candidateProfile) {
+        await notificationsService.notify({
+          recipientId: candidateProfile.user_id,
+          type: "message_received",
+          title: `New message: ${input.subject}`,
+          body: input.body.slice(0, 200),
+          entityType: "message",
+          entityId: message.id,
+          emailContext: {
+            candidateName: candidateProfile.name,
+            employerName: employerProfile.organization,
+            subject: input.subject,
+          },
+        });
+      }
+    } catch (err) {
+      log.warn("notification.message_wiring_failed", {
+        messageId: message.id,
+        err: err instanceof Error ? err.message : String(err),
+      });
+    }
+
+    return message;
   },
 
   async list(principal: Principal, unreadOnly: boolean = false): Promise<MessageWithPartiesRow[]> {

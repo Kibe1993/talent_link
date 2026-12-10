@@ -4,6 +4,8 @@ import { verificationsRepository, type VerificationRow, type VerificationQueueRo
 import { candidateProfilesRepository } from "../repositories/candidate-profiles.repository";
 import { auditLogRepository } from "../repositories/audit-log.repository";
 import { ErrAlreadyProcessed, ErrReasonRequired, ErrNotFound } from "../errors";
+import { log } from "../logger";
+import { notificationsService } from "./notifications.service";
 
 export interface DecideInput {
   decision: "approved" | "rejected";
@@ -16,7 +18,7 @@ export const verificationsService = {
       throw ErrReasonRequired;
     }
 
-    return withTransaction(async (tx) => {
+    const verification = await withTransaction(async (tx) => {
       const verification = await verificationsRepository.decide(tx, {
         id: verificationId,
         status: input.decision === "approved" ? "approved" : "rejected",
@@ -45,6 +47,33 @@ export const verificationsService = {
 
       return verification;
     });
+
+    try {
+      const candidateProfile = await candidateProfilesRepository.findById(verification.candidate_id);
+      if (candidateProfile) {
+        await notificationsService.notify({
+          recipientId: candidateProfile.user_id,
+          type: input.decision === "approved" ? "verification_approved" : "verification_rejected",
+          title: input.decision === "approved" ? "Verification approved" : "Verification rejected",
+          body: input.decision === "approved"
+            ? "Your profile verification has been approved."
+            : `Your profile verification has been rejected. ${input.reason ?? ""}`,
+          entityType: "verification",
+          entityId: verificationId,
+          emailContext: {
+            candidateName: candidateProfile.name,
+            reason: input.reason,
+          },
+        });
+      }
+    } catch (err) {
+      log.warn("notification.verification_wiring_failed", {
+        verificationId,
+        err: err instanceof Error ? err.message : String(err),
+      });
+    }
+
+    return verification;
   },
 
   async listQueue(limit: number, offset: number): Promise<VerificationQueueRow[]> {

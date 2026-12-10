@@ -1,0 +1,377 @@
+import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  auth: vi.fn(),
+  currentUser: vi.fn(),
+  getPool: vi.fn(),
+  withTransaction: vi.fn(),
+  validateDatabaseUrl: vi.fn(),
+  pingDatabase: vi.fn(),
+  uploadFile: vi.fn(),
+  createSignedUrl: vi.fn(),
+  buildStorageKey: vi.fn(),
+}));
+
+vi.mock("@clerk/nextjs/server", () => ({
+  auth: mocks.auth,
+  currentUser: mocks.currentUser,
+}));
+
+vi.mock("@/lib/server/db", () => ({
+  getPool: mocks.getPool,
+  withTransaction: mocks.withTransaction,
+  validateDatabaseUrl: mocks.validateDatabaseUrl,
+  pingDatabase: mocks.pingDatabase,
+  __resetPool: vi.fn(),
+}));
+
+vi.mock("@/lib/server/storage", () => ({
+  uploadFile: mocks.uploadFile,
+  createSignedUrl: mocks.createSignedUrl,
+  buildStorageKey: mocks.buildStorageKey,
+  deleteFile: vi.fn(),
+  getPublicUrl: vi.fn(),
+  isPublicBucket: vi.fn(),
+  aclForBucket: vi.fn(),
+}));
+
+import { candidateVideosService, validateVideo, MAX_VIDEO_SIZE, ALLOWED_MIME_TYPES } from "@/lib/server/services/candidate-videos.service";
+import { createFakePool, type FakePool } from "@/tests/helpers/mock-pool";
+import {
+  candidatePrincipal,
+  employerPrincipal,
+  clerkSession,
+  clerkUser,
+  seedPrincipalQueries,
+  type PrincipalSeed,
+} from "@/tests/helpers/principals";
+
+const CANDIDATE_PROFILE_ID = "00000000-0000-1000-8000-0000000000c1";
+const CANDIDATE_USER_ID = "00000000-0000-0000-0000-000000000002";
+const VIDEO_ID = "00000000-0000-1000-8000-0000000000v1";
+const STORAGE_KEY = "c1/video/abc.mp4";
+
+function setupAuth(seed: PrincipalSeed | null): void {
+  if (seed === null) {
+    mocks.auth.mockResolvedValue({ userId: null });
+    mocks.currentUser.mockResolvedValue(null);
+    return;
+  }
+  mocks.auth.mockResolvedValue(clerkSession(seed.clerkUserId));
+  mocks.currentUser.mockResolvedValue(clerkUser(seed));
+}
+
+function setupPool(pool: FakePool, seed: PrincipalSeed | null): void {
+  mocks.getPool.mockResolvedValue(pool);
+  mocks.withTransaction.mockImplementation(
+    async (cb: (tx: { query: FakePool["query"] }) => Promise<unknown>) => cb({ query: pool.query }),
+  );
+  if (seed) {
+    seedPrincipalQueries(pool, seed);
+  }
+}
+
+function seedCandidateProfile(pool: FakePool, userId: string = CANDIDATE_USER_ID): void {
+  pool.when("FROM candidate_profiles WHERE id = $1", () => [
+    { id: CANDIDATE_PROFILE_ID, user_id: userId, name: "Jane", profile_status: "published", visibility: "visible" },
+  ]);
+}
+
+function seedEmployerProfile(pool: FakePool): void {
+  pool.when("FROM employer_profiles WHERE user_id", () => [
+    { id: "emp-1", user_id: "emp-user-1", organization: "Acme", account_status: "active" },
+  ]);
+}
+
+function seedEntitlement(pool: FakePool): void {
+  pool.when(/FROM entitlements\s+WHERE employer_id/, () => [
+    { id: "ent-1", employer_id: "emp-1", status: "active", expires_at: new Date(Date.now() + 86400000) },
+  ]);
+}
+
+function makeVideo(overrides: Partial<{
+  id: string;
+  candidate_profile_id: string;
+  kind: string;
+  storage_key: string;
+  language: string;
+  duration_seconds: number | null;
+  size_bytes: number;
+}> = {}) {
+  return {
+    id: VIDEO_ID,
+    candidate_profile_id: CANDIDATE_PROFILE_ID,
+    kind: "introduction",
+    storage_key: STORAGE_KEY,
+    language: "en",
+    duration_seconds: 60,
+    size_bytes: 5_000_000,
+    created_at: new Date(),
+    updated_at: new Date(),
+    ...overrides,
+  };
+}
+
+describe("validateVideo", () => {
+  it("accepts video/mp4 with .mp4 extension under size limit", () => {
+    expect(() => validateVideo("video/mp4", "intro.mp4", 1000)).not.toThrow();
+  });
+
+  it("accepts video/webm with .webm extension under size limit", () => {
+    expect(() => validateVideo("video/webm", "intro.webm", 1000)).not.toThrow();
+  });
+
+  it("rejects unsupported MIME type", () => {
+    expect(() => validateVideo("video/avi", "intro.avi", 1000)).toThrow();
+  });
+
+  it("rejects unsupported extension even with valid MIME", () => {
+    expect(() => validateVideo("video/mp4", "intro.mov", 1000)).toThrow();
+  });
+
+  it("rejects video over 50MB", () => {
+    expect(() => validateVideo("video/mp4", "intro.mp4", MAX_VIDEO_SIZE + 1)).toThrow();
+  });
+
+  it("rejects empty video", () => {
+    expect(() => validateVideo("video/mp4", "intro.mp4", 0)).toThrow();
+  });
+
+  it("exports ALLOWED_MIME_TYPES with video/mp4 and video/webm", () => {
+    expect(ALLOWED_MIME_TYPES.has("video/mp4")).toBe(true);
+    expect(ALLOWED_MIME_TYPES.has("video/webm")).toBe(true);
+  });
+});
+
+describe("candidateVideosService — contract", () => {
+  let pool: FakePool;
+
+  beforeEach(() => {
+    pool = createFakePool();
+    mocks.uploadFile.mockResolvedValue({ storageKey: STORAGE_KEY });
+    mocks.createSignedUrl.mockResolvedValue("https://signed.example.com/video");
+    mocks.buildStorageKey.mockReturnValue(STORAGE_KEY);
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  describe("uploadVideo", () => {
+    it("uploads video to Storage and creates DB record", async () => {
+      const seed = candidatePrincipal();
+      setupAuth(seed);
+      setupPool(pool, seed);
+      seedCandidateProfile(pool);
+      pool.when("INSERT INTO candidate_videos", () => [makeVideo()]);
+
+      const video = await candidateVideosService.uploadVideo({
+        candidateUserId: CANDIDATE_USER_ID,
+        candidateProfileId: CANDIDATE_PROFILE_ID,
+        bytes: Buffer.alloc(5_000_000),
+        mimeType: "video/mp4",
+        filename: "intro.mp4",
+        kind: "introduction",
+        language: "en",
+        durationSeconds: 60,
+      });
+
+      expect(video.id).toBe(VIDEO_ID);
+      expect(mocks.uploadFile).toHaveBeenCalledWith("videos", STORAGE_KEY, expect.any(Buffer), "video/mp4");
+    });
+
+    it("throws not_found when candidate profile missing", async () => {
+      const seed = candidatePrincipal();
+      setupAuth(seed);
+      setupPool(pool, seed);
+      pool.when("FROM candidate_profiles WHERE id = $1", () => []);
+
+      await expect(
+        candidateVideosService.uploadVideo({
+          candidateUserId: CANDIDATE_USER_ID,
+          candidateProfileId: CANDIDATE_PROFILE_ID,
+          bytes: Buffer.alloc(100),
+          mimeType: "video/mp4",
+          filename: "intro.mp4",
+          kind: "introduction",
+          language: "en",
+          durationSeconds: null,
+        }),
+      ).rejects.toMatchObject({ code: "not_found" });
+    });
+
+    it("throws forbidden when requester does not own the profile", async () => {
+      const seed = candidatePrincipal();
+      setupAuth(seed);
+      setupPool(pool, seed);
+      seedCandidateProfile(pool, "different-user-id");
+
+      await expect(
+        candidateVideosService.uploadVideo({
+          candidateUserId: CANDIDATE_USER_ID,
+          candidateProfileId: CANDIDATE_PROFILE_ID,
+          bytes: Buffer.alloc(100),
+          mimeType: "video/mp4",
+          filename: "intro.mp4",
+          kind: "introduction",
+          language: "en",
+          durationSeconds: null,
+        }),
+      ).rejects.toMatchObject({ code: "forbidden" });
+    });
+
+    it("throws on unsupported video format", async () => {
+      const seed = candidatePrincipal();
+      setupAuth(seed);
+      setupPool(pool, seed);
+      seedCandidateProfile(pool);
+
+      await expect(
+        candidateVideosService.uploadVideo({
+          candidateUserId: CANDIDATE_USER_ID,
+          candidateProfileId: CANDIDATE_PROFILE_ID,
+          bytes: Buffer.alloc(100),
+          mimeType: "video/avi",
+          filename: "intro.avi",
+          kind: "introduction",
+          language: "en",
+          durationSeconds: null,
+        }),
+      ).rejects.toMatchObject({ code: "unsupported_video_format" });
+    });
+
+    it("throws on video over 50MB", async () => {
+      const seed = candidatePrincipal();
+      setupAuth(seed);
+      setupPool(pool, seed);
+      seedCandidateProfile(pool);
+
+      await expect(
+        candidateVideosService.uploadVideo({
+          candidateUserId: CANDIDATE_USER_ID,
+          candidateProfileId: CANDIDATE_PROFILE_ID,
+          bytes: Buffer.alloc(MAX_VIDEO_SIZE + 1),
+          mimeType: "video/mp4",
+          filename: "intro.mp4",
+          kind: "introduction",
+          language: "en",
+          durationSeconds: null,
+        }),
+      ).rejects.toMatchObject({ code: "video_too_large" });
+    });
+  });
+
+  describe("listVideos", () => {
+    it("returns videos for candidate owner", async () => {
+      const seed = candidatePrincipal();
+      setupAuth(seed);
+      setupPool(pool, seed);
+      seedCandidateProfile(pool);
+      const videos = [makeVideo()];
+      pool.when("FROM candidate_videos WHERE candidate_profile_id", () => videos);
+
+      const result = await candidateVideosService.listVideos(CANDIDATE_USER_ID, CANDIDATE_PROFILE_ID);
+      expect(result).toEqual(videos);
+    });
+
+    it("returns videos for employer with entitlement", async () => {
+      const seed = employerPrincipal();
+      setupAuth(seed);
+      setupPool(pool, seed);
+      seedCandidateProfile(pool);
+      seedEmployerProfile(pool);
+      seedEntitlement(pool);
+      pool.when("FROM candidate_videos WHERE candidate_profile_id", () => [makeVideo()]);
+
+      const result = await candidateVideosService.listVideos(seed.clerkUserId, CANDIDATE_PROFILE_ID);
+      expect(result).toHaveLength(1);
+    });
+
+    it("throws forbidden for employer without entitlement", async () => {
+      const seed = employerPrincipal();
+      setupAuth(seed);
+      setupPool(pool, seed);
+      seedCandidateProfile(pool);
+      seedEmployerProfile(pool);
+      pool.when("FROM entitlements WHERE employer_id", () => []);
+
+      await expect(
+        candidateVideosService.listVideos(seed.clerkUserId, CANDIDATE_PROFILE_ID),
+      ).rejects.toMatchObject({ code: "forbidden" });
+    });
+
+    it("throws not_found when candidate profile missing", async () => {
+      const seed = candidatePrincipal();
+      setupAuth(seed);
+      setupPool(pool, seed);
+      pool.when("FROM candidate_profiles WHERE id = $1", () => []);
+
+      await expect(
+        candidateVideosService.listVideos(CANDIDATE_USER_ID, CANDIDATE_PROFILE_ID),
+      ).rejects.toMatchObject({ code: "not_found" });
+    });
+  });
+
+  describe("getSignedVideoUrl", () => {
+    it("returns signed URL for candidate owner", async () => {
+      const seed = candidatePrincipal();
+      setupAuth(seed);
+      setupPool(pool, seed);
+      seedCandidateProfile(pool);
+      pool.when("FROM candidate_videos WHERE candidate_profile_id", () => [makeVideo()]);
+
+      const result = await candidateVideosService.getSignedVideoUrl(
+        CANDIDATE_USER_ID,
+        CANDIDATE_PROFILE_ID,
+        VIDEO_ID,
+      );
+
+      expect(result.url).toBe("https://signed.example.com/video");
+      expect(result.video.id).toBe(VIDEO_ID);
+      expect(mocks.createSignedUrl).toHaveBeenCalledWith("videos", STORAGE_KEY, 3600);
+    });
+
+    it("returns signed URL for employer with entitlement", async () => {
+      const seed = employerPrincipal();
+      setupAuth(seed);
+      setupPool(pool, seed);
+      seedCandidateProfile(pool);
+      seedEmployerProfile(pool);
+      seedEntitlement(pool);
+      pool.when("FROM candidate_videos WHERE candidate_profile_id", () => [makeVideo()]);
+
+      const result = await candidateVideosService.getSignedVideoUrl(
+        seed.clerkUserId,
+        CANDIDATE_PROFILE_ID,
+        VIDEO_ID,
+      );
+
+      expect(result.url).toBe("https://signed.example.com/video");
+    });
+
+    it("throws not_found when video not found", async () => {
+      const seed = candidatePrincipal();
+      setupAuth(seed);
+      setupPool(pool, seed);
+      seedCandidateProfile(pool);
+      pool.when("FROM candidate_videos WHERE candidate_profile_id", () => []);
+
+      await expect(
+        candidateVideosService.getSignedVideoUrl(CANDIDATE_USER_ID, CANDIDATE_PROFILE_ID, "missing"),
+      ).rejects.toMatchObject({ code: "not_found" });
+    });
+
+    it("throws forbidden for employer without entitlement", async () => {
+      const seed = employerPrincipal();
+      setupAuth(seed);
+      setupPool(pool, seed);
+      seedCandidateProfile(pool);
+      seedEmployerProfile(pool);
+      pool.when("FROM entitlements WHERE employer_id", () => []);
+
+      await expect(
+        candidateVideosService.getSignedVideoUrl(seed.clerkUserId, CANDIDATE_PROFILE_ID, VIDEO_ID),
+      ).rejects.toMatchObject({ code: "forbidden" });
+    });
+  });
+});

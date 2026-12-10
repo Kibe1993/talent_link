@@ -6,18 +6,24 @@ import { marketplace } from "./store";
 import { readSessionUserId } from "./session";
 import { computeCompletion } from "./completion";
 import { resolveAdminFromMetadata } from "./admin-role";
+import { resolveAdminStatus } from "@/lib/server/auth/admin-status";
 import type { AdminRoleSource } from "./admin-role";
-import type { TalentQuery, Viewer } from "./types";
+import type { TalentQuery, Viewer, TalentCardData, CategoryId, Availability } from "./types";
 import type {
   CandidateDashboardApiResponse,
   EmployerDashboardApiResponse,
   EmployerAnalyticsApiResponse,
   EmployerTrendsApiResponse,
   MeApiResponse,
+  RecentPayment,
 } from "./api-client";
 import { employersService, type TrendPeriod } from "@/lib/server/services/employers.service";
 import { candidatesService } from "@/lib/server/services/candidates.service";
+import { paymentsRepository } from "@/lib/server/repositories/payments.repository";
+import { candidateProfilesRepository, type SearchFilters, type CandidateProfileRow } from "@/lib/server/repositories/candidate-profiles.repository";
+import { countiesRepository } from "@/lib/server/repositories/counties.repository";
 import { ErrValidation } from "@/lib/server/errors";
+import { log } from "@/lib/server/logger";
 
 async function readRouteBestEffort(): Promise<string> {
   try {
@@ -58,7 +64,12 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export const getViewer = cache(async (): Promise<Viewer | null> => {
+export type ViewerResult =
+  | { kind: "unauthenticated" }
+  | { kind: "viewer"; viewer: Viewer }
+  | { kind: "infrastructure_error"; error: unknown; stage: string };
+
+export const getViewer = cache(async (): Promise<ViewerResult> => {
   if (clerkConfigured) {
     let stage: "auth" | "currentUser" | "syncClerk" = "auth";
     let attempts = 0;
@@ -66,7 +77,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
       const { auth, currentUser } = await import("@clerk/nextjs/server");
       const { userId } = await auth();
       if (!userId) {
-        return null;
+        return { kind: "unauthenticated" };
       }
       stage = "currentUser";
       let clerkUser: Awaited<ReturnType<typeof currentUser>> = null;
@@ -100,37 +111,39 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
             : undefined;
         if (metadataRole === "employer" || metadataRole === "candidate") {
           return {
-            id: userId,
-            email,
-            name,
-            role: metadataRole,
-            memberships: [metadataRole],
-            accountReview: false,
-            subscribed: false,
-            plan: null,
-            subscriptionExpiresAt: null,
-            isAdmin: false,
+            kind: "viewer",
+            viewer: {
+              id: userId,
+              email,
+              name,
+              role: metadataRole,
+              memberships: [metadataRole],
+              accountReview: false,
+              subscribed: false,
+              plan: null,
+              subscriptionExpiresAt: null,
+              isAdmin: false,
+            },
           };
         }
-        return null;
+        return { kind: "unauthenticated" };
       }
       let isAdmin = false;
       let adminSource: AdminRoleSource = "default_false";
-      const resolution = resolveAdminFromMetadata(clerkUser);
-      if (resolution.definitive) {
-        isAdmin = resolution.isAdmin;
-        adminSource = "clerk_metadata";
+      const metadataStatus = resolveAdminStatus(clerkUser, null);
+      if (metadataStatus.kind === "admin") {
+        isAdmin = true;
+        adminSource = metadataStatus.source;
+      } else if (metadataStatus.kind === "not_admin") {
+        isAdmin = false;
+        adminSource = metadataStatus.source;
       } else {
-        const reason = clerkUser === null ? "current_user_null"
-          : "adminRole" in ((clerkUser as { publicMetadata?: object }).publicMetadata ?? {})
-            ? "metadata_malformed"
-            : "metadata_absent";
-        try { console.warn("viewer.admin.fallback", { reason, clerkUserId: userId }); } catch {}
         try {
           const { buildPrincipal } = await import("@/lib/server/auth/principal");
           const principal = await buildPrincipal();
-          isAdmin = principal.roles.includes("admin");
-          adminSource = "api_roles";
+          const dbStatus = resolveAdminStatus(clerkUser, principal);
+          isAdmin = dbStatus.kind === "admin";
+          adminSource = dbStatus.kind === "admin" || dbStatus.kind === "not_admin" ? dbStatus.source : "default_false";
         } catch (err) {
           if (
             err !== null &&
@@ -142,38 +155,90 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
               "failureCategory" in err
                 ? (err as { failureCategory: unknown }).failureCategory
                 : undefined;
-            try {
-              console.warn("viewer.admin.db_unavailable", { clerkUserId: userId, failureCategory });
-            } catch {}
+            log.warn("viewer.admin.db_unavailable", { clerkUserId: userId, failureCategory });
           }
           isAdmin = false;
           adminSource = "default_false";
         }
       }
-      try { console.info("viewer.admin.resolved", { source: adminSource, isAdmin, clerkUserId: userId }); } catch {}
-      return { ...viewer, isAdmin };
+      log.info("viewer.admin.resolved", { source: adminSource, isAdmin, clerkUserId: userId });
+      return { kind: "viewer", viewer: { ...viewer, isAdmin } };
     } catch (err) {
       console.error(
         "viewer.lookup.failed",
         { stage, route: await readRouteBestEffort(), attempts: attempts || 1, ...describeClerkError(err) },
         err,
       );
-      return null;
+      return { kind: "infrastructure_error", error: err, stage };
     }
   }
 
   const userId = await readSessionUserId();
   if (!userId) {
-    return null;
+    return { kind: "unauthenticated" };
   }
   const viewer = await marketplace.viewer(userId);
   if (!viewer) {
-    return null;
+    return { kind: "unauthenticated" };
   }
-  return { ...viewer, isAdmin: false };
+  return { kind: "viewer", viewer: { ...viewer, isAdmin: false } };
 });
 
-export async function searchTalent(query: TalentQuery) {
+export function unwrapViewer(result: ViewerResult): Viewer | null {
+  if (result.kind === "viewer") return result.viewer;
+  if (result.kind === "unauthenticated") return null;
+  throw result.error;
+}
+
+export async function getOptionalViewer(): Promise<Viewer | null> {
+  return unwrapViewer(await getViewer());
+}
+
+function rowToCard(row: CandidateProfileRow): TalentCardData {
+  return {
+    id: row.id,
+    name: row.name,
+    headline: row.headline,
+    category: (row.premium_category || "professionals") as CategoryId,
+    field: row.field,
+    qualification: row.qualification,
+    county: "",
+    rateLabel: row.rate_label,
+    years: row.years,
+    availability: (row.availability || "full-time") as Availability,
+    skills: row.skills,
+    photoUrl: `/media/photos/${row.id}`,
+  };
+}
+
+export async function searchTalent(query: TalentQuery): Promise<TalentCardData[]> {
+  const useFallback = process.env.MARKETPLACE_FILE_STORE_FALLBACK === "true";
+
+  if (!useFallback) {
+    try {
+      let countyId: string | null = null;
+      if (query.county) {
+        const county = await countiesRepository.findByName(query.county);
+        countyId = county?.id ?? null;
+      }
+      const filters: SearchFilters = {
+        query: query.q ?? null,
+        countyId,
+        industryId: null,
+        occupationId: null,
+        field: query.field ?? null,
+        qualification: query.qualification ?? null,
+        availability: query.availability ?? null,
+      };
+      const rows = await candidateProfilesRepository.search(filters, 100, 0);
+      return rows.map(rowToCard);
+    } catch (err) {
+      log.warn("search.supabase_failed", {
+        err: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
   const profiles = await marketplace.search(query);
   return profiles.map(toCard);
 }
@@ -199,7 +264,28 @@ export async function listJobs() {
 }
 export async function candidateDashboardAggregate(viewer: Viewer): Promise<CandidateDashboardApiResponse> {
   const dashboard = await candidatesService.getDashboard(viewer.id);
-  return dashboard as unknown as CandidateDashboardApiResponse;
+  const profile = dashboard.profile as {
+    profile_completion: number;
+    profile_status: string;
+    verification_status: string;
+    last_updated_at: Date;
+  };
+  const stats = dashboard.stats as {
+    profileViews: number;
+    shortlisted: number;
+    unreadMessages: number;
+  };
+  return {
+    profileViews: stats.profileViews,
+    shortlistedBy: stats.shortlisted,
+    applications: 0, // TODO Phase 2: wire applicationsRepository.countByCandidate when table exists
+    unreadMessages: stats.unreadMessages,
+    profileCompletion: profile.profile_completion,
+    status: profile.profile_status,
+    isVerified: profile.verification_status === "verified",
+    plan: null, // TODO: wire from active entitlement tier
+    lastUpdatedAt: profile.last_updated_at.toISOString(),
+  };
 }
 
 interface EntitlementRow {
@@ -240,6 +326,16 @@ function mapAccessUsage(e: EntitlementRow | null | undefined) {
   };
 }
 
+async function mapRecentPayments(employerId: string): Promise<RecentPayment[]> {
+  const rows = await paymentsRepository.findByEmployer(employerId);
+  return rows.slice(0, 5).map((r) => ({
+    id: r.id,
+    amount: r.amount_cents / 100,
+    packageName: r.package_name,
+    createdAt: r.created_at.toISOString(),
+  }));
+}
+
 export async function employerDashboardAggregate(viewer: Viewer): Promise<EmployerDashboardApiResponse> {
   const dashboard = await employersService.getDashboard(viewer.id) as {
     stats?: { savedCount?: number; unlockedCount?: number; activeEntitlement?: EntitlementRow | null };
@@ -248,9 +344,9 @@ export async function employerDashboardAggregate(viewer: Viewer): Promise<Employ
   return {
     savedCandidatesCount: stats?.savedCount ?? 0,
     unlockedContactsCount: stats?.unlockedCount ?? 0,
-    jobListingsCount: 0,
+    jobListingsCount: 0, // TODO Phase 2: wire jobsRepository.countByEmployer when repository exists
     activeEntitlement: mapEntitlementSummary(stats?.activeEntitlement),
-    recentPayments: [],
+    recentPayments: await mapRecentPayments(viewer.id),
   };
 }
 
@@ -270,7 +366,7 @@ export async function employerAnalyticsAggregate(viewer: Viewer): Promise<Employ
       distinctViewedCandidates: analytics.distinctViewed ?? 0,
     },
     accessUsage: mapAccessUsage(analytics.activeEntitlement),
-    recentPayments: [],
+    recentPayments: await mapRecentPayments(viewer.id),
   };
 }
 

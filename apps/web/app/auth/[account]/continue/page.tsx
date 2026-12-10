@@ -6,7 +6,7 @@ import shell from "@/components/shell.module.css";
 import styles from "./continue.module.css";
 import { dashboardPath, isAccount } from "@/lib/marketplace/accounts";
 import { clerkConfigured } from "@/lib/config";
-import { getViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 
 export default async function AuthContinuePage({ params }: { params: Promise<{ account: string }> }) {
@@ -14,7 +14,7 @@ export default async function AuthContinuePage({ params }: { params: Promise<{ a
   if (!isAccount(account)) {
     notFound();
   }
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   if (!viewer) {
     redirect(`/auth/${account}`);
   }

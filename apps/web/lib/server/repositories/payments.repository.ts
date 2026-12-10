@@ -158,4 +158,12 @@ export const paymentsRepository = {
     );
     return rows[0] ?? null;
   },
+
+  async findPaidScreeningForCandidate(candidateProfileId: string): Promise<ScreeningPaymentRow | null> {
+    const rows = await (await getPool()).query<ScreeningPaymentRow>(
+      `SELECT * FROM screening_payments WHERE candidate_id = $1 AND status = 'paid' ORDER BY paid_at DESC LIMIT 1`,
+      [candidateProfileId],
+    );
+    return rows[0] ?? null;
+  },
 };

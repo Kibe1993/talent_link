@@ -4,7 +4,7 @@ import { categories, categoryTitle, counties } from "@/lib/marketplace/catalog";
 import { one } from "@/lib/marketplace/params";
 import { listJobs } from "@/lib/marketplace/queries";
 import { employmentTypes } from "@/lib/marketplace/types";
-import { getViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { JobApplicationForm } from "@/components/JobApplicationForm";
 import { t } from "@/lib/messages";
@@ -19,7 +19,7 @@ export default async function JobsPage({
 }) {
   const params = await searchParams;
   const allJobs = await listJobs();
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const appliedJobIds = viewer?.role === "candidate" ? new Set(await marketplace.applicationJobIdsFor(viewer.id)) : new Set<string>();
   const query = one(params.q).trim().toLocaleLowerCase();
   const category = one(params.category);

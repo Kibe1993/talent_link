@@ -1,14 +1,14 @@
 import { Show, UserButton } from "@clerk/nextjs";
 import { AccountMenu } from "@/components/AccountMenu";
 import { clerkConfigured } from "@/lib/config";
-import { getViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { t } from "@/lib/messages";
 import { NavLinks } from "./NavLinks";
 import { Logo } from "./shared/Logo";
 import styles from "./SiteHeader.module.css";
 
 export async function PublicNavbar() {
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
 
   const showFindTalent = !viewer || viewer.isAdmin || viewer.role === "employer";
   const showFindWork = !viewer || viewer.isAdmin || viewer.role === "candidate";

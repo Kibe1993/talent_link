@@ -15,7 +15,7 @@ import {
 import shell from "@/components/shell.module.css";
 import styles from "./page.module.css";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
-import { getViewer, listJobs, employerAnalyticsAggregate, employerTrendsAggregate } from "@/lib/marketplace/queries";
+import { getOptionalViewer, listJobs, employerAnalyticsAggregate, employerTrendsAggregate } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { planContactUnlockLimit, planDays } from "@/lib/marketplace/payments";
 import { DashboardShell, type DashboardNavItem } from "@/components/shared/DashboardShell";
@@ -47,7 +47,7 @@ function daysRemaining(expiresAt: string | null): number | null {
 }
 
 export default async function EmployerAnalyticsPage() {
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const access = requireEmployer(viewer);
   if (!access.ok) {
     redirect(accessRedirect("employer", access.reason));

@@ -3,26 +3,21 @@ import { ErrForbidden } from "../errors";
 import { log } from "../logger";
 import type { Principal } from "./principal";
 import { requireAuth } from "./require-auth";
-
-interface ClerkPublicMetadata {
-  adminRole?: string;
-}
+import { resolveAdminStatus } from "./admin-status";
 
 export async function requireAdmin(): Promise<Principal> {
   const principal = await requireAuth();
-
   const clerkUser = await currentUser();
-  const publicMetadata = clerkUser?.publicMetadata as ClerkPublicMetadata | undefined;
-  const adminRole = publicMetadata?.adminRole;
+  const status = resolveAdminStatus(clerkUser, principal);
 
-  if (adminRole === "admin" || principal.roles.includes("admin")) {
+  if (status.kind === "admin") {
     log.info("auth.admin.access.granted", { clerkUserId: principal.clerkUserId });
     return principal;
   }
 
   log.warn("auth.admin.access.denied", {
     clerkUserId: principal.clerkUserId,
-    reason: "missing_role",
+    reason: status.kind === "indeterminate" ? status.reason : "missing_role",
   });
   throw ErrForbidden;
 }

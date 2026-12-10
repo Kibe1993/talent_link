@@ -1,4 +1,4 @@
-import { withTransaction } from "../db";
+import { withTransaction, type TransactionClient } from "../db";
 import type { Principal } from "../auth/principal";
 import { paymentsRepository, type PaymentRow, type AdminPaymentRow, type RevenueSummaryRow } from "../repositories/payments.repository";
 import { packagesRepository } from "../repositories/packages.repository";
@@ -45,6 +45,10 @@ export const paymentsService = {
         phone: input.phone,
       });
     });
+  },
+
+  async settle(tx: TransactionClient, paymentId: string, status: string, paidAt: Date): Promise<PaymentRow | null> {
+    return paymentsRepository.settle(tx, paymentId, status, paidAt);
   },
 
   async listForEmployer(userId: string) {

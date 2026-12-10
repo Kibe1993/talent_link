@@ -2,14 +2,14 @@ import { redirect } from "next/navigation";
 import { KeyRound } from "lucide-react";
 import { EmployerComing } from "@/components/employer-coming";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
-import { getViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { DashboardShell } from "@/components/shared/DashboardShell";
 import { EMPLOYER_NAV } from "@/lib/dashboard-nav";
 
 export const dynamic = "force-dynamic";
 
 export default async function EmployerUnlockedPage() {
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const access = requireEmployer(viewer);
   if (!access.ok) {
     redirect(accessRedirect("employer", access.reason));

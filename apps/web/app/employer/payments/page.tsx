@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import shell from "@/components/shell.module.css";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
-import { getViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import styles from "./payments.module.css";
 import { DashboardShell } from "@/components/shared/DashboardShell";
@@ -11,7 +11,7 @@ import { EMPLOYER_NAV } from "@/lib/dashboard-nav";
 export const dynamic = "force-dynamic";
 
 export default async function EmployerPaymentsPage() {
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const access = requireEmployer(viewer);
   if (!access.ok) redirect(accessRedirect("employer", access.reason));
   const payments = await marketplace.paymentsFor(viewer!.id);

@@ -6,7 +6,7 @@ import styles from "./page.module.css";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { categoryTitle } from "@/lib/marketplace/catalog";
 import { one } from "@/lib/marketplace/params";
-import { getViewer, talentProfile } from "@/lib/marketplace/queries";
+import { getOptionalViewer, talentProfile } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { setCandidateSaved, recordProfileView } from "@/lib/marketplace/actions";
 import { Portrait } from "@/components/Portrait";
@@ -26,7 +26,7 @@ export default async function EmployerCandidatePage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const access = requireEmployer(viewer);
   if (!access.ok) {
     redirect(accessRedirect("employer", access.reason));

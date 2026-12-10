@@ -4,7 +4,7 @@ import { ShieldCheck, Clock, XCircle, Info, FileText, ArrowLeft } from "lucide-r
 import shell from "@/components/shell.module.css";
 import styles from "./page.module.css";
 import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
-import { getViewer, ownProfile } from "@/lib/marketplace/queries";
+import { getOptionalViewer, ownProfile } from "@/lib/marketplace/queries";
 import { VerificationBadge } from "@/components/ui/verification-badge";
 import { PremiumChip } from "@/components/ui/premium-chip";
 import { Card } from "@/components/ui/card";
@@ -54,7 +54,7 @@ const LEVELS: Array<{
 ];
 
 export default async function CandidateVerificationPage() {
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const access = requireCandidate(viewer);
   if (!access.ok) {
     redirect(accessRedirect("candidate", access.reason));

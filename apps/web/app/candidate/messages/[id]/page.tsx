@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 
 import styles from "./page.module.css";
 import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
-import { getViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { markMessageAsRead } from "@/lib/marketplace/actions";
 import { DashboardShell } from "@/components/shared/DashboardShell";
 import { Card } from "@/components/ui/card";
@@ -31,7 +31,7 @@ export default async function CandidateMessageViewPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const access = requireCandidate(viewer);
   if (!access.ok) {
     redirect(accessRedirect("candidate", access.reason));

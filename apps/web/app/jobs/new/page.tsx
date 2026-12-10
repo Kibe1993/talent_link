@@ -2,13 +2,13 @@ import Link from "next/link";
 import { AuthLink } from "@/components/AuthLink";
 import { JobForm } from "@/components/JobForm";
 import shell from "@/components/shell.module.css";
-import { getViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { t } from "@/lib/messages";
 
 export const dynamic = "force-dynamic";
 
 export default async function NewJobPage() {
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
 
   return (
     <div className={shell.page}>

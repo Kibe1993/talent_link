@@ -9,7 +9,7 @@ import { paymentsRepository, type RevenueSummaryRow } from "../repositories/paym
 import { entitlementsRepository } from "../repositories/entitlements.repository";
 import { auditLogRepository } from "../repositories/audit-log.repository";
 import { eventsRepository } from "../repositories/events.repository";
-import { ErrCannotSuspendSelf, ErrNotFound } from "../errors";
+import { ErrCannotSuspendSelf, ErrCannotModifySelf, ErrNotFound } from "../errors";
 
 export interface AdminStats {
   candidates: number;
@@ -60,6 +60,7 @@ export const adminService = {
   },
 
   async suspendCandidate(principal: Principal, id: string): Promise<void> {
+    if (principal.userId === id) throw ErrCannotModifySelf;
     await withTransaction(async (tx) => {
       await usersRepository.updateStatus(tx, id, "suspended");
       await auditLogRepository.insertWithinTx(tx, principal.userId, "candidate.suspend", "candidate", id, {});
@@ -67,6 +68,7 @@ export const adminService = {
   },
 
   async activateCandidate(principal: Principal, id: string): Promise<void> {
+    if (principal.userId === id) throw ErrCannotModifySelf;
     await withTransaction(async (tx) => {
       await usersRepository.updateStatus(tx, id, "active");
       await auditLogRepository.insertWithinTx(tx, principal.userId, "candidate.activate", "candidate", id, {});
@@ -74,6 +76,7 @@ export const adminService = {
   },
 
   async deleteCandidate(principal: Principal, id: string): Promise<void> {
+    if (principal.userId === id) throw ErrCannotModifySelf;
     await withTransaction(async (tx) => {
       await usersRepository.updateStatus(tx, id, "deleted");
       await auditLogRepository.insertWithinTx(tx, principal.userId, "candidate.delete", "candidate", id, {});
@@ -108,6 +111,7 @@ export const adminService = {
   },
 
   async activateEmployer(principal: Principal, id: string): Promise<void> {
+    if (principal.userId === id) throw ErrCannotModifySelf;
     await withTransaction(async (tx) => {
       await usersRepository.updateStatus(tx, id, "active");
       await auditLogRepository.insertWithinTx(tx, principal.userId, "employer.activate", "employer", id, {});

@@ -65,6 +65,20 @@ const baseViewer: Viewer = {
   isAdmin: false,
 };
 
+function findLogCall(calls: unknown[][], eventName: string): Record<string, unknown> | undefined {
+  for (const call of calls) {
+    if (typeof call[0] === "string") {
+      try {
+        const parsed = JSON.parse(call[0]) as Record<string, unknown>;
+        if (parsed.event === eventName) return parsed;
+      } catch {
+        // not a JSON log line, skip
+      }
+    }
+  }
+  return undefined;
+}
+
 function setupClerkMocks(publicMetadata: Record<string, unknown> = {}) {
   mockAuth.mockResolvedValue({ userId: "user_1" });
   mockCurrentUser.mockResolvedValue({
@@ -77,7 +91,7 @@ function setupClerkMocks(publicMetadata: Record<string, unknown> = {}) {
   mockSyncClerk.mockResolvedValue(baseViewer);
 }
 
-describe("getViewer (api source)", () => {
+describe("getOptionalViewer (api source)", () => {
   beforeEach(() => {
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = "pk_test_123";
     process.env.CLERK_SECRET_KEY = "sk_test_123";
@@ -87,8 +101,8 @@ describe("getViewer (api source)", () => {
   it("derives isAdmin=true when /v1/me roles include admin", async () => {
     mockBuildPrincipal.mockResolvedValue({ userId: "user_1", clerkUserId: "user_1", email: "admin@example.com", roles: ["admin"] });
 
-    const { getViewer } = await import("./queries");
-    const viewer = await getViewer();
+    const { getOptionalViewer } = await import("./queries");
+    const viewer = await getOptionalViewer();
     expect(viewer).not.toBeNull();
     expect(viewer?.isAdmin).toBe(true);
   });
@@ -96,8 +110,8 @@ describe("getViewer (api source)", () => {
   it("derives isAdmin=false when /v1/me roles do not include admin", async () => {
     mockBuildPrincipal.mockResolvedValue({ userId: "user_1", clerkUserId: "user_1", email: "person@example.com", roles: ["candidate"] });
 
-    const { getViewer } = await import("./queries");
-    const viewer = await getViewer();
+    const { getOptionalViewer } = await import("./queries");
+    const viewer = await getOptionalViewer();
     expect(viewer).not.toBeNull();
     expect(viewer?.isAdmin).toBe(false);
   });
@@ -105,14 +119,14 @@ describe("getViewer (api source)", () => {
   it("fails closed to isAdmin=false when /v1/me rejects", async () => {
     mockBuildPrincipal.mockRejectedValue(new Error("network error"));
 
-    const { getViewer } = await import("./queries");
-    const viewer = await getViewer();
+    const { getOptionalViewer } = await import("./queries");
+    const viewer = await getOptionalViewer();
     expect(viewer).not.toBeNull();
     expect(viewer?.isAdmin).toBe(false);
   });
 });
 
-describe("getViewer (admin fallback db_unavailable logging)", () => {
+describe("getOptionalViewer (admin fallback db_unavailable logging)", () => {
   let consoleWarnSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
@@ -133,32 +147,28 @@ describe("getViewer (admin fallback db_unavailable logging)", () => {
     });
     mockBuildPrincipal.mockRejectedValue(dbErr);
 
-    const { getViewer } = await import("./queries");
-    const viewer = await getViewer();
+    const { getOptionalViewer } = await import("./queries");
+    const viewer = await getOptionalViewer();
     expect(viewer).not.toBeNull();
     expect(viewer?.isAdmin).toBe(false);
-    const dbUnavailableCall = consoleWarnSpy.mock.calls.find(
-      (c: unknown[]) => c[0] === "viewer.admin.db_unavailable",
-    );
+    const dbUnavailableCall = findLogCall(consoleWarnSpy.mock.calls, "viewer.admin.db_unavailable");
     expect(dbUnavailableCall).toBeDefined();
-    expect((dbUnavailableCall?.[1] as { failureCategory: string }).failureCategory).toBe("env_missing");
+    expect(dbUnavailableCall?.failureCategory).toBe("env_missing");
   });
 
   it("does not emit viewer.admin.db_unavailable for non-db errors", async () => {
     mockBuildPrincipal.mockRejectedValue(new Error("network error"));
 
-    const { getViewer } = await import("./queries");
-    const viewer = await getViewer();
+    const { getOptionalViewer } = await import("./queries");
+    const viewer = await getOptionalViewer();
     expect(viewer).not.toBeNull();
     expect(viewer?.isAdmin).toBe(false);
-    const dbUnavailableCall = consoleWarnSpy.mock.calls.find(
-      (c: unknown[]) => c[0] === "viewer.admin.db_unavailable",
-    );
+    const dbUnavailableCall = findLogCall(consoleWarnSpy.mock.calls, "viewer.admin.db_unavailable");
     expect(dbUnavailableCall).toBeUndefined();
   });
 });
 
-describe("getViewer (clerk metadata primary)", () => {
+describe("getOptionalViewer (clerk metadata primary)", () => {
   let consoleInfoSpy: ReturnType<typeof vi.spyOn>;
   let consoleWarnSpy: ReturnType<typeof vi.spyOn>;
 
@@ -178,8 +188,8 @@ describe("getViewer (clerk metadata primary)", () => {
     setupClerkMocks({ adminRole: "admin" });
     mockBuildPrincipal.mockResolvedValue({ userId: "user_1", clerkUserId: "user_1", email: "", roles: ["candidate"] });
 
-    const { getViewer } = await import("./queries");
-    const viewer = await getViewer();
+    const { getOptionalViewer } = await import("./queries");
+    const viewer = await getOptionalViewer();
     expect(viewer).not.toBeNull();
     expect(viewer?.isAdmin).toBe(true);
     expect(mockBuildPrincipal).not.toHaveBeenCalled();
@@ -189,8 +199,8 @@ describe("getViewer (clerk metadata primary)", () => {
     setupClerkMocks({ adminRole: "not_admin" });
     mockBuildPrincipal.mockResolvedValue({ userId: "user_1", clerkUserId: "user_1", email: "", roles: ["admin"] });
 
-    const { getViewer } = await import("./queries");
-    const viewer = await getViewer();
+    const { getOptionalViewer } = await import("./queries");
+    const viewer = await getOptionalViewer();
     expect(viewer).not.toBeNull();
     expect(viewer?.isAdmin).toBe(false);
     expect(mockBuildPrincipal).not.toHaveBeenCalled();
@@ -200,8 +210,8 @@ describe("getViewer (clerk metadata primary)", () => {
     setupClerkMocks({ adminRole: 42 });
     mockBuildPrincipal.mockResolvedValue({ userId: "user_1", clerkUserId: "user_1", email: "", roles: ["admin"] });
 
-    const { getViewer } = await import("./queries");
-    const viewer = await getViewer();
+    const { getOptionalViewer } = await import("./queries");
+    const viewer = await getOptionalViewer();
     expect(viewer).not.toBeNull();
     expect(viewer?.isAdmin).toBe(true);
     expect(mockBuildPrincipal).toHaveBeenCalled();
@@ -211,36 +221,36 @@ describe("getViewer (clerk metadata primary)", () => {
     setupClerkMocks({ adminRole: "superuser" });
     mockBuildPrincipal.mockResolvedValue({ userId: "user_1", clerkUserId: "user_1", email: "", roles: ["candidate"] });
 
-    const { getViewer } = await import("./queries");
-    const viewer = await getViewer();
+    const { getOptionalViewer } = await import("./queries");
+    const viewer = await getOptionalViewer();
     expect(viewer?.isAdmin).toBe(false);
     expect(mockBuildPrincipal).toHaveBeenCalled();
   });
 
-  it("emits viewer.admin.resolved with source=clerk_metadata on primary path", async () => {
+  it("emits viewer.admin.resolved with source=clerk_metadata_admin_role on primary path", async () => {
     setupClerkMocks({ adminRole: "admin" });
     mockBuildPrincipal.mockResolvedValue({ userId: "user_1", clerkUserId: "user_1", email: "", roles: [] });
 
-    const { getViewer } = await import("./queries");
-    await getViewer();
-    const resolvedCall = consoleInfoSpy.mock.calls.find((c: unknown[]) => c[0] === "viewer.admin.resolved");
+    const { getOptionalViewer } = await import("./queries");
+    await getOptionalViewer();
+    const resolvedCall = findLogCall(consoleInfoSpy.mock.calls, "viewer.admin.resolved");
     expect(resolvedCall).toBeDefined();
-    expect((resolvedCall?.[1] as { source: string }).source).toBe("clerk_metadata");
+    expect(resolvedCall?.source).toBe("clerk_metadata_admin_role");
   });
 
-  it("emits viewer.admin.fallback with reason=metadata_absent on fallback path", async () => {
+  it("falls back to DB and emits viewer.admin.resolved with source=db_user_roles when metadata is absent", async () => {
     setupClerkMocks({});
     mockBuildPrincipal.mockResolvedValue({ userId: "user_1", clerkUserId: "user_1", email: "", roles: ["admin"] });
 
-    const { getViewer } = await import("./queries");
-    await getViewer();
-    const fallbackCall = consoleWarnSpy.mock.calls.find((c: unknown[]) => c[0] === "viewer.admin.fallback");
-    expect(fallbackCall).toBeDefined();
-    expect((fallbackCall?.[1] as { reason: string }).reason).toBe("metadata_absent");
+    const { getOptionalViewer } = await import("./queries");
+    await getOptionalViewer();
+    const resolvedCall = findLogCall(consoleInfoSpy.mock.calls, "viewer.admin.resolved");
+    expect(resolvedCall).toBeDefined();
+    expect(resolvedCall?.source).toBe("db_user_roles");
   });
 });
 
-describe("getViewer (json source)", () => {
+describe("getOptionalViewer (json source)", () => {
   beforeEach(() => {
 
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = "pk_test_123";
@@ -251,8 +261,8 @@ describe("getViewer (json source)", () => {
   it("still calls /v1/me for admin role check and derives isAdmin", async () => {
     mockBuildPrincipal.mockResolvedValue({ userId: "user_1", clerkUserId: "user_1", email: "person@example.com", roles: ["candidate"] });
 
-    const { getViewer } = await import("./queries");
-    const viewer = await getViewer();
+    const { getOptionalViewer } = await import("./queries");
+    const viewer = await getOptionalViewer();
     expect(viewer).not.toBeNull();
     expect(viewer?.isAdmin).toBe(false);
   });
@@ -260,8 +270,8 @@ describe("getViewer (json source)", () => {
   it("derives isAdmin=true from /v1/me even in json mode", async () => {
     mockBuildPrincipal.mockResolvedValue({ userId: "user_1", clerkUserId: "user_1", email: "admin@example.com", roles: ["admin"] });
 
-    const { getViewer } = await import("./queries");
-    const viewer = await getViewer();
+    const { getOptionalViewer } = await import("./queries");
+    const viewer = await getOptionalViewer();
     expect(viewer).not.toBeNull();
     expect(viewer?.isAdmin).toBe(true);
   });
@@ -280,13 +290,13 @@ describe("getViewer (fail-closed on Clerk throw)", () => {
     consoleErrorSpy.mockRestore();
   });
 
-  it("returns null and logs viewer.lookup.failed when auth() throws", async () => {
+  it("returns infrastructure_error and logs viewer.lookup.failed when auth() throws", async () => {
     mockAuth.mockReset();
     mockAuth.mockRejectedValueOnce(new Error("auth failed"));
 
     const { getViewer } = await import("./queries");
-    const viewer = await getViewer();
-    expect(viewer).toBeNull();
+    const result = await getViewer();
+    expect(result.kind).toBe("infrastructure_error");
     expect(consoleErrorSpy).toHaveBeenCalled();
     const firstArg = consoleErrorSpy.mock.calls[0]?.[0];
     const ctx = consoleErrorSpy.mock.calls[0]?.[1] as { stage: string };
@@ -294,15 +304,15 @@ describe("getViewer (fail-closed on Clerk throw)", () => {
     expect(ctx.stage).toBe("auth");
   });
 
-  it("returns null and logs stage=currentuser with status when currentUser() throws 401", async () => {
+  it("returns infrastructure_error and logs stage=currentuser with status when currentUser() throws 401", async () => {
     mockAuth.mockReset();
     mockCurrentUser.mockReset();
     mockAuth.mockResolvedValueOnce({ userId: "user_1" });
     mockCurrentUser.mockRejectedValueOnce(Object.assign(new Error("clerk 401"), { status: 401 }));
 
     const { getViewer } = await import("./queries");
-    const viewer = await getViewer();
-    expect(viewer).toBeNull();
+    const result = await getViewer();
+    expect(result.kind).toBe("infrastructure_error");
     const firstArg = consoleErrorSpy.mock.calls[0]?.[0];
     const ctx = consoleErrorSpy.mock.calls[0]?.[1] as { stage: string; status: number | null };
     expect(firstArg).toBe("viewer.lookup.failed");
@@ -310,7 +320,7 @@ describe("getViewer (fail-closed on Clerk throw)", () => {
     expect(ctx.status).toBe(401);
   });
 
-  it("returns null and logs stage=syncClerk when syncClerk() throws", async () => {
+  it("returns infrastructure_error and logs stage=syncClerk when syncClerk() throws", async () => {
     mockAuth.mockReset();
     mockCurrentUser.mockReset();
     mockSyncClerk.mockReset();
@@ -324,8 +334,8 @@ describe("getViewer (fail-closed on Clerk throw)", () => {
     mockSyncClerk.mockRejectedValueOnce(new Error("sync failed"));
 
     const { getViewer } = await import("./queries");
-    const viewer = await getViewer();
-    expect(viewer).toBeNull();
+    const result = await getViewer();
+    expect(result.kind).toBe("infrastructure_error");
     const firstArg = consoleErrorSpy.mock.calls[0]?.[0];
     const ctx = consoleErrorSpy.mock.calls[0]?.[1] as { stage: string };
     expect(firstArg).toBe("viewer.lookup.failed");

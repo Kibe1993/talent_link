@@ -1062,8 +1062,6 @@ export function openMarketplace(root: string) {
   };
 }
 
-const marketplaceRoot = process.env.VERCEL
-  ? path.join("/tmp", "marketplace-data")
-  : path.join(process.cwd(), "data");
+const marketplaceRoot = path.join(process.cwd(), "data");
 
 export const marketplace = openMarketplace(marketplaceRoot);

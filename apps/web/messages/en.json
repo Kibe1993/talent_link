@@ -340,5 +340,8 @@
     "note": "Talent Link connects employers and candidates across Kenya. Contact details are protected by employer access rules.",
     "browse": "Browse",
     "guide": "How the app works"
+  },
+  "rateLimit": {
+    "exceeded": "Too many attempts. Please wait a moment and try again."
   }
 }

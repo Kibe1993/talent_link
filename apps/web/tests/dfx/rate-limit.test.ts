@@ -1,28 +1,26 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 
-const ORIG_UPSTASH_URL = process.env.UPSTASH_REDIS_REST_URL;
-const ORIG_UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
+const { mockGetPool, mockClassifyDbError } = vi.hoisted(() => ({
+  mockGetPool: vi.fn(),
+  mockClassifyDbError: vi.fn(() => "sql_error"),
+}));
 
-describe("rate limiter (dev fallback)", () => {
+vi.mock("@/lib/server/db", () => ({
+  getPool: mockGetPool,
+  classifyDbError: mockClassifyDbError,
+}));
+
+describe("rate limiter (in-memory fallback)", () => {
   beforeEach(() => {
-    delete process.env.UPSTASH_REDIS_REST_URL;
-    delete process.env.UPSTASH_REDIS_REST_TOKEN;
-    vi.resetModules();
-  });
-
-  afterEach(() => {
-    if (ORIG_UPSTASH_URL === undefined) delete process.env.UPSTASH_REDIS_REST_URL;
-    else process.env.UPSTASH_REDIS_REST_URL = ORIG_UPSTASH_URL;
-    if (ORIG_UPSTASH_TOKEN === undefined) delete process.env.UPSTASH_REDIS_REST_TOKEN;
-    else process.env.UPSTASH_REDIS_REST_TOKEN = ORIG_UPSTASH_TOKEN;
-    vi.resetModules();
+    mockGetPool.mockRejectedValue(new Error("database not available in test"));
+    mockClassifyDbError.mockReturnValue("database_unavailable");
   });
 
   it("allows up to AUTH_RATE_LIMIT (30) requests per minute", async () => {
     const { rateLimit, AUTH_RATE_LIMIT } = await import("@/lib/server/rate-limit");
     expect(AUTH_RATE_LIMIT).toBe(30);
     for (let i = 0; i < AUTH_RATE_LIMIT; i++) {
-      const result = await rateLimit(`auth-test-${i % 1}`, AUTH_RATE_LIMIT);
+      const result = await rateLimit(`auth-test-allow`, AUTH_RATE_LIMIT);
       expect(result.allowed).toBe(true);
     }
   });
@@ -41,5 +39,15 @@ describe("rate limiter (dev fallback)", () => {
   it("WEBHOOK_RATE_LIMIT is 60", async () => {
     const { WEBHOOK_RATE_LIMIT } = await import("@/lib/server/rate-limit");
     expect(WEBHOOK_RATE_LIMIT).toBe(60);
+  });
+
+  it("different keys are tracked independently", async () => {
+    const { rateLimit, AUTH_RATE_LIMIT } = await import("@/lib/server/rate-limit");
+    for (let i = 0; i < 5; i++) {
+      const r1 = await rateLimit("key-a", AUTH_RATE_LIMIT);
+      const r2 = await rateLimit("key-b", AUTH_RATE_LIMIT);
+      expect(r1.allowed).toBe(true);
+      expect(r2.allowed).toBe(true);
+    }
   });
 });

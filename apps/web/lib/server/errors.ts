@@ -36,6 +36,9 @@ export const ErrForbidden = new DomainError("forbidden", 403, "Forbidden", "You 
 export const ErrUnauthenticated = new DomainError("unauthorized", 401, "Unauthorized", "A valid session token is required.");
 export const ErrValidation = new DomainError("invalid_request", 400, "Bad request", "The request was invalid.");
 export const ErrCannotSuspendSelf = new DomainError("cannot_suspend_self", 403, "Cannot suspend self", "An administrator cannot suspend their own account.");
+export const ErrCannotModifySelf = new DomainError("cannot_modify_self", 403, "Cannot modify self", "An administrator cannot modify their own account this way.");
+export const ErrAlreadyAdmin = new DomainError("already_admin", 409, "Already admin", "This user already has the admin role.");
+export const ErrProvisioningNotAllowed = new DomainError("provisioning_not_allowed", 403, "Provisioning not allowed", "This administrator is not authorized to provision new admin accounts.");
 export const ErrEntitlementExhausted = new DomainError("unlock_limit_reached", 402, "Unlock limit reached", "The entitlement has no remaining unlocks.");
 export const ErrContactNotUnlocked = new DomainError("candidate_not_unlocked", 403, "Candidate not unlocked", "You must unlock this candidate's contact information before sending a message.");
 export const ErrPackageHasActiveEntitlements = new DomainError("has_active_entitlements", 409, "Has active entitlements", "This package has active entitlements and cannot be modified or deleted.");
@@ -62,6 +65,7 @@ export const ErrDuplicatePackage = new DomainError("duplicate_package", 409, "Du
 export const ErrDuplicateCategory = new DomainError("duplicate_category", 409, "Duplicate category", "A category with this name and type already exists.");
 export const ErrInvalidBody = new DomainError("invalid_body", 400, "Invalid body", "The request body was invalid.");
 export const ErrBodyTooLong = new DomainError("body_too_long", 400, "Body too long", "The request body exceeded the maximum length.");
+export const ErrConfiguration = new DomainError("configuration_error", 500, "Configuration error", "A required configuration value is missing.");
 
 export function toProblem(err: unknown): NextResponse {
   if (err instanceof DomainError) {

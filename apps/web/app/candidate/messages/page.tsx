@@ -4,7 +4,7 @@ import { ArrowUpRight } from "lucide-react";
 import shell from "@/components/shell.module.css";
 import styles from "./page.module.css";
 import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
-import { getViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { DashboardShell } from "@/components/shared/DashboardShell";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -27,7 +27,7 @@ async function fetchMessages(): Promise<MessageJson[]> {
 }
 
 export default async function CandidateMessagesPage() {
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const access = requireCandidate(viewer);
   if (!access.ok) {
     redirect(accessRedirect("candidate", access.reason));

@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 
 import styles from "./page.module.css";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
-import { getViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { DashboardShell, type DashboardNavItem } from "@/components/shared/DashboardShell";
 import { Card } from "@/components/ui/card";
 
@@ -44,7 +44,7 @@ export default async function EmployerMessageThreadPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const access = requireEmployer(viewer);
   if (!access.ok) {
     redirect(accessRedirect("employer", access.reason));

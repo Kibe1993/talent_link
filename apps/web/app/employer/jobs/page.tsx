@@ -5,12 +5,12 @@ import { DashboardShell } from "@/components/shared/DashboardShell";
 import { EMPLOYER_NAV } from "@/lib/dashboard-nav";
 import { EmptyState } from "@/components/ui/empty-state";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
-import { getViewer, listJobs } from "@/lib/marketplace/queries";
+import { getOptionalViewer, listJobs } from "@/lib/marketplace/queries";
 
 export const dynamic = "force-dynamic";
 
 export default async function EmployerJobsPage() {
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const access = requireEmployer(viewer);
   if (!access.ok) redirect(accessRedirect("employer", access.reason));
   const jobs = (await listJobs()).filter((job) => job.employerId === viewer!.id);

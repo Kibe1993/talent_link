@@ -4,7 +4,7 @@ import { AuthLink } from "@/components/AuthLink";
 import { ArrowRight, Briefcase, MapPin, Search, Shield, Star, UserRound, Users, Zap } from "lucide-react";
 import { CategoryCarousel } from "@/components/CategoryCarousel";
 import { categories, counties } from "@/lib/marketplace/catalog";
-import { listTestimonies, searchTalent, listJobs, getViewer } from "@/lib/marketplace/queries";
+import { listTestimonies, searchTalent, listJobs, getOptionalViewer } from "@/lib/marketplace/queries";
 import { t } from "@/lib/messages";
 import { Stars } from "@/components/Stars";
 import { CandidateCard } from "@/components/ui/candidate-card";
@@ -24,14 +24,14 @@ const reasons = [
   { icon: Zap, title: t("home.instantTitle"), body: t("home.instantBody") },
 ];
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ testimony?: string }> }) {
   const params = await searchParams;
   const [testimonies, featured, jobs] = await Promise.all([listTestimonies(), searchTalent({}), listJobs()]);
   const featuredTalent = featured.slice(0, 3);
   const featuredJobs = jobs.slice(0, 3);
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
 
   const showFindWork = !viewer || viewer.isAdmin || viewer.role === "candidate";
   const showFindTalent = !viewer || viewer.isAdmin || viewer.role === "employer";

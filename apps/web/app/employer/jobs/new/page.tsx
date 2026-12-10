@@ -4,12 +4,12 @@ import { DashboardShell } from "@/components/shared/DashboardShell";
 import { EMPLOYER_NAV } from "@/lib/dashboard-nav";
 import { JobForm } from "@/components/JobForm";
 import { requireEmployer } from "@/lib/marketplace/accounts";
-import { getViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer } from "@/lib/marketplace/queries";
 
 export const dynamic = "force-dynamic";
 
 export default async function NewEmployerJobPage() {
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const access = requireEmployer(viewer);
 
   return (

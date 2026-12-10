@@ -1,11 +1,11 @@
 import Link from "next/link";
 import styles from "../public-info.module.css";
-import { getViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer } from "@/lib/marketplace/queries";
 
 export const dynamic = "force-dynamic";
 
 export default async function HowItWorksPage() {
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const showCandidate = !viewer || viewer.isAdmin || viewer.role === "candidate";
   const showEmployer = !viewer || viewer.isAdmin || viewer.role === "employer";
 

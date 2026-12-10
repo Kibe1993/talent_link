@@ -2,14 +2,14 @@ import { redirect } from "next/navigation";
 import { CandidateOnboarding } from "@/components/CandidateOnboarding";
 import shell from "@/components/shell.module.css";
 import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
-import { getViewer, ownProfile } from "@/lib/marketplace/queries";
+import { getOptionalViewer, ownProfile } from "@/lib/marketplace/queries";
 import { DashboardShell } from "@/components/shared/DashboardShell";
 import { CANDIDATE_NAV } from "@/lib/dashboard-nav";
 
 export const dynamic = "force-dynamic";
 
 export default async function CandidateProfilePage() {
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const access = requireCandidate(viewer);
   if (!access.ok) {
     redirect(accessRedirect("candidate", access.reason));

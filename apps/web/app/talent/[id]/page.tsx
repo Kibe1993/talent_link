@@ -11,7 +11,7 @@ import { VerificationBadge } from "@/components/ui/verification-badge";
 import { PremiumChip } from "@/components/ui/premium-chip";
 import { categoryTitle } from "@/lib/marketplace/catalog";
 import { one } from "@/lib/marketplace/params";
-import { getViewer, talentProfile } from "@/lib/marketplace/queries";
+import { getOptionalViewer, talentProfile } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { recordProfileView } from "@/lib/marketplace/actions";
 import { t } from "@/lib/messages";
@@ -27,7 +27,7 @@ export default async function TalentPage({
 }) {
   const { id } = await params;
   const query = await searchParams;
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const person = await talentProfile(id, viewer);
   if (!person) {
     notFound();

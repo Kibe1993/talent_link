@@ -16,7 +16,7 @@ import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { counties } from "@/lib/marketplace/catalog";
 import { employerReadiness } from "@/lib/marketplace/onboarding";
 import { one } from "@/lib/marketplace/params";
-import { getViewer, listJobs, employerDashboardAggregate } from "@/lib/marketplace/queries";
+import { getOptionalViewer, listJobs, employerDashboardAggregate } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { DashboardShell, type DashboardNavItem } from "@/components/shared/DashboardShell";
 import { StatTile } from "@/components/ui/stat-tile";
@@ -45,17 +45,20 @@ export default async function EmployerDashboardPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const access = requireEmployer(viewer);
   if (!access.ok) {
     redirect(accessRedirect("employer", access.reason));
   }
 
   const params = await searchParams;
-  const profile = await marketplace.employerProfile(viewer!.id);
-  const payments = await marketplace.paymentsFor(viewer!.id);
-  const jobs = (await listJobs()).filter((job) => job.employerId === viewer!.id);
-  const aggregate = await employerDashboardAggregate(viewer!);
+  const [profile, payments, jobs, aggregate] = await Promise.all([
+    marketplace.employerProfile(viewer!.id),
+    marketplace.paymentsFor(viewer!.id),
+    listJobs(),
+    employerDashboardAggregate(viewer!),
+  ]);
+  const employerJobs = jobs.filter((job) => job.employerId === viewer!.id);
   const readiness = employerReadiness(profile ?? { organization: "", county: "", about: "" });
 
   const displayName = profile?.organization ?? viewer!.name;

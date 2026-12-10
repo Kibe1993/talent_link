@@ -2,7 +2,7 @@ import { CandidateCard } from "@/components/ui/candidate-card";
 import { FilterSidebar } from "@/components/ui/filter-sidebar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { one } from "@/lib/marketplace/params";
-import { getViewer, searchTalent } from "@/lib/marketplace/queries";
+import { getOptionalViewer, searchTalent } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { t } from "@/lib/messages";
 import styles from "./hire.module.css";
@@ -24,7 +24,7 @@ export default async function HirePage({
     availability: one(params.availability),
   };
   const people = await searchTalent(query);
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const canSave = viewer?.role === "employer" && viewer.memberships.includes("employer");
   const savedIds = canSave ? new Set(await marketplace.savedCandidateIdsFor(viewer.id)) : new Set<string>();
   const search = new URLSearchParams(Object.entries(query).filter((entry): entry is [string, string] => Boolean(entry[1]))).toString();

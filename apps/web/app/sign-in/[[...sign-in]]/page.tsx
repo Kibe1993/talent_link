@@ -6,7 +6,7 @@ import shell from "@/components/shell.module.css";
 import { activateAccount } from "@/lib/marketplace/actions";
 import { dashboardPath, isAccount } from "@/lib/marketplace/accounts";
 import { clerkConfigured } from "@/lib/config";
-import { getViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { t } from "@/lib/messages";
 import styles from "../../auth.module.css";
@@ -66,7 +66,7 @@ export default async function SignInPage({
     );
   }
 
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   if (!viewer) {
     if (clerkConfigured) {
       redirect(`/?auth=sign-in&account=${account}`);

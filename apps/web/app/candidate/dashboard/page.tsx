@@ -15,7 +15,7 @@ import shell from "@/components/shell.module.css";
 import { DashboardShell } from "@/components/shared/DashboardShell";
 import styles from "./page.module.css";
 import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
-import { getViewer, ownProfile, candidateDashboardAggregate } from "@/lib/marketplace/queries";
+import { getOptionalViewer, ownProfile, candidateDashboardAggregate } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { computeCompletion, isStale, daysSinceUpdate } from "@/lib/marketplace/completion";
 import { Card } from "@/components/ui/card";
@@ -37,7 +37,7 @@ const STATUS_LABELS: Record<ProfileStatus, string> = {
 };
 
 export default async function CandidateDashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const access = requireCandidate(viewer);
   if (!access.ok) {
     redirect(accessRedirect("candidate", access.reason));

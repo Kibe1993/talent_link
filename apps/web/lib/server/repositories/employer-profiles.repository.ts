@@ -90,6 +90,14 @@ export const employerProfilesRepository = {
     return rows[0] ?? null;
   },
 
+  async findById(id: string): Promise<EmployerProfileRow | null> {
+    const rows = await (await getPool()).query<EmployerProfileRow>(
+      `SELECT * FROM employer_profiles WHERE id = $1`,
+      [id],
+    );
+    return rows[0] ?? null;
+  },
+
   async upsert(tx: TransactionClient | null, profile: {
     userId: string; countyId: string | null; industryId: string | null;
     organization: string; about: string; businessEmail: string;

@@ -1,5 +1,4 @@
-import { Ratelimit } from "@upstash/ratelimit";
-import { Redis } from "@upstash/redis";
+import { getPool, classifyDbError } from "./db";
 import { log } from "./logger";
 
 export const AUTH_RATE_LIMIT = 30;
@@ -11,28 +10,18 @@ interface RateLimitResult {
   retryAfter: number;
 }
 
-let ratelimiter: Ratelimit | null = null;
-let fallbackWarned = false;
-const fallbackStore = new Map<string, { count: number; resetAt: number }>();
-
-function getRatelimiter(): Ratelimit | null {
-  if (ratelimiter) return ratelimiter;
-  const restUrl = process.env.UPSTASH_REDIS_REST_URL;
-  const restToken = process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!restUrl || !restToken) return null;
-  const redis = new Redis({ url: restUrl, token: restToken });
-  ratelimiter = new Ratelimit({
-    redis,
-    limiter: Ratelimit.slidingWindow(AUTH_RATE_LIMIT, "1 m"),
-    prefix: "talentlink:rl",
-  });
-  return ratelimiter;
+interface BucketRow {
+  count: number;
+  reset_at: Date;
 }
+
+const fallbackStore = new Map<string, { count: number; resetAt: number }>();
+let fallbackWarned = false;
 
 function fallbackLimit(key: string, limit: number): RateLimitResult {
   if (!fallbackWarned) {
     fallbackWarned = true;
-    log.warn("rate_limit.fallback", { reason: "UPSTASH_REDIS_REST_URL not configured" });
+    log.warn("rate_limit.fallback", { reason: "database not available, using in-memory" });
   }
   const now = Date.now();
   const entry = fallbackStore.get(key);
@@ -50,15 +39,41 @@ function fallbackLimit(key: string, limit: number): RateLimitResult {
 export async function rateLimit(
   key: string,
   limit: number = AUTH_RATE_LIMIT,
-  _windowMs: number = WINDOW_MS,
+  windowMs: number = WINDOW_MS,
 ): Promise<RateLimitResult> {
-  const limiter = getRatelimiter();
-  if (!limiter) {
+  const windowSeconds = Math.ceil(windowMs / 1000);
+  try {
+    const pool = await getPool();
+    const result = await pool.query<BucketRow>(
+      `INSERT INTO rate_limit_buckets (key, count, reset_at)
+       VALUES ($1, 1, now() + make_interval(secs => $2))
+       ON CONFLICT (key) DO UPDATE
+       SET count = CASE
+             WHEN rate_limit_buckets.reset_at < now() THEN 1
+             ELSE rate_limit_buckets.count + 1
+           END,
+           reset_at = CASE
+             WHEN rate_limit_buckets.reset_at < now() THEN now() + make_interval(secs => $2)
+             ELSE rate_limit_buckets.reset_at
+           END
+       RETURNING count, reset_at`,
+      [key, windowSeconds],
+    );
+    if (result.length === 0) {
+      return fallbackLimit(key, limit);
+    }
+    const row = result[0];
+    if (row.count > limit) {
+      const retryAfter = Math.max(1, Math.ceil((row.reset_at.getTime() - Date.now()) / 1000));
+      return { allowed: false, retryAfter };
+    }
+    return { allowed: true, retryAfter: 0 };
+  } catch (err) {
+    const failureCategory = classifyDbError(err);
+    log.warn("rate_limit.db_error", {
+      reason: "database query failed, using in-memory fallback",
+      failureCategory,
+    });
     return fallbackLimit(key, limit);
   }
-  const { success, reset } = await limiter.limit(key, { rate: limit });
-  if (success) {
-    return { allowed: true, retryAfter: 0 };
-  }
-  return { allowed: false, retryAfter: Math.ceil(reset / 1000) };
 }

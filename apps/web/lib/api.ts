@@ -1,7 +1,20 @@
 import axios from "axios";
+import { ErrConfiguration } from "@/lib/server/errors";
 
 export function apiUrl(path: string): string {
   return "/api" + path;
+}
+
+export function serverBaseUrl(): string {
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
+  if (process.env.NEXT_PUBLIC_VERCEL_URL) return process.env.NEXT_PUBLIC_VERCEL_URL;
+  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, "");
+  if (process.env.NODE_ENV === "production") throw ErrConfiguration;
+  return `http://localhost:${process.env.PORT || 3000}`;
+}
+
+export function serverApiUrl(path: string): string {
+  return `${serverBaseUrl()}/api${path}`;
 }
 
 export const apiClient = axios.create({

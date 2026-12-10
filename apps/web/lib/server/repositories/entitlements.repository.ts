@@ -133,7 +133,7 @@ export const entitlementsRepository = {
   async create(tx: TransactionClient, entitlement: {
     employerId: string; packageId: string; paymentId: string;
     amountCents: number; currency: string; unlockLimit: number; accessDays: number;
-  }): Promise<EntitlementRow> {
+  }): Promise<EntitlementRow | undefined> {
     const rows = await tx.query<EntitlementRow>(
       `INSERT INTO entitlements (employer_id, package_id, payment_id, amount_cents, currency, status, unlock_limit, starts_at, expires_at)
        VALUES ($1, $2, $3, $4, $5, 'active', $6, now(), now() + make_interval(days => $7))

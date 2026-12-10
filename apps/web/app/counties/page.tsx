@@ -1,6 +1,6 @@
 import { MapPin } from "lucide-react";
 import axios from "axios";
-import { apiClient } from "@/lib/api";
+import { apiClient, serverApiUrl } from "@/lib/api";
 import { t } from "@/lib/messages";
 import styles from "./counties.module.css";
 
@@ -46,7 +46,7 @@ export default async function CountiesPage() {
 
 async function loadCounties(): Promise<{ ok: true; counties: County[] } | { ok: false; message: string }> {
   try {
-    const response = await apiClient.get<unknown>("/v1/counties", { headers: { "Cache-Control": "no-cache" } });
+    const response = await apiClient.get<unknown>(serverApiUrl("/v1/counties"), { headers: { "Cache-Control": "no-cache" } });
     const body: unknown = response.data;
     if (!Array.isArray(body)) {
       return { ok: false, message: t("counties.error") };

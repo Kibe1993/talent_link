@@ -1,6 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
 import { ShieldCheck } from "lucide-react";
-import { apiUrl, readProblem, type Problem } from "@/lib/api";
+import { serverApiUrl, readProblem, type Problem } from "@/lib/api";
 import { clerkConfigured } from "@/lib/config";
 import { t } from "@/lib/messages";
 import styles from "./dashboard.module.css";
@@ -96,7 +96,7 @@ async function callApi(
     return { ok: false, message: t("dashboard.missingToken") };
   }
   try {
-    const response = await fetch(apiUrl(path), {
+    const response = await fetch(serverApiUrl(path), {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });

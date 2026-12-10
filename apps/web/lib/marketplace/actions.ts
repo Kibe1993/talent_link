@@ -3,23 +3,104 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { counties, fieldBelongs, isCategory, qualifications } from "./catalog";
-import { apiUrl } from "@/lib/api";
 import { t } from "@/lib/messages";
+import { eventsService } from "@/lib/server/services/events.service";
+import { messagesService } from "@/lib/server/services/messages.service";
+import { DomainError } from "@/lib/server/errors";
 import { isPlan, isProvider, normalizeKenyaPhone, providerMode } from "./payments";
 import { clearSession, setSession } from "./session";
 import { dashboardPath, isAccount } from "./accounts";
 import { employmentTypes } from "./types";
 import { marketplace } from "./store";
 import { emptyCandidateDetails, parseCandidateDetails, parseEmployerDetails } from "./onboarding";
+import { safeParseJson } from "./safe-json";
+import { log } from "@/lib/server/logger";
 import { employerProfilesRepository } from "@/lib/server/repositories/employer-profiles.repository";
+import { candidateProfilesRepository } from "@/lib/server/repositories/candidate-profiles.repository";
+import { uploadCandidateDocument } from "@/lib/server/uploads";
 import { syncRoleMetadataBestEffort } from "@/lib/server/clerk";
 import { clerkConfigured } from "@/lib/config";
+import { rateLimit } from "@/lib/server/rate-limit";
 import type { CandidateDetails, ProfileInput, Role } from "./types";
 
 export type ActionState = { error: string };
 
 function text(formData: FormData, key: string) {
   return String(formData.get(key) ?? "");
+}
+
+function parseSkills(raw: string): string[] {
+  return raw.split(",").map((s) => s.trim()).filter(Boolean);
+}
+
+async function persistCandidateToSupabase(
+  userId: string,
+  data: {
+    name: string;
+    headline: string;
+    field: string;
+    qualification: string;
+    years: string;
+    availability: string;
+    rateLabel: string;
+    bio: string;
+    skills: string;
+    phone: string;
+    email: string;
+    visible: boolean;
+    details?: Record<string, unknown> | null;
+  },
+): Promise<void> {
+  try {
+    await candidateProfilesRepository.upsert(null, {
+      userId,
+      countyId: null,
+      industryId: null,
+      occupationId: null,
+      name: data.name,
+      headline: data.headline,
+      field: data.field,
+      qualification: data.qualification,
+      years: Number.parseInt(data.years, 10) || 0,
+      availability: data.availability || "full-time",
+      rateLabel: data.rateLabel,
+      bio: data.bio,
+      skills: parseSkills(data.skills),
+      phone: data.phone,
+      email: data.email,
+      profileStatus: "published",
+      visibility: data.visible ? "visible" : "hidden",
+      details: data.details ?? null,
+    });
+  } catch (err) {
+    log.warn("supabase.candidate.upsert_failed", {
+      userId,
+      err: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
+async function getClientIp(): Promise<string> {
+  const headerList = await headers();
+  const forwarded = headerList.get("x-forwarded-for");
+  if (forwarded) {
+    return forwarded.split(",")[0].trim();
+  }
+  return headerList.get("x-real-ip") ?? "unknown";
+}
+
+async function checkRateLimit(
+  actionType: string,
+  limit: number,
+  extraKey?: string,
+): Promise<ActionState | null> {
+  const ip = await getClientIp();
+  const key = extraKey ? `${actionType}:${ip}:${extraKey}` : `${actionType}:${ip}`;
+  const result = await rateLimit(key, limit);
+  if (!result.allowed) {
+    return { error: t("rateLimit.exceeded") };
+  }
+  return null;
 }
 
 function filePart(value: FormDataEntryValue | null) {
@@ -30,11 +111,14 @@ function filePart(value: FormDataEntryValue | null) {
 }
 
 export async function signIn(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const email = text(formData, "email");
+  const limited = await checkRateLimit("signIn", 10, email);
+  if (limited) return limited;
   const accountValue = text(formData, "account");
   if (!isAccount(accountValue)) {
     return { error: t("auth.invalid") };
   }
-  const user = await marketplace.login(text(formData, "email"), text(formData, "password"));
+  const user = await marketplace.login(email, text(formData, "password"));
   if (!user) {
     return { error: t("auth.badCredentials") };
   }
@@ -47,10 +131,12 @@ export async function signIn(_prev: ActionState, formData: FormData): Promise<Ac
 }
 
 export async function register(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const email = text(formData, "email").trim();
+  const limited = await checkRateLimit("register", 30, email);
+  if (limited) return limited;
   const roleValue = text(formData, "role");
   const role: Role | null = roleValue === "employer" || roleValue === "candidate" ? roleValue : null;
   const name = text(formData, "name").trim();
-  const email = text(formData, "email").trim();
   const password = text(formData, "password");
   if (!role || name.length < 2 || password.length < 8 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { error: t("auth.invalid") };
@@ -68,8 +154,8 @@ export async function activateAccount(formData: FormData) {
   if (!isAccount(accountValue)) {
     redirect("/");
   }
-  const { getViewer } = await import("./queries");
-  const viewer = await getViewer();
+  const { getOptionalViewer } = await import("./queries");
+  const viewer = await getOptionalViewer();
   if (!viewer) {
     redirect(`/sign-in/${accountValue}`);
   }
@@ -85,8 +171,8 @@ export async function resolveAccount(formData: FormData) {
   if (!isAccount(accountValue)) {
     redirect("/");
   }
-  const { getViewer } = await import("./queries");
-  const viewer = await getViewer();
+  const { getOptionalViewer } = await import("./queries");
+  const viewer = await getOptionalViewer();
   if (!viewer) {
     redirect(`/sign-in/${accountValue}`);
   }
@@ -103,8 +189,8 @@ export async function signOut() {
 }
 
 export async function saveProfile(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const { getViewer } = await import("./queries");
-  const viewer = await getViewer();
+  const { getOptionalViewer } = await import("./queries");
+  const viewer = await getOptionalViewer();
   if (!viewer) {
     return { error: t("profile.signIn") };
   }
@@ -143,6 +229,40 @@ export async function saveProfile(_prev: ActionState, formData: FormData): Promi
     };
     return { error: messages[saved.code] ?? t("profile.invalid") };
   }
+  await persistCandidateToSupabase(viewer.id, {
+    name: input.name,
+    headline: input.headline,
+    field: input.field,
+    qualification: input.qualification,
+    years: input.years,
+    availability: input.availability,
+    rateLabel: input.rateLabel,
+    bio: input.bio,
+    skills: input.skills,
+    phone: input.phone,
+    email: input.email,
+    visible: input.visible,
+  });
+  if (input.photo) {
+    try {
+      await uploadCandidateDocument(viewer.id, "photo", input.photo.bytes, input.photo.mime, photoFile?.name);
+    } catch (err) {
+      log.warn("supabase.photo.upload_failed", {
+        userId: viewer.id,
+        err: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+  if (input.resume) {
+    try {
+      await uploadCandidateDocument(viewer.id, "resume", input.resume.bytes, input.resume.mime, input.resume.filename);
+    } catch (err) {
+      log.warn("supabase.resume.upload_failed", {
+        userId: viewer.id,
+        err: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
   redirect(`/talent/${saved.id}?saved=1`);
 }
 
@@ -157,8 +277,10 @@ async function requestOrigin() {
 }
 
 export async function beginPayment(formData: FormData) {
-  const { getViewer } = await import("./queries");
-  const viewer = await getViewer();
+  const limited = await checkRateLimit("beginPayment", 10);
+  if (limited) redirect(`/pricing?error=rate_limit`);
+  const { getOptionalViewer } = await import("./queries");
+  const viewer = await getOptionalViewer();
   if (!viewer) {
     redirect("/sign-in/employer");
   }
@@ -187,8 +309,8 @@ export async function completeSandbox(formData: FormData) {
   if (process.env.NODE_ENV === "production") {
     redirect("/pricing?error=provider");
   }
-  const { getViewer } = await import("./queries");
-  const viewer = await getViewer();
+  const { getOptionalViewer } = await import("./queries");
+  const viewer = await getOptionalViewer();
   const paymentId = text(formData, "paymentId");
   if (!viewer) {
     redirect("/sign-in");
@@ -201,8 +323,10 @@ export async function completeSandbox(formData: FormData) {
 }
 
 export async function sendTestimony(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const { getViewer } = await import("./queries");
-  const viewer = await getViewer();
+  const limited = await checkRateLimit("sendTestimony", 30);
+  if (limited) return limited;
+  const { getOptionalViewer } = await import("./queries");
+  const viewer = await getOptionalViewer();
   if (!viewer) {
     return { error: t("testimony.signIn") };
   }
@@ -225,6 +349,8 @@ export async function sendTestimony(_prev: ActionState, formData: FormData): Pro
 }
 
 export async function sendContact(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const limited = await checkRateLimit("sendContact", 30);
+  if (limited) return limited;
   const name = text(formData, "name").trim();
   const email = text(formData, "email").trim();
   const message = text(formData, "message").trim();
@@ -236,8 +362,8 @@ export async function sendContact(_prev: ActionState, formData: FormData): Promi
 }
 
 export async function saveEmployerProfile(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const { getViewer } = await import("./queries");
-  const viewer = await getViewer();
+  const { getOptionalViewer } = await import("./queries");
+  const viewer = await getOptionalViewer();
   if (!viewer) {
     return { error: t("auth.signInTitle") };
   }
@@ -253,14 +379,31 @@ export async function saveEmployerProfile(_prev: ActionState, formData: FormData
 }
 
 export async function setCandidateSaved(formData: FormData) {
-  const { getViewer } = await import("./queries");
-  const viewer = await getViewer();
+  const { getOptionalViewer } = await import("./queries");
+  const viewer = await getOptionalViewer();
   if (!viewer) {
     redirect("/sign-in/employer");
   }
   const candidateId = text(formData, "candidateId");
   const saved = text(formData, "saved") === "true";
   const result = await marketplace.setSavedCandidate(viewer, candidateId, saved);
+  try {
+    const employerProfile = await employerProfilesRepository.findByUserId(viewer.id);
+    if (employerProfile) {
+      if (saved) {
+        await employerProfilesRepository.saveCandidate(employerProfile.id, candidateId);
+      } else {
+        await employerProfilesRepository.removeSavedCandidate(employerProfile.id, candidateId);
+      }
+    }
+  } catch (err) {
+    log.warn("supabase.saved_candidate.write_failed", {
+      employerUserId: viewer.id,
+      candidateId,
+      saved,
+      err: err instanceof Error ? err.message : String(err),
+    });
+  }
   const rawReturnTo = text(formData, "returnTo");
   const returnTo = /^\/(hire|employer\/saved|employer\/candidates\/[a-z0-9-]+)(\?.*)?$/.test(rawReturnTo) ? rawReturnTo : "/hire";
   const separator = returnTo.includes("?") ? "&" : "?";
@@ -268,8 +411,8 @@ export async function setCandidateSaved(formData: FormData) {
 }
 
 export async function postJob(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const { getViewer } = await import("./queries");
-  let viewer = await getViewer();
+  const { getOptionalViewer } = await import("./queries");
+  let viewer = await getOptionalViewer();
   if (!viewer && clerkConfigured) {
     try {
       const { auth, currentUser } = await import("@clerk/nextjs/server");
@@ -281,7 +424,9 @@ export async function postJob(_prev: ActionState, formData: FormData): Promise<A
         const direct = await marketplace.syncClerk({ clerkId: userId, email, name });
         if (direct) viewer = { ...direct, isAdmin: false };
       }
-    } catch {}
+    } catch (err) {
+      log.warn("postjob.clerk_sync_failed", { err: String(err) });
+    }
   }
   if (!viewer) {
     return { error: t("jobs.signIn") };
@@ -327,8 +472,8 @@ export async function postJob(_prev: ActionState, formData: FormData): Promise<A
 }
 
 export async function applyToJob(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const { getViewer } = await import("./queries");
-  const viewer = await getViewer();
+  const { getOptionalViewer } = await import("./queries");
+  const viewer = await getOptionalViewer();
   if (!viewer) redirect("/sign-in/candidate");
   const result = await marketplace.applyForJob(viewer, text(formData, "jobId"), text(formData, "message"));
   if (!result.ok) {
@@ -344,8 +489,8 @@ export async function applyToJob(_prev: ActionState, formData: FormData): Promis
 }
 
 export async function reviewJobApplication(formData: FormData) {
-  const { getViewer } = await import("./queries");
-  const viewer = await getViewer();
+  const { getOptionalViewer } = await import("./queries");
+  const viewer = await getOptionalViewer();
   if (!viewer) redirect("/sign-in/employer");
   const status = text(formData, "status");
   const applicationId = text(formData, "applicationId");
@@ -355,13 +500,21 @@ export async function reviewJobApplication(formData: FormData) {
   redirect(`/employer/jobs/${encodeURIComponent(jobId)}/applications?updated=1`);
 }
 export async function completeCandidateOnboarding(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const { getViewer } = await import("./queries");
-  const viewer = await getViewer();
+  const { getOptionalViewer } = await import("./queries");
+  const viewer = await getOptionalViewer();
   if (!viewer) {
     return { error: t("profile.signIn") };
   }
   const detailsRaw = formData.get("details");
-  const parsed = parseCandidateDetails(typeof detailsRaw === "string" ? JSON.parse(detailsRaw) : null);
+  let detailsValue: unknown = null;
+  if (typeof detailsRaw === "string") {
+    const json = safeParseJson(detailsRaw);
+    if (!json.ok) {
+      return { error: json.error };
+    }
+    detailsValue = json.value;
+  }
+  const parsed = parseCandidateDetails(detailsValue);
   if (!parsed.ok) {
     return { error: parsed.error };
   }
@@ -394,24 +547,81 @@ export async function completeCandidateOnboarding(_prev: ActionState, formData: 
     };
     return { error: messages[result.code] ?? t("profile.invalid") };
   }
+  await persistCandidateToSupabase(viewer.id, {
+    name: text(formData, "name"),
+    headline: text(formData, "headline"),
+    field: text(formData, "field"),
+    qualification: text(formData, "qualification"),
+    years: text(formData, "years"),
+    availability: parsed.details.preferences.availability || "full-time",
+    rateLabel: text(formData, "rateLabel"),
+    bio: text(formData, "bio"),
+    skills: text(formData, "skills"),
+    phone: text(formData, "phone"),
+    email: text(formData, "email"),
+    visible: parsed.details.visibility === "public",
+    details: parsed.details as unknown as Record<string, unknown>,
+  });
+  if (photoFile) {
+    try {
+      await uploadCandidateDocument(
+        viewer.id,
+        "photo",
+        Buffer.from(await photoFile.arrayBuffer()),
+        photoFile.type,
+        photoFile.name,
+      );
+    } catch (err) {
+      log.warn("supabase.photo.upload_failed", {
+        userId: viewer.id,
+        err: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+  if (resumeFile) {
+    try {
+      await uploadCandidateDocument(
+        viewer.id,
+        "resume",
+        Buffer.from(await resumeFile.arrayBuffer()),
+        resumeFile.type,
+        resumeFile.name,
+      );
+    } catch (err) {
+      log.warn("supabase.resume.upload_failed", {
+        userId: viewer.id,
+        err: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
   if (clerkConfigured) {
     try {
       const { auth } = await import("@clerk/nextjs/server");
       const { userId } = await auth();
       if (userId) await syncRoleMetadataBestEffort(userId, "candidate");
-    } catch {}
+    } catch (err) {
+      log.warn("role.metadata.sync_failed", { role: "candidate", err: String(err) });
+    }
   }
   redirect(`/talent/${result.id}?saved=1`);
 }
 
 export async function saveCandidateDraft(formData: FormData): Promise<{ error?: string; notice?: string }> {
-  const { getViewer } = await import("./queries");
-  const viewer = await getViewer();
+  const { getOptionalViewer } = await import("./queries");
+  const viewer = await getOptionalViewer();
   if (!viewer) {
     return { error: t("profile.signIn") };
   }
   const detailsRaw = formData.get("details");
-  const parsed = parseCandidateDetails(typeof detailsRaw === "string" ? JSON.parse(detailsRaw) : null);
+  let detailsValue: unknown = null;
+  if (typeof detailsRaw === "string") {
+    const json = safeParseJson(detailsRaw);
+    if (!json.ok) {
+      return { error: json.error };
+    }
+    detailsValue = json.value;
+  }
+  const parsed = parseCandidateDetails(detailsValue);
   if (!parsed.ok) {
     return { error: parsed.error };
   }
@@ -422,14 +632,22 @@ export async function saveCandidateDraft(formData: FormData): Promise<{ error?: 
 }
 
 export async function completeEmployerOnboarding(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const { getViewer } = await import("./queries");
-  const viewer = await getViewer();
+  const { getOptionalViewer } = await import("./queries");
+  const viewer = await getOptionalViewer();
   if (!viewer) {
     return { error: t("auth.signInTitle") };
   }
   const detailsRaw = formData.get("details");
+  let detailsValue: unknown = null;
+  if (typeof detailsRaw === "string") {
+    const json = safeParseJson(detailsRaw);
+    if (!json.ok) {
+      return { error: json.error };
+    }
+    detailsValue = json.value;
+  }
   const previousProfile = await marketplace.employerProfile(viewer.id);
-  const parsed = parseEmployerDetails(typeof detailsRaw === "string" ? JSON.parse(detailsRaw) : null, previousProfile?.details?.logoFile ?? null);
+  const parsed = parseEmployerDetails(detailsValue, previousProfile?.details?.logoFile ?? null);
   if (!parsed.ok) {
     return { error: parsed.error };
   }
@@ -464,47 +682,25 @@ export async function completeEmployerOnboarding(_prev: ActionState, formData: F
       website: parsed.details.website,
       details: parsed.details as unknown as Record<string, unknown>,
     });
-  } catch {
-    // Supabase write is best-effort; file store is authoritative for onboarding.
+  } catch (err) {
+    log.warn("supabase.best_effort.write_failed", { entity: "employer_profile", err: String(err) });
   }
   if (clerkConfigured) {
     try {
       const { auth } = await import("@clerk/nextjs/server");
       const { userId } = await auth();
       if (userId) await syncRoleMetadataBestEffort(userId, "employer");
-    } catch {}
+    } catch (err) {
+      log.warn("role.metadata.sync_failed", { role: "employer", err: String(err) });
+    }
   }
   redirect("/employer/dashboard?saved=1");
 }
-const EVENT_RECORD_TIMEOUT_MS = 2_000;
-
-async function postEvent(path: string, body: Record<string, unknown>): Promise<void> {
-  try {
-    const { auth } = await import("@clerk/nextjs/server");
-    const session = await auth();
-    if (!session?.userId) {
-      return;
-    }
-    const token = await session.getToken();
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), EVENT_RECORD_TIMEOUT_MS);
-    await fetch(apiUrl(path), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify(body),
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
-  } catch (err) {
-    console.error("event.record_failed", path, err);
-  }
-}
-
 export async function recordProfileView(candidateId: string): Promise<void> {
-  await postEvent("/v1/events/profile-view", { candidateId });
+  const { getOptionalViewer } = await import("./queries");
+  const viewer = await getOptionalViewer();
+  if (!viewer) return;
+  await eventsService.recordProfileView(candidateId, viewer.id, viewer.role ?? "unknown");
 }
 
 export async function recordSearchEvent(
@@ -512,62 +708,49 @@ export async function recordSearchEvent(
   filters: Record<string, unknown>,
   resultCount: number,
 ): Promise<void> {
-  await postEvent("/v1/events/search", { query, filters, resultCount });
+  const { getOptionalViewer } = await import("./queries");
+  const viewer = await getOptionalViewer();
+  if (!viewer) return;
+  try {
+    await eventsService.recordSearch(viewer.id, query, filters, resultCount);
+  } catch (err) {
+    log.warn("search.event_record_failed", { err: String(err) });
+  }
 }
+
 export type SendMessageResult =
   | { ok: true; messageId: string }
-  | { ok: false; code: "candidate_not_unlocked" | "no_active_entitlement" | "invalid" | "server" };
+  | { ok: false; code: "candidate_not_unlocked" | "no_active_entitlement" | "invalid" | "rate_limited" | "server" };
 
 export async function sendMessage(candidateId: string, subject: string, body: string): Promise<SendMessageResult> {
-  try {
-    const { auth } = await import("@clerk/nextjs/server");
-    const session = await auth();
-    if (!session?.userId) {
-      return { ok: false, code: "server" };
-    }
-    const token = await session.getToken();
-    const resp = await fetch(apiUrl("/v1/messages"), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify({ candidateId, subject, body }),
-    });
-    if (resp.status === 201) {
-      const data = await resp.json();
-      return { ok: true, messageId: data.id as string };
-    }
-    if (resp.status === 403) {
-      const problem = await resp.json().catch(() => null);
-      const code = problem?.code ?? "candidate_not_unlocked";
-      return { ok: false, code: code === "no_active_entitlement" ? "no_active_entitlement" : "candidate_not_unlocked" };
-    }
-    if (resp.status === 400) {
-      return { ok: false, code: "invalid" };
-    }
+  const limited = await checkRateLimit("sendMessage", 30);
+  if (limited) return { ok: false, code: "rate_limited" };
+  const { getOptionalViewer } = await import("./queries");
+  const viewer = await getOptionalViewer();
+  if (!viewer) {
     return { ok: false, code: "server" };
-  } catch {
+  }
+  try {
+    const message = await messagesService.send(viewer.id, { candidateId, subject, body });
+    return { ok: true, messageId: message.id };
+  } catch (err) {
+    if (err instanceof DomainError) {
+      if (err.code === "candidate_not_unlocked") return { ok: false, code: "candidate_not_unlocked" };
+      if (err.code === "no_active_entitlement") return { ok: false, code: "no_active_entitlement" };
+      if (err.code === "invalid_request" || err.code === "invalid_body") return { ok: false, code: "invalid" };
+    }
+    log.warn("message.send_failed", { candidateId, err: String(err) });
     return { ok: false, code: "server" };
   }
 }
 
 export async function markMessageAsRead(messageId: string): Promise<void> {
+  const { getOptionalViewer } = await import("./queries");
+  const viewer = await getOptionalViewer();
+  if (!viewer) return;
   try {
-    const { auth } = await import("@clerk/nextjs/server");
-    const session = await auth();
-    if (!session?.userId) {
-      return;
-    }
-    const token = await session.getToken();
-    await fetch(apiUrl(`/v1/messages/${messageId}/read`), {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-    });
+    await messagesService.markAsRead(messageId, viewer.id);
   } catch (err) {
-    console.error("message.mark_read_failed", err);
+    log.warn("message.mark_read_failed", { messageId, err: String(err) });
   }
 }

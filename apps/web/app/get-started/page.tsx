@@ -1,12 +1,12 @@
 import Link from "next/link";
 import shell from "@/components/shell.module.css";
 import { t } from "@/lib/messages";
-import { getViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer } from "@/lib/marketplace/queries";
 
 export const dynamic = "force-dynamic";
 
 export default async function GetStartedPage() {
-  const viewer = await getViewer();
+  const viewer = await getOptionalViewer();
   const candidateDisabled = viewer?.role === "employer" && !viewer.isAdmin;
   const employerDisabled = viewer?.role === "candidate" && !viewer.isAdmin;
 
