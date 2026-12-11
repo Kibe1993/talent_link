@@ -263,7 +263,22 @@ export async function listJobs() {
   return marketplace.jobs();
 }
 export async function candidateDashboardAggregate(viewer: Viewer): Promise<CandidateDashboardApiResponse> {
-  const dashboard = await candidatesService.getDashboard(viewer.id);
+  let dashboard: Record<string, unknown>;
+  try {
+    dashboard = await candidatesService.getDashboard(viewer.id);
+  } catch {
+    return {
+      profileViews: 0,
+      shortlistedBy: 0,
+      applications: 0,
+      unreadMessages: 0,
+      profileCompletion: 0,
+      status: "draft",
+      isVerified: false,
+      plan: null,
+      lastUpdatedAt: null,
+    };
+  }
   const profile = dashboard.profile as {
     profile_completion: number;
     profile_status: string;

@@ -2,6 +2,7 @@ import { eventsRepository } from "../repositories/events.repository";
 import { employerProfilesRepository } from "../repositories/employer-profiles.repository";
 import { ErrNotFound } from "../errors";
 
+
 const EVENT_TIMEOUT_MS = 2000;
 
 function timeout(ms: number): Promise<never> {
