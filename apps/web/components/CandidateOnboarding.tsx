@@ -4,6 +4,7 @@ import { useState, useTransition, useRef, useMemo } from "react";
 import { completeCandidateOnboarding, saveCandidateDraft, type ActionState } from "@/lib/marketplace/actions";
 import { categories, counties, fieldsFor, qualifications, rateLabels } from "@/lib/marketplace/catalog";
 import { emptyCandidateDetails, emptyPersonal } from "@/lib/marketplace/onboarding";
+import { availabilities } from "@/lib/marketplace/types";
 import type { CandidateDetails, CandidatePersonal, ExperienceRecord, SkillLevel } from "@/lib/marketplace/types";
 import { Stepper, type Step, type StepStatus } from "@/components/ui/stepper";
 import { LocationInput } from "@/components/ui/location-input";
@@ -370,7 +371,9 @@ function PreferencesStep({ details, patch, skill, setSkill }: {
         </div>
         <div>
           <RequiredLabel label="Availability" />
-          <input value={details.preferences.availability} onChange={(event) => patch({ preferences: { ...details.preferences, availability: event.target.value } })} />
+          <select value={details.preferences.availability} onChange={(event) => patch({ preferences: { ...details.preferences, availability: event.target.value } })}>
+            {availabilities.map((item) => <option key={item} value={item}>{item}</option>)}
+          </select>
         </div>
         <div>
           <RequiredLabel label="Desired employment types" />
