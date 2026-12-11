@@ -1,3 +1,4 @@
+import { memo } from "react";
 import Link from "next/link";
 import { MapPin, Briefcase, Clock, Heart } from "lucide-react";
 import type { TalentCardData } from "@/lib/marketplace/types";
@@ -17,7 +18,7 @@ export type CandidateCardProps = {
   href?: string;
 };
 
-export function CandidateCard({
+function CandidateCardBase({
   person,
   verificationStatus = "unverified",
   premiumCategory = "none",
@@ -77,3 +78,4 @@ export function CandidateCard({
     </article>
   );
 }
+export const CandidateCard = memo(CandidateCardBase);

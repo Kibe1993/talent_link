@@ -104,13 +104,15 @@ export function CandidateOnboarding({
     });
   }
 
+  const detailsJson = useMemo(() => JSON.stringify(details), [details]);
+
   return (
     <form
       ref={formRef}
       className={styles.wrap}
       onSubmit={(e) => e.preventDefault()}
     >
-      <input type="hidden" name="details" value={JSON.stringify(details)} />
+      <input type="hidden" name="details" value={detailsJson} />
       <Stepper steps={stepperSteps} current={step} />
       {state.error ? <p className={styles.error}>{state.error}</p> : null}
       {notice ? <p className={styles.notice}>{notice}</p> : null}
