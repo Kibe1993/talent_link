@@ -180,23 +180,32 @@ function validateProfile(input: ProfileInput): StoreCode | null {
   if (name.length > 80 || headline.length > 140 || bio.length > 2000) {
     return "invalid";
   }
-  if (!isCategory(input.category) || !fieldBelongs(input.category, input.field)) {
+  const catOk = isCategory(input.category);
+  const fieldOk = fieldBelongs(input.category, input.field);
+  if (!catOk || !fieldOk) {
     return "invalid";
   }
-  if (!qualifications.includes(input.qualification as (typeof qualifications)[number])) {
+  const qualOk = qualifications.includes(input.qualification as (typeof qualifications)[number]);
+  if (!qualOk) {
     return "invalid";
   }
-  if (!counties.includes(input.county) || !rateLabels.includes(input.rateLabel as (typeof rateLabels)[number])) {
+  const countyOk = counties.includes(input.county);
+  const rateOk = rateLabels.includes(input.rateLabel as (typeof rateLabels)[number]);
+  if (!countyOk || !rateOk) {
     return "invalid";
   }
   const years = Number(input.years);
   if (!Number.isInteger(years) || years < 0 || years > 60) {
     return "invalid";
   }
-  if (!availabilities.includes(input.availability as (typeof availabilities)[number]) || typeof input.visible !== "boolean") {
+  const availOk = availabilities.includes(input.availability as (typeof availabilities)[number]);
+  const visibleOk = typeof input.visible === "boolean";
+  if (!availOk || !visibleOk) {
     return "invalid";
   }
-  if (!emailOk(email) || phone.replace(/\D/g, "").length < 9) {
+  const emailOkResult = emailOk(email);
+  const phoneDigits = phone.replace(/\D/g, "").length;
+  if (!emailOkResult || phoneDigits < 9) {
     return "invalid";
   }
   return null;
@@ -283,6 +292,16 @@ export function openMarketplace(root: string) {
           await persist(root, db);
         }
         return toViewer(user, db);
+      });
+    },
+
+    async deleteUser(userId: string): Promise<void> {
+      return withLock(root, async () => {
+        const db = await load(root);
+        db.users = db.users.filter((u) => u.id !== userId);
+        db.profiles = db.profiles.filter((p) => p.userId !== userId);
+        db.employerProfiles = db.employerProfiles.filter((p) => p.userId !== userId);
+        await persist(root, db);
       });
     },
 

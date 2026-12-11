@@ -165,7 +165,7 @@ export function operatorHintFor(category: FailureCategory): string {
 
 export function getDbProbeTimeoutMs(): number {
   const raw = process.env.DB_PROBE_TIMEOUT_MS;
-  if (raw === undefined || raw === null || raw === "") return 5000;
+  if (raw === undefined || raw === null || raw === "") return 10000;
   const parsed = Number.parseInt(raw, 10);
   if (!Number.isFinite(parsed) || parsed <= 0) return 5000;
   return parsed;

@@ -21,6 +21,8 @@ import { employersService, type TrendPeriod } from "@/lib/server/services/employ
 import { candidatesService } from "@/lib/server/services/candidates.service";
 import { paymentsRepository } from "@/lib/server/repositories/payments.repository";
 import { candidateProfilesRepository, type SearchFilters, type CandidateProfileRow } from "@/lib/server/repositories/candidate-profiles.repository";
+import { usersRepository } from "@/lib/server/repositories/users.repository";
+import { userRolesRepository } from "@/lib/server/repositories/user-roles.repository";
 import { countiesRepository } from "@/lib/server/repositories/counties.repository";
 import { ErrValidation } from "@/lib/server/errors";
 import { log } from "@/lib/server/logger";
@@ -99,10 +101,46 @@ export const getViewer = cache(async (): Promise<ViewerResult> => {
           await sleep(CURRENT_USER_BACKOFF_MS[attempt - 1] ?? 100);
         }
       }
+      if (!clerkUser) {
+        log.warn("viewer.deleted_in_clerk", { clerkUserId: userId, route: await readRouteBestEffort() });
+        return { kind: "unauthenticated" };
+      }
       const email = clerkUser?.primaryEmailAddress?.emailAddress ?? clerkUser?.emailAddresses[0]?.emailAddress ?? "";
       const name = clerkUser?.fullName || clerkUser?.firstName || email;
       stage = "syncClerk";
       const viewer = await marketplace.syncClerk({ clerkId: userId, email, name });
+      if (viewer) {
+        try {
+          const supabaseUser = await usersRepository.findByClerkId(userId);
+          if (supabaseUser && supabaseUser.status === "deleted") {
+            log.warn("viewer.deleted_in_supabase", { clerkUserId: userId });
+            return { kind: "unauthenticated" };
+          }
+          if (!supabaseUser) {
+            const metadata = (clerkUser as { publicMetadata?: unknown } | null)?.publicMetadata;
+            const metadataRole =
+              typeof metadata === "object" && metadata !== null
+                ? (metadata as { role?: unknown }).role
+                : undefined;
+            const role: "candidate" | "employer" = metadataRole === "employer" ? "employer" : "candidate";
+            const created = await usersRepository.upsertFromWebhook(null, userId, email || null);
+            await userRolesRepository.insert(null, created.id, role);
+            log.info("viewer.created_in_supabase", { clerkUserId: userId, role });
+            if (viewer.memberships.length > 0 || viewer.role !== null) {
+              await marketplace.deleteUser(viewer.id);
+              const freshViewer = await marketplace.syncClerk({ clerkId: userId, email, name });
+              if (freshViewer) {
+                return { kind: "viewer", viewer: { ...freshViewer, isAdmin: false } };
+              }
+            }
+          }
+        } catch (err) {
+          log.warn("viewer.supabase_sync_failed", {
+            clerkUserId: userId,
+            err: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
       if (!viewer) {
         const metadata = (clerkUser as { publicMetadata?: unknown } | null)?.publicMetadata;
         const metadataRole =
@@ -126,7 +164,21 @@ export const getViewer = cache(async (): Promise<ViewerResult> => {
             },
           };
         }
-        return { kind: "unauthenticated" };
+        return {
+          kind: "viewer",
+          viewer: {
+            id: userId,
+            email,
+            name,
+            role: null,
+            memberships: [],
+            accountReview: false,
+            subscribed: false,
+            plan: null,
+            subscriptionExpiresAt: null,
+            isAdmin: false,
+          },
+        };
       }
       let isAdmin = false;
       let adminSource: AdminRoleSource = "default_false";
@@ -187,7 +239,8 @@ export const getViewer = cache(async (): Promise<ViewerResult> => {
 export function unwrapViewer(result: ViewerResult): Viewer | null {
   if (result.kind === "viewer") return result.viewer;
   if (result.kind === "unauthenticated") return null;
-  throw result.error;
+  console.error("viewer.infrastructure_error", { stage: result.stage, error: result.error });
+  return null;
 }
 
 export async function getOptionalViewer(): Promise<Viewer | null> {

@@ -3,6 +3,7 @@ import shell from "@/components/shell.module.css";
 import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { t } from "@/lib/messages";
 import { redirect } from "next/navigation";
+import { DeleteAccountButton } from "@/components/DeleteAccountButton";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,13 @@ export default async function AccountPage() {
         {viewer.memberships.includes("employer") ? <Link href="/employer/dashboard">{t("nav.employerDashboard")}</Link> : null}
         {viewer.accountReview ? <span>{t("auth.missingCandidate")}</span> : null}
       </p>
+      <div style={{ marginTop: "2rem", borderTop: "1px solid #e5e7eb", paddingTop: "1.5rem" }}>
+        <h2 style={{ fontSize: "1.125rem", fontWeight: 600, marginBottom: "0.5rem", color: "#b91c1c" }}>Danger Zone</h2>
+        <p style={{ fontSize: "0.875rem", color: "#6b7280", marginBottom: "1rem" }}>
+          Permanently delete your account and all associated data. This action cannot be undone.
+        </p>
+        <DeleteAccountButton />
+      </div>
     </div>
   );
 }

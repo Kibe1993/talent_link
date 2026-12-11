@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
-import { counties, fieldBelongs, isCategory, qualifications } from "./catalog";
+import { counties, fieldBelongs, fieldsFor, isCategory, qualifications, rateLabels } from "./catalog";
 import { t } from "@/lib/messages";
 import { eventsService } from "@/lib/server/services/events.service";
 import { messagesService } from "@/lib/server/services/messages.service";
@@ -10,19 +10,22 @@ import { DomainError } from "@/lib/server/errors";
 import { isPlan, isProvider, normalizeKenyaPhone, providerMode } from "./payments";
 import { clearSession, setSession } from "./session";
 import { dashboardPath, isAccount } from "./accounts";
-import { employmentTypes } from "./types";
+import { availabilities, employmentTypes } from "./types";
 import { marketplace } from "./store";
 import { emptyCandidateDetails, parseCandidateDetails, parseEmployerDetails } from "./onboarding";
 import { safeParseJson } from "./safe-json";
 import { log } from "@/lib/server/logger";
 import { employerProfilesRepository } from "@/lib/server/repositories/employer-profiles.repository";
 import { candidateProfilesRepository } from "@/lib/server/repositories/candidate-profiles.repository";
+import { usersRepository } from "@/lib/server/repositories/users.repository";
+import { userRolesRepository } from "@/lib/server/repositories/user-roles.repository";
+import { verificationsRepository } from "@/lib/server/repositories/verifications.repository";
 import { uploadCandidateDocument, validateFile } from "@/lib/server/uploads";
 import { uploadFile } from "@/lib/server/storage";
 import { applicationsService } from "@/lib/server/services/applications.service";
 import { applicationStructuredDataSchema, type ApplicationStructuredData } from "@/lib/server/validations/application.schema";
 import { extract as extractResume } from "@/lib/server/resume/resume-parser";
-import { syncRoleMetadataBestEffort } from "@/lib/server/clerk";
+import { syncRoleMetadataBestEffort, getClerkBackend } from "@/lib/server/clerk";
 import { clerkConfigured } from "@/lib/config";
 import { rateLimit } from "@/lib/server/rate-limit";
 import type { CandidateDetails, ProfileInput, Role } from "./types";
@@ -36,6 +39,32 @@ function text(formData: FormData, key: string) {
 function parseSkills(raw: string): string[] {
   return raw.split(",").map((s) => s.trim()).filter(Boolean);
 }
+
+type SupabaseResult = { ok: true; userId: string } | { ok: false; error: string };
+
+async function syncUserToSupabase(role: "candidate" | "employer"): Promise<SupabaseResult> {
+  if (!clerkConfigured) {
+    return { ok: false, error: "Clerk is not configured — cannot sync user to Supabase." };
+  }
+  try {
+    const { auth, currentUser } = await import("@clerk/nextjs/server");
+    const { userId } = await auth();
+    if (!userId) {
+      return { ok: false, error: "No authenticated Clerk user found." };
+    }
+    const clerkUser = await currentUser();
+    const email = clerkUser?.primaryEmailAddress?.emailAddress ?? clerkUser?.emailAddresses[0]?.emailAddress ?? null;
+    const userRow = await usersRepository.upsertFromWebhook(null, userId, email);
+    await userRolesRepository.insert(null, userRow.id, role);
+    return { ok: true, userId: userRow.id };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    log.error("supabase.user.sync_failed", { role, err: msg, stack: err instanceof Error ? err.stack : undefined });
+    return { ok: false, error: `Failed to sync user to Supabase: ${msg}` };
+  }
+}
+
+type PersistResult = { ok: true } | { ok: false; error: string };
 
 async function persistCandidateToSupabase(
   userId: string,
@@ -54,10 +83,13 @@ async function persistCandidateToSupabase(
     visible: boolean;
     details?: Record<string, unknown> | null;
   },
-): Promise<void> {
+): Promise<PersistResult> {
+  const sync = await syncUserToSupabase("candidate");
+  if (!sync.ok) return sync;
+  const supabaseUserId = sync.userId;
   try {
-    await candidateProfilesRepository.upsert(null, {
-      userId,
+    const profileRow = await candidateProfilesRepository.upsert(null, {
+      userId: supabaseUserId,
       countyId: null,
       industryId: null,
       occupationId: null,
@@ -76,11 +108,74 @@ async function persistCandidateToSupabase(
       visibility: data.visible ? "visible" : "hidden",
       details: data.details ?? null,
     });
+    if (profileRow) {
+      try {
+        const { withTransaction } = await import("@/lib/server/db");
+        await withTransaction(async (tx) => {
+          await verificationsRepository.create(tx, profileRow.id, "profile", "pending");
+        });
+      } catch (verifyErr) {
+        log.warn("supabase.verification.create_failed", {
+          candidateId: profileRow.id,
+          err: verifyErr instanceof Error ? verifyErr.message : String(verifyErr),
+        });
+      }
+    }
+    return { ok: true };
   } catch (err) {
-    log.warn("supabase.candidate.upsert_failed", {
+    const msg = err instanceof Error ? err.message : String(err);
+    log.error("supabase.candidate.upsert_failed", {
       userId,
-      err: err instanceof Error ? err.message : String(err),
+      supabaseUserId,
+      err: msg,
+      stack: err instanceof Error ? err.stack : undefined,
     });
+    return { ok: false, error: `Failed to save candidate profile to Supabase: ${msg}` };
+  }
+}
+
+async function persistEmployerToSupabase(
+  viewerId: string,
+  viewerEmail: string,
+  data: {
+    organization: string;
+    about: string;
+    contactName: string;
+    contactTitle: string;
+    contactPhone: string;
+    businessLocation: string;
+    website: string;
+    details: Record<string, unknown>;
+  },
+): Promise<PersistResult> {
+  const sync = await syncUserToSupabase("employer");
+  if (!sync.ok) return sync;
+  const supabaseUserId = sync.userId;
+  try {
+    await employerProfilesRepository.upsert(null, {
+      userId: supabaseUserId,
+      countyId: null,
+      industryId: null,
+      organization: data.organization,
+      about: data.about,
+      businessEmail: viewerEmail,
+      contactName: data.contactName,
+      contactTitle: data.contactTitle,
+      contactPhone: data.contactPhone,
+      businessLocation: data.businessLocation,
+      website: data.website,
+      details: data.details,
+    });
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    log.error("supabase.employer.upsert_failed", {
+      viewerId,
+      supabaseUserId,
+      err: msg,
+      stack: err instanceof Error ? err.stack : undefined,
+    });
+    return { ok: false, error: `Failed to save employer profile to Supabase: ${msg}` };
   }
 }
 
@@ -201,6 +296,46 @@ export async function signOut() {
   redirect("/");
 }
 
+export async function deleteAccount(): Promise<ActionState> {
+  const { getOptionalViewer } = await import("./queries");
+  const viewer = await getOptionalViewer();
+  if (!viewer) {
+    return { error: t("profile.signIn") };
+  }
+  let clerkUserId: string | null = null;
+  if (clerkConfigured) {
+    try {
+      const { auth } = await import("@clerk/nextjs/server");
+      const { userId } = await auth();
+      clerkUserId = userId;
+    } catch (err) {
+      log.warn("delete.clerk_auth_failed", { err: String(err) });
+    }
+  }
+  try {
+    await marketplace.deleteUser(viewer.id);
+  } catch (err) {
+    log.warn("delete.file_store_failed", { userId: viewer.id, err: String(err) });
+  }
+  try {
+    if (clerkUserId) {
+      await usersRepository.markDeleted(clerkUserId);
+    }
+  } catch (err) {
+    log.warn("delete.supabase_failed", { clerkUserId, err: String(err) });
+  }
+  try {
+    if (clerkUserId) {
+      const client = getClerkBackend();
+      await client.users.deleteUser(clerkUserId);
+    }
+  } catch (err) {
+    log.warn("delete.clerk_failed", { clerkUserId, err: String(err) });
+  }
+  await clearSession();
+  redirect("/?account_deleted=1");
+}
+
 export async function saveProfile(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { getOptionalViewer } = await import("./queries");
   const viewer = await getOptionalViewer();
@@ -242,7 +377,7 @@ export async function saveProfile(_prev: ActionState, formData: FormData): Promi
     };
     return { error: messages[saved.code] ?? t("profile.invalid") };
   }
-  await persistCandidateToSupabase(viewer.id, {
+  const persisted = await persistCandidateToSupabase(viewer.id, {
     name: input.name,
     headline: input.headline,
     field: input.field,
@@ -256,6 +391,9 @@ export async function saveProfile(_prev: ActionState, formData: FormData): Promi
     email: input.email,
     visible: input.visible,
   });
+  if (!persisted.ok) {
+    return { error: persisted.error };
+  }
   if (input.photo) {
     try {
       await uploadCandidateDocument(viewer.id, "photo", input.photo.bytes, input.photo.mime, photoFile?.name);
@@ -387,6 +525,25 @@ export async function saveEmployerProfile(_prev: ActionState, formData: FormData
   });
   if (!saved.ok) {
     return { error: saved.code === "forbidden" ? t("jobs.employersOnly") : t("jobs.invalid") };
+  }
+  const existingProfile = await marketplace.employerProfile(viewer.id);
+  const details = existingProfile?.details;
+  const persisted = await persistEmployerToSupabase(
+    viewer.id,
+    viewer.email,
+    {
+      organization: text(formData, "organization"),
+      about: text(formData, "about"),
+      contactName: details?.contactName ?? "",
+      contactTitle: details?.contactTitle ?? "",
+      contactPhone: details?.contactPhone ?? "",
+      businessLocation: details?.address ?? details?.town ?? "",
+      website: details?.website ?? "",
+      details: (details ?? {}) as unknown as Record<string, unknown>,
+    },
+  );
+  if (!persisted.ok) {
+    return { error: persisted.error };
   }
   redirect("/employer/dashboard?saved=1");
 }
@@ -534,48 +691,62 @@ export async function completeCandidateOnboarding(_prev: ActionState, formData: 
   const photoFile = filePart(formData.get("photo"));
   const resumeFile = filePart(formData.get("resume"));
   const personal = parsed.details.personal;
+  const fields = fieldsFor(personal.category);
+  const field = personal.field || fields[0]?.name || "";
+  const rateLabel = personal.rateLabel || fields.find((f) => f.name === field)?.rate || rateLabels[1];
+  const qualification = personal.qualification || qualifications[2];
+  const availability = availabilities.some((a) => a === parsed.details.preferences.availability)
+    ? parsed.details.preferences.availability
+    : availabilities[0];
   const result = await marketplace.publishCandidate(viewer.id, {
     name: personal.name,
     headline: personal.headline,
     category: personal.category,
-    field: personal.field,
-    qualification: personal.qualification,
+    field,
+    qualification,
     county: personal.county,
     years: personal.years,
-    rateLabel: personal.rateLabel,
+    rateLabel,
     bio: personal.bio,
     skills: "",
     phone: personal.phone,
     email: personal.email,
     photo: photoFile ? { bytes: Buffer.from(await photoFile.arrayBuffer()), mime: photoFile.type } : null,
     resume: resumeFile ? { bytes: Buffer.from(await resumeFile.arrayBuffer()), mime: resumeFile.type, filename: resumeFile.name } : null,
-    details: parsed.details,
+    details: { ...parsed.details, personal: { ...personal, field, rateLabel, qualification }, preferences: { ...parsed.details.preferences, availability } },
   });
   if (!result.ok) {
     const messages: Record<string, string> = {
       forbidden: t("profile.candidatesOnly"),
-      required: "Add your name, a headline, a short professional summary, a phone number, county, profession, and at least one skill.",
+      required: parsed.details.skillRecords.length === 0
+        ? "Add at least one skill before publishing."
+        : !field
+          ? "Select your professional field before publishing."
+          : "Add your name, a headline, a short professional summary, a phone number, county, and profession.",
       invalid: t("profile.invalid"),
       photo: t("profile.photoType"),
       resume: t("profile.resumeType"),
     };
     return { error: messages[result.code] ?? t("profile.invalid") };
   }
-  await persistCandidateToSupabase(viewer.id, {
+  const persisted = await persistCandidateToSupabase(viewer.id, {
     name: personal.name,
     headline: personal.headline,
-    field: personal.field,
-    qualification: personal.qualification,
+    field,
+    qualification,
     years: personal.years,
-    availability: parsed.details.preferences.availability || "full-time",
-    rateLabel: personal.rateLabel,
+    availability,
+    rateLabel,
     bio: personal.bio,
     skills: "",
     phone: personal.phone,
     email: personal.email,
     visible: parsed.details.visibility === "public",
-    details: parsed.details as unknown as Record<string, unknown>,
+    details: { ...parsed.details, personal: { ...personal, field, rateLabel, qualification }, preferences: { ...parsed.details.preferences, availability } } as unknown as Record<string, unknown>,
   });
+  if (!persisted.ok) {
+    return { error: persisted.error };
+  }
   if (photoFile) {
     try {
       await uploadCandidateDocument(
@@ -681,23 +852,22 @@ export async function completeEmployerOnboarding(_prev: ActionState, formData: F
     };
     return { error: messages[result.code] ?? t("jobs.invalid") };
   }
-  try {
-    await employerProfilesRepository.upsert(null, {
-      userId: viewer.id,
-      countyId: null,
-      industryId: null,
+  const persisted = await persistEmployerToSupabase(
+    viewer.id,
+    viewer.email,
+    {
       organization: text(formData, "organization"),
       about: text(formData, "about"),
-      businessEmail: viewer.email,
       contactName: parsed.details.contactName,
       contactTitle: parsed.details.contactTitle,
       contactPhone: parsed.details.contactPhone,
       businessLocation: parsed.details.address || parsed.details.town,
       website: parsed.details.website,
       details: parsed.details as unknown as Record<string, unknown>,
-    });
-  } catch (err) {
-    log.warn("supabase.best_effort.write_failed", { entity: "employer_profile", err: String(err) });
+    },
+  );
+  if (!persisted.ok) {
+    return { error: persisted.error };
   }
   if (clerkConfigured) {
     try {

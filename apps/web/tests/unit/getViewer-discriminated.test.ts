@@ -118,10 +118,12 @@ describe("unwrapViewer", () => {
     expect(viewer).toBeNull();
   });
 
-  it("throws for {kind:'infrastructure_error'}", async () => {
+  it("returns null for {kind:'infrastructure_error'} instead of crashing", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
     const { unwrapViewer } = await import("@/lib/marketplace/queries");
     const err = new Error("DB down");
-    expect(() => unwrapViewer({ kind: "infrastructure_error", error: err, stage: "syncClerk" })).toThrow(err);
+    const viewer = unwrapViewer({ kind: "infrastructure_error", error: err, stage: "syncClerk" });
+    expect(viewer).toBeNull();
   });
 });
 
@@ -141,11 +143,12 @@ describe("getOptionalViewer", () => {
     expect(viewer).toBeNull();
   });
 
-  it("throws on infrastructure error (triggers error boundary)", async () => {
+  it("returns null on infrastructure error (graceful degradation)", async () => {
     mockAuth.mockReset();
     mockAuth.mockRejectedValueOnce(new Error("network down"));
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { getOptionalViewer } = await import("@/lib/marketplace/queries");
-    await expect(getOptionalViewer()).rejects.toThrow("network down");
+    const viewer = await getOptionalViewer();
+    expect(viewer).toBeNull();
   });
 });

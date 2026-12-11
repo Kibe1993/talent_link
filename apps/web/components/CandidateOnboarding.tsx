@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, useRef, useMemo } from "react";
+import { useState, useTransition, useRef, useMemo, useEffect } from "react";
 import { completeCandidateOnboarding, saveCandidateDraft, type ActionState } from "@/lib/marketplace/actions";
 import { categories, counties, fieldsFor, qualifications, rateLabels } from "@/lib/marketplace/catalog";
 import { emptyCandidateDetails, emptyPersonal } from "@/lib/marketplace/onboarding";
@@ -216,11 +216,30 @@ function ClassificationStep({ details, patch, category, setCategory }: {
   function setPersonal(field: keyof CandidatePersonal, value: string) {
     patch({ personal: { ...p, [field]: value } });
   }
+  useEffect(() => {
+    if (!p.field && fields[0]) {
+      setPersonal("field", fields[0].name);
+    }
+    if (!p.rateLabel && fields[0]) {
+      setPersonal("rateLabel", fields[0].rate);
+    }
+    if (!p.qualification) {
+      setPersonal("qualification", qualifications[2]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [category]);
   return (
     <div className={styles.grid}>
       <div>
         <RequiredLabel label="Category" />
-        <select value={category} onChange={(event) => { setCategory(event.target.value); setPersonal("category", event.target.value); }}>{categories.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select>
+        <select value={category} onChange={(event) => {
+          const newCategory = event.target.value;
+          const newFields = fieldsFor(newCategory);
+          setCategory(newCategory);
+          setPersonal("category", newCategory);
+          setPersonal("field", newFields[0]?.name ?? "");
+          setPersonal("rateLabel", newFields[0]?.rate ?? "");
+        }}>{categories.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select>
       </div>
       <div>
         <RequiredLabel label="Field" />
@@ -371,7 +390,7 @@ function PreferencesStep({ details, patch, skill, setSkill }: {
         </div>
         <div>
           <RequiredLabel label="Availability" />
-          <select value={details.preferences.availability} onChange={(event) => patch({ preferences: { ...details.preferences, availability: event.target.value } })}>
+          <select value={availabilities.some((a) => a === details.preferences.availability) ? details.preferences.availability : availabilities[0]} onChange={(event) => patch({ preferences: { ...details.preferences, availability: event.target.value } })}>
             {availabilities.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
         </div>
