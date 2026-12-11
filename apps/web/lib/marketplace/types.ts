@@ -104,7 +104,22 @@ export type SocialProfiles = {
   other: string;
 };
 
+export type CandidatePersonal = {
+  name: string;
+  headline: string;
+  email: string;
+  phone: string;
+  county: string;
+  bio: string;
+  category: string;
+  field: string;
+  qualification: string;
+  years: string;
+  rateLabel: string;
+};
+
 export type CandidateDetails = {
+  personal: CandidatePersonal;
   town: string;
   preferredLocations: string[];
   jobTitle: string;

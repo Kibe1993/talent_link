@@ -5,6 +5,7 @@ import { one } from "@/lib/marketplace/params";
 import { getOptionalViewer, searchTalent } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { t } from "@/lib/messages";
+import { requireRole } from "@/lib/server/auth/require-role";
 import styles from "./hire.module.css";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,7 @@ export default async function HirePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireRole("employer");
   const params = await searchParams;
   const query = {
     q: one(params.q),

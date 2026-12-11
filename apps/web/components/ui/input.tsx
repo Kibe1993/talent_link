@@ -1,6 +1,7 @@
 "use client";
 
 import { forwardRef, useId, type InputHTMLAttributes } from "react";
+import { RequiredLabel } from "./required-label";
 import styles from "./input.module.css";
 
 export type InputProps = InputHTMLAttributes<HTMLInputElement> & {
@@ -21,10 +22,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   return (
     <div className={styles.field}>
       {label ? (
-        <label htmlFor={inputId} className={styles.label}>
-          {label}
-          {required ? <span className={styles.required} aria-hidden="true">*</span> : null}
-        </label>
+        <RequiredLabel label={label} required={required} htmlFor={inputId} />
       ) : null}
       <input
         ref={ref}

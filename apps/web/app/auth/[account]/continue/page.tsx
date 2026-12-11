@@ -8,6 +8,8 @@ import { dashboardPath, isAccount } from "@/lib/marketplace/accounts";
 import { clerkConfigured } from "@/lib/config";
 import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
+import { syncRoleMetadataBestEffort } from "@/lib/server/clerk";
+import { log } from "@/lib/server/logger";
 
 export default async function AuthContinuePage({ params }: { params: Promise<{ account: string }> }) {
   const account = (await params).account;
@@ -19,6 +21,15 @@ export default async function AuthContinuePage({ params }: { params: Promise<{ a
     redirect(`/auth/${account}`);
   }
   await marketplace.setRole(viewer.id, account);
+  if (clerkConfigured) {
+    try {
+      const { auth } = await import("@clerk/nextjs/server");
+      const { userId } = await auth();
+      if (userId) await syncRoleMetadataBestEffort(userId, account);
+    } catch (err) {
+      log.warn("role.metadata.sync_failed", { role: account, err: String(err) });
+    }
+  }
   if (viewer.memberships.includes(account)) {
     await marketplace.resolveAccount(viewer.id, account);
     redirect(dashboardPath(account));

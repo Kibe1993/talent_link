@@ -5,6 +5,7 @@ import type { EmailTemplate } from "./templates/verification-approved";
 import { verificationApprovedTemplate } from "./templates/verification-approved";
 import { verificationRejectedTemplate } from "./templates/verification-rejected";
 import { applicationReceivedTemplate } from "./templates/application-received";
+import { applicationConfirmationTemplate } from "./templates/application-confirmation";
 import { messageReceivedTemplate } from "./templates/message-received";
 import type { NotificationEventType } from "../services/notifications.service";
 
@@ -30,6 +31,14 @@ function buildTemplate(type: NotificationEventType, ctx: Record<string, unknown>
         employerName: String(ctx.employerName ?? ""),
         jobTitle: String(ctx.jobTitle ?? ""),
         candidateName: String(ctx.candidateName ?? ""),
+      });
+    case "application_confirmation":
+      return applicationConfirmationTemplate({
+        candidateName: String(ctx.candidateName ?? ""),
+        jobTitle: String(ctx.jobTitle ?? ""),
+        employerName: String(ctx.employerName ?? ""),
+        applicationReference: String(ctx.applicationReference ?? ""),
+        submittedAt: String(ctx.submittedAt ?? ""),
       });
     case "message_received":
       return messageReceivedTemplate({

@@ -17,7 +17,11 @@ import { safeParseJson } from "./safe-json";
 import { log } from "@/lib/server/logger";
 import { employerProfilesRepository } from "@/lib/server/repositories/employer-profiles.repository";
 import { candidateProfilesRepository } from "@/lib/server/repositories/candidate-profiles.repository";
-import { uploadCandidateDocument } from "@/lib/server/uploads";
+import { uploadCandidateDocument, validateFile } from "@/lib/server/uploads";
+import { uploadFile } from "@/lib/server/storage";
+import { applicationsService } from "@/lib/server/services/applications.service";
+import { applicationStructuredDataSchema, type ApplicationStructuredData } from "@/lib/server/validations/application.schema";
+import { extract as extractResume } from "@/lib/server/resume/resume-parser";
 import { syncRoleMetadataBestEffort } from "@/lib/server/clerk";
 import { clerkConfigured } from "@/lib/config";
 import { rateLimit } from "@/lib/server/rate-limit";
@@ -179,6 +183,15 @@ export async function resolveAccount(formData: FormData) {
   const resolved = await marketplace.resolveAccount(viewer.id, accountValue);
   if (!resolved.ok) {
     redirect(`/sign-in/${accountValue}?missing=1`);
+  }
+  if (clerkConfigured) {
+    try {
+      const { auth } = await import("@clerk/nextjs/server");
+      const { userId } = await auth();
+      if (userId) await syncRoleMetadataBestEffort(userId, accountValue);
+    } catch (err) {
+      log.warn("role.metadata.sync_failed", { role: accountValue, err: String(err) });
+    }
   }
   redirect(dashboardPath(accountValue));
 }
@@ -520,19 +533,20 @@ export async function completeCandidateOnboarding(_prev: ActionState, formData: 
   }
   const photoFile = filePart(formData.get("photo"));
   const resumeFile = filePart(formData.get("resume"));
+  const personal = parsed.details.personal;
   const result = await marketplace.publishCandidate(viewer.id, {
-    name: text(formData, "name"),
-    headline: text(formData, "headline"),
-    category: text(formData, "category"),
-    field: text(formData, "field"),
-    qualification: text(formData, "qualification"),
-    county: text(formData, "county"),
-    years: text(formData, "years"),
-    rateLabel: text(formData, "rateLabel"),
-    bio: text(formData, "bio"),
-    skills: text(formData, "skills"),
-    phone: text(formData, "phone"),
-    email: text(formData, "email"),
+    name: personal.name,
+    headline: personal.headline,
+    category: personal.category,
+    field: personal.field,
+    qualification: personal.qualification,
+    county: personal.county,
+    years: personal.years,
+    rateLabel: personal.rateLabel,
+    bio: personal.bio,
+    skills: "",
+    phone: personal.phone,
+    email: personal.email,
     photo: photoFile ? { bytes: Buffer.from(await photoFile.arrayBuffer()), mime: photoFile.type } : null,
     resume: resumeFile ? { bytes: Buffer.from(await resumeFile.arrayBuffer()), mime: resumeFile.type, filename: resumeFile.name } : null,
     details: parsed.details,
@@ -548,17 +562,17 @@ export async function completeCandidateOnboarding(_prev: ActionState, formData: 
     return { error: messages[result.code] ?? t("profile.invalid") };
   }
   await persistCandidateToSupabase(viewer.id, {
-    name: text(formData, "name"),
-    headline: text(formData, "headline"),
-    field: text(formData, "field"),
-    qualification: text(formData, "qualification"),
-    years: text(formData, "years"),
+    name: personal.name,
+    headline: personal.headline,
+    field: personal.field,
+    qualification: personal.qualification,
+    years: personal.years,
     availability: parsed.details.preferences.availability || "full-time",
-    rateLabel: text(formData, "rateLabel"),
-    bio: text(formData, "bio"),
-    skills: text(formData, "skills"),
-    phone: text(formData, "phone"),
-    email: text(formData, "email"),
+    rateLabel: personal.rateLabel,
+    bio: personal.bio,
+    skills: "",
+    phone: personal.phone,
+    email: personal.email,
     visible: parsed.details.visibility === "public",
     details: parsed.details as unknown as Record<string, unknown>,
   });
@@ -753,4 +767,127 @@ export async function markMessageAsRead(messageId: string): Promise<void> {
   } catch (err) {
     log.warn("message.mark_read_failed", { messageId, err: String(err) });
   }
+}
+export async function applyToJobV2(input: {
+  jobId: string;
+  method: "profile" | "resume";
+  structuredData: ApplicationStructuredData;
+  coverLetter: string;
+  resumeFile: File | null;
+}): Promise<{ ok: boolean; error?: string; reference?: string }> {
+  const { getOptionalViewer } = await import("./queries");
+  const viewer = await getOptionalViewer();
+  if (!viewer) {
+    return { ok: false, error: "Sign in to apply for this opportunity." };
+  }
+
+  const parsed = applicationStructuredDataSchema.safeParse(input.structuredData);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Please complete all required fields." };
+  }
+
+  if (input.resumeFile) {
+    const bytes = Buffer.from(await input.resumeFile.arrayBuffer());
+    const validation = validateFile("resume", bytes, input.resumeFile.type, input.resumeFile.name);
+    if (!validation.ok) {
+      const messages: Record<string, string> = {
+        invalid_type: "Upload a PDF resume.",
+        too_large: "Resume must be under 5 MB.",
+        empty: "The resume file is empty.",
+      };
+      return { ok: false, error: messages[validation.code] ?? "Invalid resume file." };
+    }
+  }
+
+  try {
+    const result = await applicationsService.applyForJobV2(viewer.id, {
+      jobId: input.jobId,
+      method: input.method,
+      structuredData: parsed.data,
+      coverLetter: input.coverLetter,
+      resumeStorageKey: null,
+    });
+
+    if (input.resumeFile) {
+      try {
+        const bytes = Buffer.from(await input.resumeFile.arrayBuffer());
+        const storageKey = `${result.application.id}/resume.pdf`;
+        await uploadFile("resumes", storageKey, bytes, input.resumeFile.type);
+      } catch (err) {
+        log.warn("application.resume.upload_failed", {
+          applicationId: result.application.id,
+          err: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+
+    return { ok: true, reference: result.applicationReference };
+  } catch (err) {
+    if (err instanceof DomainError) {
+      const messages: Record<string, string> = {
+        not_found: "Complete and publish a visible candidate profile before applying.",
+        forbidden: "You do not have permission to apply for this opportunity.",
+        conflict: "You have already applied for this opportunity.",
+        invalid_request: "Please complete all required fields.",
+      };
+      return { ok: false, error: messages[err.code] ?? "Your application could not be submitted." };
+    }
+    log.warn("application.submit_failed", {
+      jobId: input.jobId,
+      err: err instanceof Error ? err.message : String(err),
+    });
+    return { ok: false, error: "Your application could not be submitted. Please try again." };
+  }
+}
+
+export async function parseResume(file: File): Promise<{
+  ok: boolean;
+  error?: string;
+  fields?: Partial<ApplicationStructuredData>;
+}> {
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const validation = validateFile("resume", bytes, file.type, file.name);
+  if (!validation.ok) {
+    const messages: Record<string, string> = {
+      invalid_type: "Upload a PDF resume.",
+      too_large: "Resume must be under 5 MB.",
+      empty: "The resume file is empty.",
+    };
+    return { ok: false, error: messages[validation.code] ?? "Invalid resume file." };
+  }
+
+  const result = await extractResume(bytes, file.type);
+  if (!result.ok) {
+    const messages: Record<string, string> = {
+      parse_failed: "Could not read the resume. Enter your details manually.",
+      unsupported: "Upload a PDF resume.",
+      empty: "Could not read the resume. Enter your details manually.",
+    };
+    return { ok: false, error: messages[result.reason] ?? "Could not read the resume. Enter your details manually." };
+  }
+
+  const fields: Partial<ApplicationStructuredData> = {
+    personal: {
+      fullName: result.fields.fullName,
+      email: result.fields.email,
+      phone: result.fields.phone,
+      location: result.fields.location,
+    },
+    professional: {
+      title: "",
+      summary: result.fields.summary,
+      skills: result.fields.skills,
+      experience: "",
+      yearsOfExperience: "",
+    },
+    education: {
+      highestLevel: "",
+      institution: "",
+      qualification: "",
+      graduationYear: "",
+      additional: result.fields.education,
+    },
+  };
+
+  return { ok: true, fields };
 }

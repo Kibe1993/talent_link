@@ -1,8 +1,13 @@
 exports.up = async (pgm) => {
+  const tableCheck = await pgm.db.query(
+    `SELECT to_regclass('public.legacy_id_map') AS exists`,
+  );
+  if (!tableCheck.rows[0].exists) return;
+
   const legacyRows = await pgm.db.query(
     `SELECT count(*)::bigint AS count FROM legacy_id_map`,
   );
-  const legacyCount = Number(legacyRows[0].count);
+  const legacyCount = Number(legacyRows.rows[0].count);
 
   if (legacyCount > 0) {
     throw new Error(

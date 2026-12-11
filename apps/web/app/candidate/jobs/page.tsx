@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import shell from "@/components/shell.module.css";
 import { DashboardShell } from "@/components/shared/DashboardShell";
@@ -89,9 +90,9 @@ export default async function CandidateJobsPage({
               <SlidersHorizontal size={16} aria-hidden="true" /> Filter
             </button>
             {hasFilters ? (
-              <a href="/candidate/jobs" className={styles.clearBtn}>
+              <Link href="/candidate/jobs" className={styles.clearBtn}>
                 <X size={16} aria-hidden="true" /> Clear
-              </a>
+              </Link>
             ) : null}
           </div>
         </form>

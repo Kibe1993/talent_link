@@ -58,7 +58,7 @@ export default async function JobsPage({
           {job.skills.length ? <p><strong>Skills:</strong> {job.skills.join(", ")}</p> : null}
           <p><strong>Experience:</strong> {job.experienceMinYears}+ years</p>
           {job.applicationDeadline ? <p><strong>Apply by:</strong> {job.applicationDeadline}</p> : null}
-          {viewer?.role === "candidate" ? (appliedJobIds.has(job.id) ? <p role="status">You have applied for this opportunity.</p> : <JobApplicationForm jobId={job.id} />) : !viewer ? <p><Link href="/get-started/candidate">Create a candidate account to apply</Link></p> : null}
+          {viewer?.role === "candidate" ? (appliedJobIds.has(job.id) ? <p role="status">You have applied for this opportunity.</p> : <JobApplicationForm jobId={job.id} jobTitle={job.title} employerName={job.employerName} jobSkills={job.skills} jobQualification={job.qualification} jobExperienceMinYears={job.experienceMinYears} />) : !viewer ? <p><Link href="/get-started/candidate">Create a candidate account to apply</Link></p> : null}
           {viewer?.role === "employer" && viewer.id === job.employerId ? <p><Link href={`/employer/jobs/${job.id}/applications`}>Review applications</Link></p> : null}
         </article>
       ))}

@@ -1,18 +1,53 @@
 "use client";
 
-import { useActionState } from "react";
-import { applyToJob, type ActionState } from "@/lib/marketplace/actions";
-import { t } from "@/lib/messages";
-import styles from "./forms.module.css";
+import { JobApplicationFlow } from "./applications/job-application-flow";
+import { applyToJobV2 } from "@/lib/marketplace/actions";
 
-const initial: ActionState = { error: "" };
+export type JobApplicationFormProps = {
+  jobId: string;
+  jobTitle: string;
+  employerName: string;
+  jobSkills?: string[];
+  jobQualification?: string;
+  jobExperienceMinYears?: number;
+  candidateProfile?: {
+    name: string;
+    email: string;
+    phone: string;
+    county: string;
+    headline: string;
+    bio: string;
+    skills: string[];
+  } | null;
+};
 
-export function JobApplicationForm({ jobId }: { jobId: string }) {
-  const [state, action, pending] = useActionState(applyToJob, initial);
-  return <form className={styles.form} action={action}>
-    {state.error ? <p className={styles.error} role="alert">{state.error}</p> : null}
-    <input type="hidden" name="jobId" value={jobId} />
-    <label>Your application message<textarea name="message" minLength={20} maxLength={2000} required /></label>
-    <button className={styles.submit} type="submit" disabled={pending}>{pending ? t("auth.working") : "Apply for this job"}</button>
-  </form>;
+export function JobApplicationForm({
+  jobId,
+  jobTitle,
+  employerName,
+  jobSkills,
+  jobQualification,
+  jobExperienceMinYears,
+  candidateProfile,
+}: JobApplicationFormProps) {
+  return (
+    <JobApplicationFlow
+      jobId={jobId}
+      jobTitle={jobTitle}
+      employerName={employerName}
+      jobSkills={jobSkills}
+      jobQualification={jobQualification}
+      jobExperienceMinYears={jobExperienceMinYears}
+      candidateProfile={candidateProfile}
+      onSubmit={(data) =>
+        applyToJobV2({
+          jobId,
+          method: data.method,
+          structuredData: data.structuredData,
+          coverLetter: data.coverLetter,
+          resumeFile: data.resumeFile,
+        })
+      }
+    />
+  );
 }

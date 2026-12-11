@@ -24,6 +24,20 @@ const isProtected = createRouteMatcher([
   "/api/v1/admin(.*)",
 ]);
 
+const isEmployerRoute = createRouteMatcher([
+  "/employer(.*)",
+  "/hire(.*)",
+  "/find-talent(.*)",
+]);
+
+const isCandidateRoute = createRouteMatcher([
+  "/candidate(.*)",
+]);
+
+const isAdminRoute = createRouteMatcher([
+  "/admin(.*)",
+]);
+
 function getAllowedOrigins(): string[] {
   const raw = process.env.WEB_ORIGIN ?? "";
   return raw
@@ -64,7 +78,7 @@ function enforceCors(request: NextRequest): NextResponse | null {
   );
 }
 
-export default clerkMiddleware((auth, request) => {
+export default clerkMiddleware(async (auth, request) => {
   const corsResponse = enforceCors(request);
   if (corsResponse) return corsResponse;
 
@@ -73,11 +87,32 @@ export default clerkMiddleware((auth, request) => {
   }
 
   if (isProtected(request)) {
-    if (request.nextUrl.pathname.startsWith("/admin")) {
+    if (isAdminRoute(request)) {
       auth.protect({ unauthenticatedUrl: "/sign-in?redirect_url=/admin" });
     } else {
       auth.protect();
     }
+  }
+
+  const { userId, sessionClaims } = await auth();
+  if (!userId) return;
+  const role = (sessionClaims as { publicMetadata?: { role?: string } } | null)?.publicMetadata?.role ?? "";
+
+  // Role-based redirects only apply when the role is definitively known in
+  // Clerk session metadata (candidate or employer). Admins bypass role checks.
+  // When the role metadata is empty — which happens before onboarding completes
+  // or after an account switch, since metadata is synced asynchronously — the
+  // user is already authenticated via auth.protect above. In that case we defer
+  // to the page-level requireCandidate/requireEmployer checks, which read the
+  // authoritative store where the role is always current. Redirecting to
+  // /sign-in here would bounce an authenticated user back to login.
+  if (role !== "candidate" && role !== "employer") return;
+
+  if (isEmployerRoute(request) && role !== "employer") {
+    return NextResponse.redirect(new URL("/candidate/dashboard", request.url));
+  }
+  if (isCandidateRoute(request) && role !== "candidate") {
+    return NextResponse.redirect(new URL("/employer/dashboard", request.url));
   }
 });
 

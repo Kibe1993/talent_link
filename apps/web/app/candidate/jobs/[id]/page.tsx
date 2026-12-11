@@ -5,7 +5,7 @@ import { CANDIDATE_NAV } from "@/lib/dashboard-nav";
 import { EmptyState } from "@/components/ui/empty-state";
 import { JobApplicationForm } from "@/components/JobApplicationForm";
 import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
-import { getOptionalViewer, listJobs } from "@/lib/marketplace/queries";
+import { getOptionalViewer, listJobs, ownProfile } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import shell from "@/components/shell.module.css";
 import styles from "./page.module.css";
@@ -41,6 +41,18 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
 
   const hasApplied = await marketplace.applicationJobIdsFor(viewer!.id).then((ids) => ids.includes(job.id));
   const employerProfile = await marketplace.employerProfile(job.employerId);
+  const profile = await ownProfile(viewer!);
+  const candidateProfile = profile
+    ? {
+        name: profile.name,
+        email: profile.email,
+        phone: profile.phone,
+        county: profile.county,
+        headline: profile.headline,
+        bio: profile.bio,
+        skills: profile.skills,
+      }
+    : null;
   const deadline = job.applicationDeadline
     ? new Date(job.applicationDeadline + "T23:59:59Z").toLocaleDateString("en-KE", { day: "numeric", month: "long", year: "numeric" })
     : null;
@@ -99,7 +111,15 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
               ) : viewer!.subscribed ? (
                 <div className={styles.applyForm}>
                   <p className={styles.applyNote}>Send a message to {job.employerName} with your application. Your profile will be shared automatically.</p>
-                  <JobApplicationForm jobId={job.id} />
+                  <JobApplicationForm
+                    jobId={job.id}
+                    jobTitle={job.title}
+                    employerName={job.employerName}
+                    jobSkills={job.skills}
+                    jobQualification={job.qualification}
+                    jobExperienceMinYears={job.experienceMinYears}
+                    candidateProfile={candidateProfile}
+                  />
                 </div>
               ) : (
                 <div className={styles.paywall}>

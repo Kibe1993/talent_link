@@ -1,0 +1,10 @@
+.label {
+  color: var(--color-text-heading);
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-semibold);
+}
+
+.required {
+  margin-left: 0.25rem;
+  color: var(--color-danger);
+}

@@ -5,6 +5,8 @@ import { employerProfilesRepository } from "../repositories/employer-profiles.re
 import { ErrNotFound, ErrForbidden, ErrConflict, ErrValidation } from "../errors";
 import { log } from "../logger";
 import { notificationsService } from "./notifications.service";
+import { buildSnapshot, generateApplicationReference } from "@/lib/marketplace/application-snapshot";
+import type { ApplicationStructuredData } from "@/lib/server/validations/application.schema";
 
 export interface ApplyForJobInput {
   jobId: string;
@@ -152,6 +154,111 @@ export const applicationsService = {
     }
     return applicationsRepository.listForJob(jobId);
   },
+
+  async applyForJobV2(userId: string, input: {
+    jobId: string;
+    method: "profile" | "resume";
+    structuredData: ApplicationStructuredData;
+    coverLetter: string;
+    resumeStorageKey?: string | null;
+  }): Promise<{ application: ApplicationRow; applicationReference: string }> {
+    const candidateProfile = await candidateProfilesRepository.findByUserId(userId);
+    if (!candidateProfile) {
+      throw ErrNotFound;
+    }
+
+    const job = await queryJobWithDetails(input.jobId);
+    if (!job) {
+      throw ErrNotFound;
+    }
+
+    const employerProfile = await employerProfilesRepository.findById(job.employer_id);
+    const sequence = await applicationsRepository.nextReferenceSequence();
+    const applicationReference = generateApplicationReference(sequence);
+    const snapshot = buildSnapshot({
+      structuredData: input.structuredData,
+      jobTitle: job.title,
+      employerName: employerProfile?.organization ?? "",
+      applicationReference,
+    });
+
+    const application = await withTransaction(async (tx) => {
+      try {
+        const row = await applicationsRepository.createWithSnapshot(tx, {
+          candidateId: candidateProfile.id,
+          employerId: job.employer_id,
+          jobId: input.jobId,
+          message: input.coverLetter,
+          method: input.method,
+          structuredData: input.structuredData as unknown as Record<string, unknown>,
+          snapshot: snapshot as unknown as Record<string, unknown>,
+          resumeStorageKey: input.resumeStorageKey ?? null,
+          applicationReference,
+        });
+        log.info("application.created_v2", {
+          applicationId: row.id,
+          candidateId: candidateProfile.id,
+          jobId: input.jobId,
+          method: input.method,
+          reference: applicationReference,
+        });
+        return row;
+      } catch (err) {
+        if (isUniqueViolation(err)) {
+          throw ErrConflict;
+        }
+        throw err;
+      }
+    });
+
+    try {
+      if (employerProfile) {
+        await notificationsService.notify({
+          recipientId: employerProfile.user_id,
+          type: "application_submitted",
+          title: "New job application",
+          body: `A candidate has applied to your job posting.`,
+          entityType: "application",
+          entityId: application.id,
+          emailContext: {
+            employerName: employerProfile.organization,
+            jobTitle: job.title,
+            candidateName: candidateProfile.name,
+          },
+        });
+      }
+    } catch (err) {
+      log.warn("notification.application_wiring_failed", {
+        applicationId: application.id,
+        err: err instanceof Error ? err.message : String(err),
+      });
+    }
+
+    try {
+      await notificationsService.notify({
+        recipientId: userId,
+        type: "application_confirmation",
+        title: "Application submitted",
+        body: `Your application for ${job.title} has been received.`,
+        entityType: "application",
+        entityId: application.id,
+        emailContext: {
+          candidateName: candidateProfile.name,
+          jobTitle: job.title,
+          employerName: employerProfile?.organization ?? "",
+          applicationReference,
+          submittedAt: application.created_at.toISOString(),
+        },
+      });
+    } catch (err) {
+      log.warn("notification.application_confirmation_failed", {
+        applicationId: application.id,
+        err: err instanceof Error ? err.message : String(err),
+      });
+    }
+
+    return { application, applicationReference };
+  },
 };
 
 async function queryJob(jobId: string): Promise<{ id: string; employer_id: string; title: string } | null> {
@@ -161,6 +268,10 @@ async function queryJob(jobId: string): Promise<{ id: string; employer_id: strin
     [jobId],
   );
   return rows[0] ?? null;
+}
+
+async function queryJobWithDetails(jobId: string): Promise<{ id: string; employer_id: string; title: string } | null> {
+  return queryJob(jobId);
 }
 
 function isUniqueViolation(err: unknown): boolean {

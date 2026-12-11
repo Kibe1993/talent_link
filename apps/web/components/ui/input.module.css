@@ -12,7 +12,7 @@
 
 .required {
   margin-left: var(--space-1);
-  color: var(--color-accent);
+  color: var(--color-danger);
 }
 
 .input {

@@ -1,5 +1,6 @@
 import type {
   CandidateDetails,
+  CandidatePersonal,
   CertificationRecord,
   EducationRecord,
   EmployerDetails,
@@ -31,8 +32,25 @@ export function emptyPreferences(): WorkPreferences {
   };
 }
 
+export function emptyPersonal(): CandidatePersonal {
+  return {
+    name: "",
+    headline: "",
+    email: "",
+    phone: "",
+    county: "Nairobi",
+    bio: "",
+    category: "",
+    field: "",
+    qualification: "",
+    years: "",
+    rateLabel: "",
+  };
+}
+
 export function emptyCandidateDetails(): CandidateDetails {
   return {
+    personal: emptyPersonal(),
     town: "",
     preferredLocations: [],
     jobTitle: "",
@@ -251,9 +269,25 @@ export function parseCandidateDetails(value: unknown): { ok: true; details: Cand
     socialProfiles[key] = url;
   }
 
+  const personalRaw = typeof raw.personal === "object" && raw.personal !== null ? (raw.personal as Record<string, unknown>) : {};
+  const personal: CandidatePersonal = {
+    name: text(personalRaw.name, 120),
+    headline: text(personalRaw.headline, 140),
+    email: text(personalRaw.email, 160),
+    phone: text(personalRaw.phone, 30),
+    county: text(personalRaw.county, 80) || "Nairobi",
+    bio: text(personalRaw.bio, 2000),
+    category: text(personalRaw.category, 40),
+    field: text(personalRaw.field, 120),
+    qualification: text(personalRaw.qualification, 120),
+    years: text(personalRaw.years, 3),
+    rateLabel: text(personalRaw.rateLabel, 40),
+  };
+
   return {
     ok: true,
     details: {
+      personal,
       town: text(raw.town, 80),
       preferredLocations: stringList(raw.preferredLocations, 8, 80),
       jobTitle: text(raw.jobTitle, 120),

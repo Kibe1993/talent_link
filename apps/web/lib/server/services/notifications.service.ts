@@ -4,6 +4,7 @@ import { emailService } from "../email/service";
 
 export type NotificationEventType =
   | "application_submitted"
+  | "application_confirmation"
   | "message_received"
   | "verification_approved"
   | "verification_rejected";

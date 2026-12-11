@@ -91,4 +91,42 @@ export const applicationsRepository = {
     );
     return Number(rows[0].count);
   },
+
+  async createWithSnapshot(tx: TransactionClient, input: {
+    candidateId: string;
+    employerId: string;
+    jobId: string;
+    message: string | null;
+    method: "profile" | "resume";
+    structuredData: Record<string, unknown>;
+    snapshot: Record<string, unknown>;
+    resumeStorageKey: string | null;
+    applicationReference: string;
+  }): Promise<ApplicationRow> {
+    const rows = await tx.query<ApplicationRow>(
+      `INSERT INTO applications
+         (candidate_id, employer_id, job_id, message, method, structured_data, snapshot, resume_storage_key, application_reference)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+      [
+        input.candidateId,
+        input.employerId,
+        input.jobId,
+        input.message,
+        input.method,
+        JSON.stringify(input.structuredData),
+        JSON.stringify(input.snapshot),
+        input.resumeStorageKey,
+        input.applicationReference,
+      ],
+    );
+    return rows[0];
+  },
+
+  async nextReferenceSequence(): Promise<number> {
+    const rows = await (await getPool()).query<{ count: bigint }>(
+      `SELECT count(*)::bigint FROM applications WHERE method IS NOT NULL`,
+      [],
+    );
+    return Number(rows[0].count) + 1;
+  },
 };
