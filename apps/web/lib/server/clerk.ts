@@ -51,3 +51,21 @@ export async function syncRoleMetadataBestEffort(clerkUserId: string, role: stri
     });
   }
 }
+export async function syncVerificationMetadataBestEffort(
+  clerkUserId: string,
+  verificationStatus: "pending" | "approved" | "rejected",
+): Promise<void> {
+  try {
+    const client = getClerkBackend();
+    await client.users.updateUserMetadata(clerkUserId, {
+      publicMetadata: { verificationStatus },
+    });
+    log.info("clerk.verification.metadata.updated", { clerkUserId, verificationStatus });
+  } catch (err) {
+    log.warn("clerk.verification.metadata.sync_failed", {
+      clerkUserId,
+      verificationStatus,
+      err: err instanceof Error ? err.message : String(err),
+    });
+  }
+}

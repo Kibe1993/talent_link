@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import Image from "next/image";
 import { CandidateOnboarding } from "@/components/CandidateOnboarding";
 import { EmployerOnboarding } from "@/components/EmployerOnboarding";
+import { AccountDeleted } from "@/components/AccountDeleted";
 import shell from "@/components/shell.module.css";
 import styles from "./continue.module.css";
 import { dashboardPath, isAccount } from "@/lib/marketplace/accounts";
@@ -18,6 +19,13 @@ export default async function AuthContinuePage({ params }: { params: Promise<{ a
   }
   const viewer = await getOptionalViewer();
   if (!viewer) {
+    if (clerkConfigured) {
+      const { auth } = await import("@clerk/nextjs/server");
+      const { userId } = await auth();
+      if (userId) {
+        return <AccountDeleted />;
+      }
+    }
     redirect(`/auth/${account}`);
   }
   await marketplace.setRole(viewer.id, account);

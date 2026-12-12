@@ -57,6 +57,7 @@ async function EmployerDetailContent({ id }: { id: string }) {
       <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
         <AdminActionButton label="Suspend" variant="outline" confirmPrompt="Suspend this employer?" action={{ type: "employer.suspend", id }} />
         <AdminActionButton label="Activate" variant="soft" action={{ type: "employer.activate", id }} />
+        <AdminActionButton label="Delete" variant="danger" confirmPrompt="Delete this employer? This cannot be undone." action={{ type: "employer.delete", id }} />
       </div>
       <dl style={{ display: "grid", gridTemplateColumns: "max-content 1fr", gap: "0.75rem 1.5rem" }}>
         {fields.map((f) => (

@@ -2,10 +2,13 @@ import { withTransaction } from "../db";
 import type { Principal } from "../auth/principal";
 import { verificationsRepository, type VerificationRow, type VerificationQueueRow } from "../repositories/verifications.repository";
 import { candidateProfilesRepository } from "../repositories/candidate-profiles.repository";
+import { employerProfilesRepository } from "../repositories/employer-profiles.repository";
 import { auditLogRepository } from "../repositories/audit-log.repository";
-import { ErrAlreadyProcessed, ErrReasonRequired, ErrNotFound } from "../errors";
+import { usersRepository } from "../repositories/users.repository";
+import { ErrAlreadyProcessed, ErrReasonRequired, ErrNotFound, ErrCannotReviewOwn } from "../errors";
 import { log } from "../logger";
 import { notificationsService } from "./notifications.service";
+import { syncVerificationMetadataBestEffort } from "../clerk";
 
 export interface DecideInput {
   decision: "approved" | "rejected";
@@ -18,7 +21,7 @@ export const verificationsService = {
       throw ErrReasonRequired;
     }
 
-    const verification = await withTransaction(async (tx) => {
+    const { verification, employerProfile } = await withTransaction(async (tx) => {
       const verification = await verificationsRepository.decide(tx, {
         id: verificationId,
         status: input.decision === "approved" ? "approved" : "rejected",
@@ -31,7 +34,27 @@ export const verificationsService = {
         throw ErrAlreadyProcessed;
       }
 
-      if (input.decision === "approved") {
+      let employerProfile: { user_id: string; id: string; organization: string } | null = null;
+
+      if (verification.subject_type === "employer") {
+        if (!verification.employer_id) {
+          throw ErrNotFound;
+        }
+        const profile = await employerProfilesRepository.findById(verification.employer_id);
+        if (!profile) {
+          throw ErrNotFound;
+        }
+        if (profile.user_id === principal.userId) {
+          throw ErrCannotReviewOwn;
+        }
+        employerProfile = profile;
+        if (input.decision === "approved") {
+          await employerProfilesRepository.updateAccountStatus(tx, profile.id, "active");
+        }
+      } else if (input.decision === "approved") {
+        if (!verification.candidate_id) {
+          throw ErrNotFound;
+        }
         await candidateProfilesRepository.updateStatus(
           tx,
           verification.candidate_id,
@@ -43,28 +66,65 @@ export const verificationsService = {
       await auditLogRepository.insertWithinTx(tx, principal.userId, "verification.decide", "verification", verificationId, {
         decision: input.decision,
         reason: input.reason ?? "",
+        subjectType: verification.subject_type,
       });
 
-      return verification;
+      return { verification, employerProfile };
+    });
+
+    log.info("verification.decided", {
+      verificationId,
+      subjectType: verification.subject_type,
+      decision: input.decision,
+      reviewerId: principal.userId,
     });
 
     try {
-      const candidateProfile = await candidateProfilesRepository.findById(verification.candidate_id);
-      if (candidateProfile) {
+      if (verification.subject_type === "employer" && employerProfile) {
         await notificationsService.notify({
-          recipientId: candidateProfile.user_id,
+          recipientId: employerProfile.user_id,
           type: input.decision === "approved" ? "verification_approved" : "verification_rejected",
           title: input.decision === "approved" ? "Verification approved" : "Verification rejected",
           body: input.decision === "approved"
-            ? "Your profile verification has been approved."
-            : `Your profile verification has been rejected. ${input.reason ?? ""}`,
+            ? "Your employer account verification has been approved."
+            : `Your employer account verification has been rejected. ${input.reason ?? ""}`,
           entityType: "verification",
           entityId: verificationId,
           emailContext: {
-            candidateName: candidateProfile.name,
+            organization: employerProfile.organization,
             reason: input.reason,
           },
         });
+        const user = await usersRepository.findById(employerProfile.user_id);
+        if (user) {
+          await syncVerificationMetadataBestEffort(
+            user.clerk_user_id,
+            input.decision === "approved" ? "approved" : "rejected",
+          );
+        } else {
+          log.warn("verification.clerk_user_id_not_found", {
+            userId: employerProfile.user_id,
+            verificationId,
+          });
+        }
+      } else if (verification.candidate_id) {
+        const candidateProfile = await candidateProfilesRepository.findById(verification.candidate_id);
+        if (candidateProfile) {
+          await notificationsService.notify({
+            recipientId: candidateProfile.user_id,
+            type: input.decision === "approved" ? "verification_approved" : "verification_rejected",
+            title: input.decision === "approved" ? "Verification approved" : "Verification rejected",
+            body: input.decision === "approved"
+              ? "Your profile verification has been approved."
+              : `Your profile verification has been rejected. ${input.reason ?? ""}`,
+            entityType: "verification",
+            entityId: verificationId,
+            emailContext: {
+              candidateName: candidateProfile.name,
+              reason: input.reason,
+            },
+          });
+        }
       }
     } catch (err) {
       log.warn("notification.verification_wiring_failed", {

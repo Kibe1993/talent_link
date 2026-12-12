@@ -6,24 +6,20 @@ import { usePathname } from "next/navigation";
 import { Bell, ChevronDown, Menu, X } from "lucide-react";
 import { Logo } from "./Logo";
 import { navIconMap } from "@/components/ui/icon-map";
-import type { IconId } from "@/lib/nav-icons";
+import type { DashboardNavItem } from "@/lib/dashboard-nav";
 import styles from "./DashboardShell.module.css";
 
-export type DashboardNavItem = {
-  href: string;
-  label: string;
-  icon: IconId;
-  pinned?: boolean;
-};
+export type { DashboardNavItem } from "@/lib/dashboard-nav";
 
 type DashboardShellProps = {
   items: DashboardNavItem[];
   name: string;
   initials?: string;
+  logoUrl?: string;
   children: ReactNode;
 };
 
-export function DashboardShell({ items, name, initials, children }: DashboardShellProps) {
+export function DashboardShell({ items, name, initials, logoUrl, children }: DashboardShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
   const sidebarRef = useRef<HTMLElement>(null);
@@ -136,7 +132,11 @@ export function DashboardShell({ items, name, initials, children }: DashboardShe
             </button>
             <details className={styles.accountMenu}>
               <summary>
-                <span className={styles.avatar} aria-hidden="true">{avatarLabel || "TL"}</span>
+                {logoUrl ? (
+                  <img className={styles.avatarImage} src={logoUrl} alt="" width={36} height={36} />
+                ) : (
+                  <span className={styles.avatar} aria-hidden="true">{avatarLabel || "TL"}</span>
+                )}
                 <span className={styles.accountName}>{name}</span>
                 <ChevronDown className={styles.accountChevron} aria-hidden="true" />
               </summary>

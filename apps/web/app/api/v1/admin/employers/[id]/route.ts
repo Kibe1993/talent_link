@@ -16,3 +16,16 @@ export async function GET(
     return toProblem(err);
   }
 }
+export async function DELETE(
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const principal = await requireAdmin();
+    const { id } = await params;
+    await adminService.deleteEmployer(principal, id);
+    return json(204, null);
+  } catch (err) {
+    return toProblem(err);
+  }
+}

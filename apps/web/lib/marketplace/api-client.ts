@@ -85,6 +85,7 @@ export type EmployerDashboardApiResponse = {
   jobListingsCount: number;
   activeEntitlement: EmployerEntitlementSummary;
   recentPayments: RecentPayment[];
+  verificationStatus: "approved" | "pending" | "rejected" | null;
 };
 
 export type EmployerAnalyticsApiResponse = {

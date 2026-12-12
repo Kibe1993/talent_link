@@ -1,4 +1,6 @@
-import { getPool, type TransactionClient, type QueryResult } from "../db";
+import { getPool, pgErrorCode, type TransactionClient, type QueryResult } from "../db";
+import { DomainError, ErrConflict, ErrDatabaseUnavailable } from "../errors";
+import { log } from "../logger";
 
 export interface EmployerProfileRow {
   id: string;
@@ -103,35 +105,61 @@ export const employerProfilesRepository = {
     organization: string; about: string; businessEmail: string;
     contactName: string; contactTitle: string; contactPhone: string;
     businessLocation: string; website: string; details: Record<string, unknown> | null;
+    accountStatus?: "pending" | "active" | "suspended" | "deleted";
   }): Promise<EmployerProfileRow> {
+    const accountStatus = profile.accountStatus ?? "active";
+    try {
+      const rows = await query<EmployerProfileRow>(
+        tx,
+        `INSERT INTO employer_profiles (
+            user_id, county_id, industry_id,
+            organization, about, business_email,
+            contact_name, contact_title, contact_phone,
+            business_location, website, details, account_status
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+        ON CONFLICT (user_id) DO UPDATE SET
+            county_id = EXCLUDED.county_id,
+            industry_id = EXCLUDED.industry_id,
+            organization = EXCLUDED.organization,
+            about = EXCLUDED.about,
+            business_email = EXCLUDED.business_email,
+            contact_name = EXCLUDED.contact_name,
+            contact_title = EXCLUDED.contact_title,
+            contact_phone = EXCLUDED.contact_phone,
+            business_location = EXCLUDED.business_location,
+            website = EXCLUDED.website,
+            details = EXCLUDED.details,
+            account_status = EXCLUDED.account_status,
+            updated_at = now()
+        RETURNING *`,
+        [
+          profile.userId, profile.countyId, profile.industryId,
+          profile.organization, profile.about, profile.businessEmail,
+          profile.contactName, profile.contactTitle, profile.contactPhone,
+          profile.businessLocation, profile.website, profile.details, accountStatus,
+        ],
+      );
+      return rows[0];
+    } catch (err) {
+      if (pgErrorCode(err) === "23505") {
+        log.warn("employer.upsert.business_email_conflict", { userId: profile.userId });
+        throw ErrConflict;
+      }
+      if (err instanceof DomainError && err.code === "database_unavailable") throw err;
+      log.error("employer.upsert.db_error", { userId: profile.userId, err: err instanceof Error ? err.message : String(err) });
+      throw ErrDatabaseUnavailable;
+    }
+  },
+
+  async updateAccountStatus(
+    tx: TransactionClient | null,
+    id: string,
+    status: "pending" | "active" | "suspended" | "deleted",
+  ): Promise<EmployerProfileRow> {
     const rows = await query<EmployerProfileRow>(
       tx,
-      `INSERT INTO employer_profiles (
-          user_id, county_id, industry_id,
-          organization, about, business_email,
-          contact_name, contact_title, contact_phone,
-          business_location, website, details
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-      ON CONFLICT (user_id) DO UPDATE SET
-          county_id = EXCLUDED.county_id,
-          industry_id = EXCLUDED.industry_id,
-          organization = EXCLUDED.organization,
-          about = EXCLUDED.about,
-          business_email = EXCLUDED.business_email,
-          contact_name = EXCLUDED.contact_name,
-          contact_title = EXCLUDED.contact_title,
-          contact_phone = EXCLUDED.contact_phone,
-          business_location = EXCLUDED.business_location,
-          website = EXCLUDED.website,
-          details = EXCLUDED.details,
-          updated_at = now()
-      RETURNING *`,
-      [
-        profile.userId, profile.countyId, profile.industryId,
-        profile.organization, profile.about, profile.businessEmail,
-        profile.contactName, profile.contactTitle, profile.contactPhone,
-        profile.businessLocation, profile.website, profile.details,
-      ],
+      `UPDATE employer_profiles SET account_status = $2, updated_at = now() WHERE id = $1 RETURNING *`,
+      [id, status],
     );
     return rows[0];
   },
@@ -226,7 +254,15 @@ export const employerProfilesRepository = {
     );
   },
 
-  async listForAdmin(limit: number, offset: number): Promise<AdminEmployerListRow[]> {
+  async softDeleteByUserId(tx: TransactionClient | null, userId: string): Promise<void> {
+    await query(
+      tx,
+      `UPDATE employer_profiles SET account_status = 'deleted', updated_at = now() WHERE user_id = $1`,
+      [userId],
+    );
+  },
+
+  async listForAdmin(search: string, status: string, limit: number, offset: number): Promise<AdminEmployerListRow[]> {
     return (await getPool()).query<AdminEmployerListRow>(
       `SELECT u.id, u.clerk_user_id, u.email, u.status, u.created_at,
               ep.organization, ep.contact_name, ep.county_id
@@ -234,9 +270,11 @@ export const employerProfilesRepository = {
        JOIN user_roles ur ON ur.user_id = u.id
        LEFT JOIN employer_profiles ep ON ep.user_id = u.id
        WHERE ur.role = 'employer' AND u.status != 'deleted'
+       AND ($1::text = '' OR ep.organization ILIKE '%' || $1 || '%')
+       AND ($2::text = '' OR u.status = $2)
        ORDER BY u.created_at DESC
-       LIMIT $1 OFFSET $2`,
-      [limit, offset],
+       LIMIT $3 OFFSET $4`,
+      [search, status, limit, offset],
     );
   },
 
@@ -261,7 +299,7 @@ export const employerProfilesRepository = {
        FROM users u
        JOIN user_roles ur ON ur.user_id = u.id
        LEFT JOIN employer_profiles ep ON ep.user_id = u.id
-       WHERE ur.role = 'employer' AND u.id = $1`,
+       WHERE ur.role = 'employer' AND u.id = $1 AND u.status != 'deleted'`,
       [id],
     );
     return rows[0] ?? null;

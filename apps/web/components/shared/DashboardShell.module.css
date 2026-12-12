@@ -146,6 +146,14 @@
   font-weight: var(--font-weight-bold);
 }
 
+.avatarImage {
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: none;
+  border-radius: var(--radius-pill);
+  object-fit: cover;
+}
+
 .accountName {
   color: var(--color-text-heading);
   font-size: var(--font-size-sm);

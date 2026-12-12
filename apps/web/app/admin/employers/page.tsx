@@ -75,6 +75,7 @@ async function EmployersContent({ params }: { params: SearchParams }) {
             ) : (
               <AdminActionButton label="Activate" variant="soft" action={{ type: "employer.activate", id: row.id }} />
             )}
+            <AdminActionButton label="Delete" variant="danger" confirmPrompt="Delete this employer? This cannot be undone." action={{ type: "employer.delete", id: row.id }} />
           </div>
         )}
       />

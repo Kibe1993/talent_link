@@ -1,4 +1,6 @@
-import { getPool, type TransactionClient, type QueryResult } from "../db";
+import { getPool, pgErrorCode, type TransactionClient, type QueryResult } from "../db";
+import { DomainError, ErrEmailConflict, ErrDatabaseUnavailable } from "../errors";
+import { log } from "../logger";
 
 export interface UserRow {
   id: string;
@@ -36,24 +38,34 @@ export const usersRepository = {
   },
 
   async upsertFromWebhook(tx: TransactionClient | null, clerkUserId: string, email: string | null): Promise<UserRow> {
-    const rows = await query<UserRow>(
-      tx,
-      `INSERT INTO users (clerk_user_id, email)
-       VALUES ($1, $2)
-       ON CONFLICT (clerk_user_id) DO UPDATE
-       SET
-           email = CASE
-               WHEN users.status = 'deleted' THEN users.email
-               ELSE COALESCE(EXCLUDED.email, users.email)
-           END,
-           updated_at = CASE
-               WHEN users.status = 'deleted' THEN users.updated_at
-               ELSE now()
-           END
-       RETURNING id, clerk_user_id, email, status, created_at, updated_at`,
-      [clerkUserId, email],
-    );
-    return rows[0];
+    try {
+      const rows = await query<UserRow>(
+        tx,
+        `INSERT INTO users (clerk_user_id, email)
+         VALUES ($1, $2)
+         ON CONFLICT (clerk_user_id) DO UPDATE
+         SET
+              email = CASE
+                  WHEN users.status = 'deleted' THEN users.email
+                  ELSE COALESCE(EXCLUDED.email, users.email)
+              END,
+              updated_at = CASE
+                  WHEN users.status = 'deleted' THEN users.updated_at
+                  ELSE now()
+              END
+         RETURNING id, clerk_user_id, email, status, created_at, updated_at`,
+        [clerkUserId, email],
+      );
+      return rows[0];
+    } catch (err) {
+      if (pgErrorCode(err) === "23505") {
+        log.warn("upsert.email_conflict", { clerkUserId });
+        throw ErrEmailConflict;
+      }
+      if (err instanceof DomainError && err.code === "database_unavailable") throw err;
+      log.error("upsert.db_error", { clerkUserId, err: err instanceof Error ? err.message : String(err) });
+      throw ErrDatabaseUnavailable;
+    }
   },
 
   async updateStatus(tx: TransactionClient | null, id: string, status: string): Promise<UserRow> {

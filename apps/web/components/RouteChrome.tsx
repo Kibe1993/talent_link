@@ -32,9 +32,8 @@ export function RouteChrome({
   }, [isHome]);
 
   const dashboardRoute =
-    pathname === "/candidate/dashboard" ||
-    pathname === "/employer/dashboard" ||
-    pathname === "/employer/search" ||
+    /^\/candidate(\/|$)/.test(pathname) ||
+    /^\/employer(\/|$)/.test(pathname) ||
     /^\/admin(\/|$)/.test(pathname);
   const authRoute = /^\/(auth|register|get-started|sign-in|sign-up)(\/|$)/.test(pathname);
 

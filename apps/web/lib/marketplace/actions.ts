@@ -25,7 +25,7 @@ import { uploadFile } from "@/lib/server/storage";
 import { applicationsService } from "@/lib/server/services/applications.service";
 import { applicationStructuredDataSchema, type ApplicationStructuredData } from "@/lib/server/validations/application.schema";
 import { extract as extractResume } from "@/lib/server/resume/resume-parser";
-import { syncRoleMetadataBestEffort, getClerkBackend } from "@/lib/server/clerk";
+import { syncRoleMetadataBestEffort, syncVerificationMetadataBestEffort, getClerkBackend } from "@/lib/server/clerk";
 import { clerkConfigured } from "@/lib/config";
 import { rateLimit } from "@/lib/server/rate-limit";
 import type { CandidateDetails, ProfileInput, Role } from "./types";
@@ -152,20 +152,42 @@ async function persistEmployerToSupabase(
   if (!sync.ok) return sync;
   const supabaseUserId = sync.userId;
   try {
-    await employerProfilesRepository.upsert(null, {
-      userId: supabaseUserId,
-      countyId: null,
-      industryId: null,
-      organization: data.organization,
-      about: data.about,
-      businessEmail: viewerEmail,
-      contactName: data.contactName,
-      contactTitle: data.contactTitle,
-      contactPhone: data.contactPhone,
-      businessLocation: data.businessLocation,
-      website: data.website,
-      details: data.details,
+    const { withTransaction } = await import("@/lib/server/db");
+    const profileRow = await withTransaction(async (tx) => {
+      const profile = await employerProfilesRepository.upsert(tx, {
+        userId: supabaseUserId,
+        countyId: null,
+        industryId: null,
+        organization: data.organization,
+        about: data.about,
+        businessEmail: viewerEmail,
+        contactName: data.contactName,
+        contactTitle: data.contactTitle,
+        contactPhone: data.contactPhone,
+        businessLocation: data.businessLocation,
+        website: data.website,
+        details: data.details,
+        accountStatus: "pending",
+      });
+
+      const existingPending = await verificationsRepository.findPendingForEmployer(profile.id);
+      if (!existingPending) {
+        await verificationsRepository.createForEmployer(tx, profile.id);
+      }
+      return profile;
     });
+
+    log.info("employer.verification.created", { employerId: profileRow.id, userId: supabaseUserId });
+
+    if (clerkConfigured) {
+      try {
+        const { auth } = await import("@clerk/nextjs/server");
+        const { userId: clerkUserId } = await auth();
+        if (clerkUserId) await syncVerificationMetadataBestEffort(clerkUserId, "pending");
+      } catch (err) {
+        log.warn("clerk.verification.metadata.sync_failed", { role: "employer", err: String(err) });
+      }
+    }
     return { ok: true };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -177,6 +199,25 @@ async function persistEmployerToSupabase(
     });
     return { ok: false, error: `Failed to save employer profile to Supabase: ${msg}` };
   }
+}
+
+type VerifiedEmployerGuard =
+  | { ok: true; profile: import("@/lib/server/repositories/employer-profiles.repository").EmployerProfileRow }
+  | { ok: false; code: "verification_pending" | "forbidden" };
+
+async function requireVerifiedEmployer(viewerId: string): Promise<VerifiedEmployerGuard> {
+  const profile = await employerProfilesRepository.findByUserId(viewerId);
+  if (!profile) {
+    return { ok: false, code: "forbidden" };
+  }
+  if (profile.account_status !== "active") {
+    return { ok: false, code: "verification_pending" };
+  }
+  const approved = await verificationsRepository.findApprovedForEmployer(profile.id);
+  if (!approved) {
+    return { ok: false, code: "verification_pending" };
+  }
+  return { ok: true, profile };
 }
 
 async function getClientIp(): Promise<string> {
@@ -554,17 +595,23 @@ export async function setCandidateSaved(formData: FormData) {
   if (!viewer) {
     redirect("/sign-in/employer");
   }
+  const guard = await requireVerifiedEmployer(viewer.id);
+  if (!guard.ok) {
+
+    const rawReturnTo = text(formData, "returnTo");
+    const returnTo = /^\/(hire|employer\/saved|employer\/candidates\/[a-z0-9-]+)(\?.*)?$/.test(rawReturnTo) ? rawReturnTo : "/hire";
+    const separator = returnTo.includes("?") ? "&" : "?";
+    redirect(`${returnTo}${separator}saveError=1`);
+    return;
+  }
   const candidateId = text(formData, "candidateId");
   const saved = text(formData, "saved") === "true";
   const result = await marketplace.setSavedCandidate(viewer, candidateId, saved);
   try {
-    const employerProfile = await employerProfilesRepository.findByUserId(viewer.id);
-    if (employerProfile) {
-      if (saved) {
-        await employerProfilesRepository.saveCandidate(employerProfile.id, candidateId);
-      } else {
-        await employerProfilesRepository.removeSavedCandidate(employerProfile.id, candidateId);
-      }
+    if (saved) {
+      await employerProfilesRepository.saveCandidate(guard.profile.id, candidateId);
+    } else {
+      await employerProfilesRepository.removeSavedCandidate(guard.profile.id, candidateId);
     }
   } catch (err) {
     log.warn("supabase.saved_candidate.write_failed", {
@@ -600,6 +647,10 @@ export async function postJob(_prev: ActionState, formData: FormData): Promise<A
   }
   if (!viewer) {
     return { error: t("jobs.signIn") };
+  }
+  const employerGuard = await requireVerifiedEmployer(viewer.id);
+  if (!employerGuard.ok) {
+    return { error: employerGuard.code === "verification_pending" ? t("employer.verificationPending") : t("jobs.employersOnly") };
   }
   const title = text(formData, "title").trim();
   const description = text(formData, "description").trim();
@@ -904,7 +955,7 @@ export async function recordSearchEvent(
 
 export type SendMessageResult =
   | { ok: true; messageId: string }
-  | { ok: false; code: "candidate_not_unlocked" | "no_active_entitlement" | "invalid" | "rate_limited" | "server" };
+  | { ok: false; code: "candidate_not_unlocked" | "no_active_entitlement" | "invalid" | "rate_limited" | "server" | "verification_pending" };
 
 export async function sendMessage(candidateId: string, subject: string, body: string): Promise<SendMessageResult> {
   const limited = await checkRateLimit("sendMessage", 30);
@@ -913,6 +964,10 @@ export async function sendMessage(candidateId: string, subject: string, body: st
   const viewer = await getOptionalViewer();
   if (!viewer) {
     return { ok: false, code: "server" };
+  }
+  const employerGuard = await requireVerifiedEmployer(viewer.id);
+  if (!employerGuard.ok) {
+    return { ok: false, code: employerGuard.code === "verification_pending" ? "verification_pending" : "server" };
   }
   try {
     const message = await messagesService.send(viewer.id, { candidateId, subject, body });

@@ -123,7 +123,7 @@ const PG_NETWORK_CODES: ReadonlySet<string> = new Set<string>([
   "EPIPE",
 ]);
 
-function pgErrorCode(err: unknown): string | undefined {
+export function pgErrorCode(err: unknown): string | undefined {
   if (err !== null && typeof err === "object" && "code" in err) {
     const code = (err as { code: unknown }).code;
     if (typeof code === "string") return code;

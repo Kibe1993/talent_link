@@ -20,6 +20,7 @@ import type {
 import { employersService, type TrendPeriod } from "@/lib/server/services/employers.service";
 import { candidatesService } from "@/lib/server/services/candidates.service";
 import { paymentsRepository } from "@/lib/server/repositories/payments.repository";
+import { verificationsRepository } from "@/lib/server/repositories/verifications.repository";
 import { candidateProfilesRepository, type SearchFilters, type CandidateProfileRow } from "@/lib/server/repositories/candidate-profiles.repository";
 import { usersRepository } from "@/lib/server/repositories/users.repository";
 import { userRolesRepository } from "@/lib/server/repositories/user-roles.repository";
@@ -107,6 +108,18 @@ export const getViewer = cache(async (): Promise<ViewerResult> => {
       }
       const email = clerkUser?.primaryEmailAddress?.emailAddress ?? clerkUser?.emailAddresses[0]?.emailAddress ?? "";
       const name = clerkUser?.fullName || clerkUser?.firstName || email;
+      try {
+        const existingUser = await usersRepository.findByClerkId(userId);
+        if (existingUser?.status === "deleted") {
+          log.warn("viewer.deleted_in_supabase", { clerkUserId: userId });
+          return { kind: "unauthenticated" };
+        }
+      } catch (err) {
+        log.warn("viewer.deleted_check_failed", {
+          clerkUserId: userId,
+          err: err instanceof Error ? err.message : String(err),
+        });
+      }
       stage = "syncClerk";
       const viewer = await marketplace.syncClerk({ clerkId: userId, email, name });
       if (viewer) {
@@ -409,12 +422,14 @@ export async function employerDashboardAggregate(viewer: Viewer): Promise<Employ
     stats?: { savedCount?: number; unlockedCount?: number; activeEntitlement?: EntitlementRow | null };
   };
   const stats = dashboard.stats;
+  const latestVerification = await verificationsRepository.findLatestForEmployer(viewer.id);
   return {
     savedCandidatesCount: stats?.savedCount ?? 0,
     unlockedContactsCount: stats?.unlockedCount ?? 0,
     jobListingsCount: 0, // TODO Phase 2: wire jobsRepository.countByEmployer when repository exists
     activeEntitlement: mapEntitlementSummary(stats?.activeEntitlement),
     recentPayments: await mapRecentPayments(viewer.id),
+    verificationStatus: latestVerification?.status as "approved" | "pending" | "rejected" | null ?? null,
   };
 }
 

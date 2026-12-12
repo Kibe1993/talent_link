@@ -2,6 +2,7 @@ import { SignIn } from "@clerk/nextjs";
 import { notFound, redirect } from "next/navigation";
 import { RegisterForm } from "@/components/RegisterForm";
 import { SignInForm } from "@/components/SignInForm";
+import { AccountDeleted } from "@/components/AccountDeleted";
 import shell from "@/components/shell.module.css";
 import { dashboardPath, isAccount } from "@/lib/marketplace/accounts";
 import { clerkConfigured } from "@/lib/config";
@@ -22,6 +23,14 @@ export default async function AuthAccountPage({ params }: { params: Promise<{ ac
     }
     await marketplace.setRole(viewer.id, account);
     redirect(`/auth/${account}/continue`);
+  }
+
+  if (clerkConfigured) {
+    const { auth } = await import("@clerk/nextjs/server");
+    const { userId } = await auth();
+    if (userId) {
+      return <AccountDeleted />;
+    }
   }
 
   const title = account === "employer" ? "Register as an employer" : "Create your candidate account";

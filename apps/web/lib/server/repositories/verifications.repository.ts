@@ -1,9 +1,13 @@
 import { getPool, type TransactionClient, type QueryResult } from "../db";
 
+export type VerificationSubjectType = "candidate" | "employer";
+
 export interface VerificationRow {
   id: string;
-  candidate_id: string;
-  document_type: string;
+  candidate_id: string | null;
+  employer_id: string | null;
+  subject_type: VerificationSubjectType;
+  document_type: string | null;
   status: string;
   reviewer_id: string | null;
   review_date: Date | null;
@@ -15,7 +19,7 @@ export interface VerificationRow {
 }
 
 export interface PendingVerificationRow extends VerificationRow {
-  candidate_name: string;
+  candidate_name: string | null;
 }
 
 export interface ScreeningRecordRow {
@@ -29,12 +33,15 @@ export interface ScreeningRecordRow {
 
 export interface VerificationQueueRow {
   id: string;
-  candidate_id: string;
-  document_type: string;
+  candidate_id: string | null;
+  employer_id: string | null;
+  subject_type: VerificationSubjectType;
+  document_type: string | null;
   status: string;
   created_at: Date;
   updated_at: Date;
-  candidate_name: string;
+  candidate_name: string | null;
+  organization: string | null;
 }
 
 async function query<T>(tx: TransactionClient | null, text: string, params: unknown[]): Promise<QueryResult<T>> {
@@ -45,10 +52,42 @@ async function query<T>(tx: TransactionClient | null, text: string, params: unkn
 export const verificationsRepository = {
   async create(tx: TransactionClient, candidateId: string, documentType: string, storageKey: string): Promise<VerificationRow> {
     const rows = await tx.query<VerificationRow>(
-      `INSERT INTO verifications (candidate_id, document_type, status, storage_key) VALUES ($1, $2, 'pending', $3) RETURNING *`,
+      `INSERT INTO verifications (subject_type, candidate_id, document_type, status, storage_key) VALUES ('candidate', $1, $2, 'pending', $3) RETURNING *`,
       [candidateId, documentType, storageKey],
     );
     return rows[0];
+  },
+
+  async createForEmployer(tx: TransactionClient, employerId: string): Promise<VerificationRow> {
+    const rows = await tx.query<VerificationRow>(
+      `INSERT INTO verifications (subject_type, employer_id, document_type, status) VALUES ('employer', $1, NULL, 'pending') RETURNING *`,
+      [employerId],
+    );
+    return rows[0];
+  },
+
+  async findPendingForEmployer(employerId: string): Promise<VerificationRow | null> {
+    const rows = await (await getPool()).query<VerificationRow>(
+      `SELECT * FROM verifications WHERE employer_id = $1 AND status = 'pending' ORDER BY created_at DESC LIMIT 1`,
+      [employerId],
+    );
+    return rows[0] ?? null;
+  },
+
+  async findApprovedForEmployer(employerId: string): Promise<VerificationRow | null> {
+    const rows = await (await getPool()).query<VerificationRow>(
+      `SELECT * FROM verifications WHERE employer_id = $1 AND status = 'approved' ORDER BY created_at DESC LIMIT 1`,
+      [employerId],
+    );
+    return rows[0] ?? null;
+  },
+
+  async findLatestForEmployer(employerId: string): Promise<VerificationRow | null> {
+    const rows = await (await getPool()).query<VerificationRow>(
+      `SELECT * FROM verifications WHERE employer_id = $1 ORDER BY created_at DESC LIMIT 1`,
+      [employerId],
+    );
+    return rows[0] ?? null;
   },
 
   async findById(id: string): Promise<VerificationRow | null> {
@@ -60,7 +99,7 @@ export const verificationsRepository = {
     return (await getPool()).query<PendingVerificationRow>(
       `SELECT v.*, cp.name AS candidate_name
        FROM verifications v JOIN candidate_profiles cp ON v.candidate_id = cp.id
-       WHERE v.status = 'pending' ORDER BY v.created_at ASC`,
+       WHERE v.status = 'pending' AND v.subject_type = 'candidate' ORDER BY v.created_at ASC`,
     );
   },
 
@@ -86,10 +125,21 @@ export const verificationsRepository = {
 
   async listForQueue(limit: number, offset: number): Promise<VerificationQueueRow[]> {
     return (await getPool()).query<VerificationQueueRow>(
-      `SELECT v.id, v.candidate_id, v.document_type, v.status, v.created_at, v.updated_at,
-              cp.name AS candidate_name
-       FROM verifications v JOIN candidate_profiles cp ON v.candidate_id = cp.id
-       WHERE v.status = 'pending' ORDER BY v.created_at ASC LIMIT $1 OFFSET $2`,
+      `SELECT * FROM (
+         SELECT v.id, v.candidate_id, NULL::uuid AS employer_id, v.subject_type, v.document_type,
+                v.status, v.created_at, v.updated_at, cp.name AS candidate_name, NULL::text AS organization
+         FROM verifications v
+         JOIN candidate_profiles cp ON v.candidate_id = cp.id
+         WHERE v.status = 'pending' AND v.subject_type = 'candidate'
+         UNION ALL
+         SELECT v.id, NULL::uuid AS candidate_id, v.employer_id, v.subject_type, v.document_type,
+                v.status, v.created_at, v.updated_at, NULL::text AS candidate_name, ep.organization AS organization
+         FROM verifications v
+         JOIN employer_profiles ep ON v.employer_id = ep.id
+         WHERE v.status = 'pending' AND v.subject_type = 'employer'
+       ) t
+       ORDER BY created_at ASC
+       LIMIT $1 OFFSET $2`,
       [limit, offset],
     );
   },

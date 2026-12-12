@@ -64,10 +64,13 @@ export type AdminEmployerDetail = {
 
 export type VerificationQueueEntry = {
   id: string;
-  candidateId: string;
-  documentType: string;
+  candidateId: string | null;
+  employerId: string | null;
+  subjectType: "candidate" | "employer";
+  documentType: string | null;
   status: string;
-  candidateName: string;
+  candidateName: string | null;
+  organization: string | null;
   createdAt: string;
 };
 

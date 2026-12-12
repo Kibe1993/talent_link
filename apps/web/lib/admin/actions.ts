@@ -5,6 +5,7 @@ import {
   deleteCandidate,
   suspendEmployer,
   activateEmployer,
+  deleteEmployer,
   decideVerification,
   refundPayment,
   createPackage,
@@ -22,6 +23,7 @@ export type AdminAction =
   | { type: "candidate.delete"; id: string }
   | { type: "employer.suspend"; id: string }
   | { type: "employer.activate"; id: string }
+  | { type: "employer.delete"; id: string }
   | { type: "verification.decide"; id: string; decision: string }
   | { type: "payment.refund"; id: string }
   | { type: "package.delete"; id: string }
@@ -47,6 +49,8 @@ export async function executeAdminAction(token: string, action: AdminAction, rea
       return suspendEmployer(token, action.id);
     case "employer.activate":
       return activateEmployer(token, action.id);
+    case "employer.delete":
+      return deleteEmployer(token, action.id);
     case "verification.decide":
       return decideVerification(token, action.id, action.decision, reason);
     case "payment.refund":

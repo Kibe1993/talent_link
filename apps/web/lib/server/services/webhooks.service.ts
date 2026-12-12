@@ -19,6 +19,11 @@ export const webhooksService = {
         throw ErrDuplicateEvent;
       }
 
+      if (event.eventType === "user.deleted") {
+        await usersRepository.markDeleted(event.clerkUserId);
+        return;
+      }
+
       const existingUser = await usersRepository.findByClerkId(event.clerkUserId);
       if (existingUser?.status === "deleted") {
         return;

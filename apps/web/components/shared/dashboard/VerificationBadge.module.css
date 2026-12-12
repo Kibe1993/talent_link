@@ -1,0 +1,35 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.approved {
+  background: var(--color-success-soft, #ddf0e3);
+  color: var(--color-success, #2f9e5b);
+  border: 1px solid var(--color-success-border, color-mix(in srgb, var(--color-success) 28%, var(--color-card)));
+}
+
+.pending {
+  background: var(--color-accent-soft, #fbebd8);
+  color: var(--color-accent, #d9813a);
+  border: 1px solid var(--color-warning-border, color-mix(in srgb, var(--color-accent) 30%, var(--color-card)));
+}
+
+.rejected {
+  background: var(--color-danger-soft, color-mix(in srgb, var(--color-danger) 10%, var(--color-card)));
+  color: var(--color-danger, #8f3d3d);
+  border: 1px solid var(--color-danger-border, color-mix(in srgb, var(--color-danger) 24%, var(--color-card)));
+}
+
+.neutral {
+  background: var(--color-surface-tint, #f3ebdd);
+  color: var(--color-text-muted, #6b7a72);
+  border: 1px solid var(--color-border, #e6dccb);
+}

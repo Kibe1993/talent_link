@@ -1,6 +1,7 @@
 .layout { width: 100%; margin: 0; padding: 0; }
 .main { display: flex; width: min(100%, 72rem); min-width: 0; margin-inline: auto; flex-direction: column; gap: 1.5rem; }
 .header { display: flex; flex-direction: column; gap: 0.4rem; }
+.titleRow { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 .header h1 { font-family: var(--font-serif), Georgia, serif; font-size: clamp(1.9rem, 3vw, 2.5rem); line-height: 1.15; }
 .header p { color: var(--color-text-muted); }
 .statsRow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
@@ -51,9 +52,9 @@
 
 .statsRow { grid-template-columns: 1.35fr 1fr 1fr 1fr; gap: .75rem; }
 .statSolid, .statTint, .statOutline { min-height: 150px; border-radius: 20px; box-shadow: none; }
-.statSolid { border: 0; background: var(--color-primary); --stat-value-color: var(--color-card); --stat-label-color: var(--color-card); --stat-icon-bg: rgb(217 129 58 / 20%); --stat-icon-color: var(--color-accent); --stat-trend-bg: rgb(255 255 255 / 14%); --stat-trend-color: var(--color-card); }
-.statTint { border: 0; background: var(--color-primary-soft); }
-.statOutline { border: 1.5px solid var(--color-primary); background: transparent; }
+.statSolid { border: 0; background: var(--color-primary); --stat-tile-bg: var(--color-primary); --stat-value-color: var(--color-card); --stat-label-color: var(--color-card); --stat-icon-bg: rgb(217 129 58 / 20%); --stat-icon-color: var(--color-accent); --stat-trend-bg: rgb(255 255 255 / 14%); --stat-trend-color: var(--color-card); }
+.statTint { border: 0; background: var(--color-primary-soft); --stat-tile-bg: var(--color-primary-soft); }
+.statOutline { border: 1.5px solid var(--color-primary); background: transparent; --stat-tile-bg: transparent; }
 .searchCard { border: 0; border-radius: 24px; background: var(--color-accent-soft); box-shadow: none; }
 .accessCard { border: 0; border-radius: 20px; background: var(--color-primary); box-shadow: none; }
 .accessCard .cardTitle, .accessCard .packageName, .accessCard .packageExpiry, .accessCard .accessNote { color: var(--color-card); }

@@ -21,6 +21,7 @@ import { marketplace } from "@/lib/marketplace/store";
 import { DashboardShell, type DashboardNavItem } from "@/components/shared/DashboardShell";
 import { StatTile } from "@/components/ui/stat-tile";
 import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export const dynamic = "force-dynamic";
@@ -62,11 +63,23 @@ export default async function EmployerDashboardPage({
   const readiness = employerReadiness(profile ?? { organization: "", county: "", about: "" });
 
   const displayName = profile?.organization ?? viewer!.name;
+  const logoUrl = profile?.details?.logoFile ? `/media/logos/${viewer!.id}` : undefined;
   return (
-    <DashboardShell items={SIDEBAR_ITEMS} name={displayName}>
+    <DashboardShell items={SIDEBAR_ITEMS} name={displayName} logoUrl={logoUrl}>
       <div className={styles.main}>
         <div className={styles.header}>
-          <h1 className={shell.title}>Dashboard</h1>
+          <div className={styles.titleRow}>
+            <h1 className={shell.title}>Dashboard</h1>
+            {aggregate.verificationStatus === "approved" ? (
+              <Badge tone="verified">Verified</Badge>
+            ) : aggregate.verificationStatus === "pending" ? (
+              <Badge tone="warning">Verification pending</Badge>
+            ) : aggregate.verificationStatus === "rejected" ? (
+              <Badge tone="danger">Verification rejected</Badge>
+            ) : (
+              <Badge tone="neutral">Not verified</Badge>
+            )}
+          </div>
           <p className={shell.lead}>
             Welcome back, {displayName}. Manage your hiring activity and access.
           </p>

@@ -152,18 +152,20 @@ export const candidateProfilesRepository = {
 
   async search(filters: SearchFilters, limit: number, offset: number): Promise<CandidateProfileRow[]> {
     return (await getPool()).query<CandidateProfileRow>(
-      `SELECT * FROM candidate_profiles
-       WHERE profile_status = 'published'
-         AND visibility = 'visible'
-         AND last_updated_at > now() - interval '90 days'
-         AND ($1::text IS NULL OR search_tsv @@ plainto_tsquery('english', $1))
-         AND ($2::uuid IS NULL OR county_id = $2)
-         AND ($3::uuid IS NULL OR industry_id = $3)
-         AND ($4::uuid IS NULL OR occupation_id = $4)
-         AND ($5::text IS NULL OR field = $5)
-         AND ($6::text IS NULL OR qualification = $6)
-         AND ($7::text IS NULL OR availability = $7)
-       ORDER BY last_updated_at DESC
+      `SELECT cp.* FROM candidate_profiles cp
+       JOIN users u ON cp.user_id = u.id
+       WHERE cp.profile_status = 'published'
+         AND cp.visibility = 'visible'
+         AND cp.last_updated_at > now() - interval '90 days'
+         AND u.status != 'deleted'
+         AND ($1::text IS NULL OR cp.search_tsv @@ plainto_tsquery('english', $1))
+         AND ($2::uuid IS NULL OR cp.county_id = $2)
+         AND ($3::uuid IS NULL OR cp.industry_id = $3)
+         AND ($4::uuid IS NULL OR cp.occupation_id = $4)
+         AND ($5::text IS NULL OR cp.field = $5)
+         AND ($6::text IS NULL OR cp.qualification = $6)
+         AND ($7::text IS NULL OR cp.availability = $7)
+       ORDER BY cp.last_updated_at DESC
        LIMIT $8 OFFSET $9`,
       [filters.query, filters.countyId, filters.industryId, filters.occupationId, filters.field, filters.qualification, filters.availability, limit, offset],
     );
@@ -206,7 +208,7 @@ export const candidateProfilesRepository = {
           details = EXCLUDED.details,
           last_updated_at = now(),
           updated_at = now()
-      WHERE candidate_profiles.profile_status = 'hidden-inactivity' OR candidate_profiles.profile_status = 'draft' OR candidate_profiles.profile_status = 'published' OR candidate_profiles.profile_status = 'requires-attention'
+      WHERE candidate_profiles.profile_status NOT IN ('deleted')
       RETURNING *`,
       [
         profile.userId, profile.countyId, profile.industryId, profile.occupationId,
@@ -340,7 +342,15 @@ export const candidateProfilesRepository = {
     return Number(rows[0].count);
   },
 
-  async listForAdmin(limit: number, offset: number): Promise<AdminCandidateListRow[]> {
+  async softDeleteByUserId(tx: TransactionClient | null, userId: string): Promise<void> {
+    await query(
+      tx,
+      `UPDATE candidate_profiles SET profile_status = 'deleted', visibility = 'hidden', updated_at = now() WHERE user_id = $1`,
+      [userId],
+    );
+  },
+
+  async listForAdmin(search: string, verificationStatus: string, status: string, limit: number, offset: number): Promise<AdminCandidateListRow[]> {
     return (await getPool()).query<AdminCandidateListRow>(
       `SELECT u.id, u.clerk_user_id, u.email, u.status, u.created_at,
               cp.name, cp.headline, cp.verification_status, cp.profile_completion
@@ -348,9 +358,12 @@ export const candidateProfilesRepository = {
        JOIN user_roles ur ON ur.user_id = u.id
        LEFT JOIN candidate_profiles cp ON cp.user_id = u.id
        WHERE ur.role = 'candidate' AND u.status != 'deleted'
+       AND ($1::text = '' OR cp.name ILIKE '%' || $1 || '%')
+       AND ($2::text = '' OR cp.verification_status = $2)
+       AND ($3::text = '' OR u.status = $3)
        ORDER BY u.created_at DESC
-       LIMIT $1 OFFSET $2`,
-      [limit, offset],
+       LIMIT $4 OFFSET $5`,
+      [search, verificationStatus, status, limit, offset],
     );
   },
 
@@ -377,7 +390,7 @@ export const candidateProfilesRepository = {
        FROM users u
        JOIN user_roles ur ON ur.user_id = u.id
        LEFT JOIN candidate_profiles cp ON cp.user_id = u.id
-       WHERE ur.role = 'candidate' AND u.id = $1`,
+       WHERE ur.role = 'candidate' AND u.id = $1 AND u.status != 'deleted'`,
       [id],
     );
     return rows[0] ?? null;

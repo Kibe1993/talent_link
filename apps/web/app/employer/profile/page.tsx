@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { EmployerOnboarding } from "@/components/EmployerOnboarding";
+import { EmployerProfileView } from "@/components/EmployerProfileView";
 import shell from "@/components/shell.module.css";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { getOptionalViewer } from "@/lib/marketplace/queries";
@@ -19,15 +19,13 @@ export default async function EmployerProfilePage() {
   return (
     <DashboardShell items={EMPLOYER_NAV} name={profile?.organization ?? viewer!.name}>
       <div className={shell.page}>
-      <h1 className={shell.title}>Edit your company</h1>
-      <p className={shell.lead}>Updating the company profile does not change your subscription.</p>
-      <EmployerOnboarding
-        organization={profile?.organization ?? ""}
-        county={profile?.county ?? ""}
-        about={profile?.about ?? ""}
-        details={profile?.details ?? null}
-        userId={viewer!.id}
-      />
+        <EmployerProfileView
+          organization={profile?.organization ?? ""}
+          county={profile?.county ?? ""}
+          about={profile?.about ?? ""}
+          details={profile?.details ?? null}
+          userId={viewer!.id}
+        />
       </div>
     </DashboardShell>
   );

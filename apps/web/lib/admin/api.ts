@@ -198,6 +198,10 @@ export async function activateEmployer(token: string, id: string): Promise<void>
   await adminMutate(token, `/v1/admin/employers/${id}/activate`, "PATCH");
 }
 
+export async function deleteEmployer(token: string, id: string): Promise<void> {
+  await adminMutate(token, `/v1/admin/employers/${id}`, "DELETE");
+}
+
 export async function decideVerification(token: string, id: string, decision: string, reason?: string): Promise<void> {
   await adminMutate(token, `/v1/admin/verification/${id}`, "PATCH", { decision, reason: reason ?? "" });
 }

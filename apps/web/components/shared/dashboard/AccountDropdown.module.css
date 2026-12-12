@@ -1,0 +1,117 @@
+.container {
+  position: relative;
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--color-border, #e6dccb);
+  border-radius: var(--radius-pill);
+  background: var(--color-card, #ffffff);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.trigger:hover {
+  background: var(--color-surface-tint, #f3ebdd);
+}
+
+.avatar,
+.avatarFallback {
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: none;
+  border-radius: var(--radius-pill);
+  object-fit: cover;
+}
+
+.avatarFallback {
+  display: grid;
+  place-items: center;
+  background: var(--color-primary, #12402e);
+  color: var(--color-card, #ffffff);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+.name {
+  color: var(--color-text-heading, #1b2b24);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.chevron {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-text-muted, #6b7a72);
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  min-width: 12rem;
+  padding: 0.75rem;
+  border: 1px solid var(--color-border, #e6dccb);
+  border-radius: var(--radius-card, 0.875rem);
+  background: var(--color-card, #ffffff);
+  box-shadow: var(--shadow-raised, 0 10px 30px rgba(0, 0, 0, 0.12));
+  z-index: 50;
+}
+
+.menuHeader {
+  padding: 0 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--color-border, #e6dccb);
+  margin-bottom: 0.5rem;
+}
+
+.menuName {
+  color: var(--color-text-heading, #1b2b24);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.menuRole {
+  color: var(--color-text-muted, #6b7a72);
+  font-size: var(--font-size-xs);
+  text-transform: capitalize;
+}
+
+.menuItem {
+  display: block;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 0;
+  border-radius: var(--radius-md, 0.5rem);
+  background: transparent;
+  color: var(--color-text-body, #3c4a43);
+  font-size: var(--font-size-sm);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.menuItem:hover {
+  background: var(--color-surface-tint, #f3ebdd);
+  color: var(--color-text-heading, #1b2b24);
+}
+
+.error {
+  margin-top: 0.5rem;
+  padding: 0 0.5rem;
+  color: var(--color-danger, #8f3d3d);
+  font-size: var(--font-size-xs);
+}
+
+@media (max-width: 47.999rem) {
+  .name {
+    display: none;
+  }
+
+  .chevron {
+    display: none;
+  }
+}

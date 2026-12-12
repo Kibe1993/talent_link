@@ -46,8 +46,9 @@ async function VerificationContent({ params }: { params: SearchParams }) {
   if (error) return <AdminErrorState message={error} retryHref="/admin/verification" />;
 
   const columns: Column<VerificationQueueEntry>[] = [
-    { key: "candidate", header: "Candidate", render: (row) => row.candidateName },
-    { key: "document", header: "Document", render: (row) => row.documentType },
+    { key: "subject", header: "Subject", render: (row) => (row.subjectType === "employer" ? "Employer" : "Candidate") },
+    { key: "name", header: "Name", render: (row) => (row.subjectType === "employer" ? (row.organization ?? "—") : (row.candidateName ?? "—")) },
+    { key: "document", header: "Document", render: (row) => row.documentType ?? "—" },
     { key: "submitted", header: "Submitted", render: (row) => new Date(row.createdAt).toLocaleDateString() },
     { key: "status", header: "Status", render: (row) => row.status },
   ];
@@ -59,7 +60,7 @@ async function VerificationContent({ params }: { params: SearchParams }) {
       <AdminPageHeader
         eyebrow="TALENT LINK / ADMIN"
         title="Verification Queue"
-        lead="Review and decide on candidate verification submissions."
+        lead="Review and decide on candidate and employer verification submissions."
       />
       <AdminTable
         columns={columns}

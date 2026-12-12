@@ -33,4 +33,12 @@ export const userRolesRepository = {
       [userId, role],
     );
   },
+
+  async deleteAllForUser(tx: TransactionClient | null, userId: string): Promise<void> {
+    await query(
+      tx,
+      `DELETE FROM user_roles WHERE user_id = $1`,
+      [userId],
+    );
+  },
 };

@@ -1,7 +1,8 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { getPool, classifyDbError, operatorHintFor, type QueryResult } from "../db";
-import { DomainError, ErrUnauthenticated, ErrAccountInactive, ErrDatabaseUnavailable } from "../errors";
+import { DomainError, ErrUnauthenticated, ErrAccountInactive, ErrAccountDeleted, ErrDatabaseUnavailable } from "../errors";
 import { log } from "../logger";
+import { usersRepository } from "../repositories/users.repository";
 
 export type Role = "candidate" | "employer" | "staff" | "admin";
 
@@ -22,17 +23,16 @@ interface RoleRow {
 }
 
 async function syncUser(clerkUserId: string, email: string | null): Promise<SyncedUserRow> {
-  let rows: QueryResult<SyncedUserRow>;
   try {
-    rows = await (await getPool()).query<SyncedUserRow>(
-      `INSERT INTO users (clerk_user_id, email)
-       VALUES ($1, $2)
-       ON CONFLICT (clerk_user_id) DO UPDATE
-       SET email = EXCLUDED.email, updated_at = now()
-       RETURNING id, status`,
-      [clerkUserId, email],
-    );
+    const existing = await usersRepository.findByClerkId(clerkUserId);
+    if (existing?.status === "deleted") {
+      log.warn("auth.deleted_user.blocked", { clerkUserId });
+      throw ErrAccountDeleted;
+    }
+    const user = await usersRepository.upsertFromWebhook(null, clerkUserId, email);
+    return { id: user.id, status: user.status };
   } catch (err) {
+    if (err instanceof DomainError) throw err;
     const failureCategory = classifyDbError(err);
     log.error("auth.sync.db_error", {
       clerkUserId,
@@ -40,13 +40,8 @@ async function syncUser(clerkUserId: string, email: string | null): Promise<Sync
       operatorHint: operatorHintFor(failureCategory),
       err: err instanceof Error ? err.message : String(err),
     });
-    if (err instanceof DomainError && err.code === "database_unavailable") throw err;
     throw ErrDatabaseUnavailable;
   }
-  if (rows.length === 0) {
-    throw ErrDatabaseUnavailable;
-  }
-  return rows[0];
 }
 
 async function loadRoles(userId: string): Promise<Role[]> {

@@ -9,7 +9,7 @@ import { paymentsRepository, type RevenueSummaryRow } from "../repositories/paym
 import { entitlementsRepository } from "../repositories/entitlements.repository";
 import { auditLogRepository } from "../repositories/audit-log.repository";
 import { eventsRepository } from "../repositories/events.repository";
-import { ErrCannotSuspendSelf, ErrCannotModifySelf, ErrNotFound } from "../errors";
+import { ErrCannotSuspendSelf, ErrCannotModifySelf, ErrNotFound, ErrAccountDeleted } from "../errors";
 
 export interface AdminStats {
   candidates: number;
@@ -17,6 +17,12 @@ export interface AdminStats {
   pendingVerifications: number;
   activeEntitlements: number;
   revenue: RevenueSummaryRow;
+}
+
+async function assertNotDeleted(userId: string): Promise<void> {
+  const user = await usersRepository.findById(userId);
+  if (!user) throw ErrNotFound;
+  if (user.status === "deleted") throw ErrAccountDeleted;
 }
 
 export const adminService = {
@@ -38,7 +44,7 @@ export const adminService = {
 
   async listCandidates(search: string, verificationStatus: string, status: string, limit: number, offset: number) {
     const [items, total] = await Promise.all([
-      candidateProfilesRepository.listForAdmin(limit, offset),
+      candidateProfilesRepository.listForAdmin(search, verificationStatus, status, limit, offset),
       candidateProfilesRepository.countForAdmin(search, verificationStatus, status),
     ]);
     return { items, total };
@@ -53,6 +59,7 @@ export const adminService = {
   },
 
   async verifyCandidate(principal: Principal, id: string): Promise<void> {
+    await assertNotDeleted(id);
     await withTransaction(async (tx) => {
       await usersRepository.updateStatus(tx, id, "active");
       await auditLogRepository.insertWithinTx(tx, principal.userId, "candidate.verify", "candidate", id, {});
@@ -69,6 +76,7 @@ export const adminService = {
 
   async activateCandidate(principal: Principal, id: string): Promise<void> {
     if (principal.userId === id) throw ErrCannotModifySelf;
+    await assertNotDeleted(id);
     await withTransaction(async (tx) => {
       await usersRepository.updateStatus(tx, id, "active");
       await auditLogRepository.insertWithinTx(tx, principal.userId, "candidate.activate", "candidate", id, {});
@@ -79,13 +87,15 @@ export const adminService = {
     if (principal.userId === id) throw ErrCannotModifySelf;
     await withTransaction(async (tx) => {
       await usersRepository.updateStatus(tx, id, "deleted");
+      await candidateProfilesRepository.softDeleteByUserId(tx, id);
+      await userRolesRepository.deleteAllForUser(tx, id);
       await auditLogRepository.insertWithinTx(tx, principal.userId, "candidate.delete", "candidate", id, {});
     });
   },
 
   async listEmployers(search: string, status: string, limit: number, offset: number) {
     const [items, total] = await Promise.all([
-      employerProfilesRepository.listForAdmin(limit, offset),
+      employerProfilesRepository.listForAdmin(search, status, limit, offset),
       employerProfilesRepository.countForAdmin(search, status),
     ]);
     return { items, total };
@@ -112,9 +122,20 @@ export const adminService = {
 
   async activateEmployer(principal: Principal, id: string): Promise<void> {
     if (principal.userId === id) throw ErrCannotModifySelf;
+    await assertNotDeleted(id);
     await withTransaction(async (tx) => {
       await usersRepository.updateStatus(tx, id, "active");
       await auditLogRepository.insertWithinTx(tx, principal.userId, "employer.activate", "employer", id, {});
+    });
+  },
+
+  async deleteEmployer(principal: Principal, id: string): Promise<void> {
+    if (principal.userId === id) throw ErrCannotModifySelf;
+    await withTransaction(async (tx) => {
+      await usersRepository.updateStatus(tx, id, "deleted");
+      await employerProfilesRepository.softDeleteByUserId(tx, id);
+      await userRolesRepository.deleteAllForUser(tx, id);
+      await auditLogRepository.insertWithinTx(tx, principal.userId, "employer.delete", "employer", id, {});
     });
   },
 

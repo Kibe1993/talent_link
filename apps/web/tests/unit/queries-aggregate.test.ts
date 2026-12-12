@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockEmployersService, mockCandidatesService, mockPaymentsRepository } = vi.hoisted(() => ({
+const { mockEmployersService, mockCandidatesService, mockPaymentsRepository, mockVerificationsRepository } = vi.hoisted(() => ({
   mockEmployersService: {
     getDashboard: vi.fn(),
     getAnalytics: vi.fn(),
@@ -11,6 +11,9 @@ const { mockEmployersService, mockCandidatesService, mockPaymentsRepository } = 
   },
   mockPaymentsRepository: {
     findByEmployer: vi.fn(),
+  },
+  mockVerificationsRepository: {
+    findLatestForEmployer: vi.fn(),
   },
 }));
 
@@ -27,6 +30,10 @@ vi.mock("@/lib/server/services/candidates.service", () => ({
 
 vi.mock("@/lib/server/repositories/payments.repository", () => ({
   paymentsRepository: mockPaymentsRepository,
+}));
+
+vi.mock("@/lib/server/repositories/verifications.repository", () => ({
+  verificationsRepository: mockVerificationsRepository,
 }));
 
 vi.mock("@/lib/server/db", () => ({
@@ -65,6 +72,8 @@ beforeEach(() => {
   mockCandidatesService.getDashboard.mockReset();
   mockPaymentsRepository.findByEmployer.mockReset();
   mockPaymentsRepository.findByEmployer.mockResolvedValue([]);
+  mockVerificationsRepository.findLatestForEmployer.mockReset();
+  mockVerificationsRepository.findLatestForEmployer.mockResolvedValue(null);
 });
 
 afterEach(() => {
@@ -116,6 +125,7 @@ describe("Bug 2: aggregate functions call services directly (no self-fetch)", ()
       jobListingsCount: 0,
       activeEntitlement: null,
       recentPayments: [{ id: "pay_1", amount: 50, packageName: "Monthly", createdAt: paymentDate.toISOString() }],
+      verificationStatus: null,
     });
   });
 

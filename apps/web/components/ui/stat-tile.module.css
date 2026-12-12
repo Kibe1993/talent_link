@@ -1,4 +1,4 @@
-.tile { display: flex; min-width: 0; min-height: 8.25rem; flex-direction: column; align-items: center; justify-content: center; gap: 0.45rem; padding: 1.15rem; border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-card); box-shadow: var(--shadow-card); text-align: center; }
+.tile { display: flex; min-width: 0; min-height: 8.25rem; flex-direction: column; align-items: center; justify-content: center; gap: 0.45rem; padding: 1.15rem; border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--stat-tile-bg, var(--color-card)); box-shadow: var(--shadow-card); text-align: center; }
 .icon { display: grid; width: 2.4rem; height: 2.4rem; place-items: center; margin-bottom: 0.15rem; border-radius: var(--radius-pill); background: var(--stat-icon-bg, var(--color-primary-soft)); color: var(--stat-icon-color, var(--color-primary)); }
 .icon :global(svg) { width: 1.2rem; height: 1.2rem; }
 .label { order: 2; color: var(--stat-label-color, var(--color-text-muted)); font-size: var(--font-size-sm); line-height: 1.35; }

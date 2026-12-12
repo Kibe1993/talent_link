@@ -7,7 +7,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { clerkConfigured } from "@/lib/config";
 import { requireAdmin } from "@/lib/server/auth/require-admin";
 import { DomainError, ErrUnauthenticated, ErrForbidden, ErrDatabaseUnavailable } from "@/lib/server/errors";
-import { adminNavItems } from "@/app/admin/nav";
+import { ADMIN_NAV_GROUPS } from "@/lib/dashboard-nav";
 import styles from "@/app/admin/page.module.css";
 
 type AdminAccessGuardProps = {
@@ -82,7 +82,7 @@ export async function AdminAccessGuard({ children }: AdminAccessGuardProps) {
   }
 
   return (
-    <DashboardShell items={adminNavItems} name="Platform admin" initials="AD">
+    <DashboardShell items={ADMIN_NAV_GROUPS.flatMap((g) => g.items)} name="Platform admin" initials="AD">
       {children}
     </DashboardShell>
   );

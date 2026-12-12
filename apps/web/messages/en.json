@@ -169,7 +169,8 @@
     "county": "County",
     "about": "What you hire for",
     "save": "Save employer profile",
-    "saved": "Employer profile saved."
+    "saved": "Employer profile saved.",
+    "verificationPending": "Your employer account is pending verification. You will be able to post jobs and contact candidates once an admin approves your account."
   },
   "profile": {
     "title": "Your candidate profile",

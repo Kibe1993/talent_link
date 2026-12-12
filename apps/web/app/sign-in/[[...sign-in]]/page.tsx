@@ -2,6 +2,7 @@ import { SignIn } from "@clerk/nextjs";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SignInForm } from "@/components/SignInForm";
+import { AccountDeleted } from "@/components/AccountDeleted";
 import shell from "@/components/shell.module.css";
 import { activateAccount } from "@/lib/marketplace/actions";
 import { dashboardPath, isAccount } from "@/lib/marketplace/accounts";
@@ -24,17 +25,23 @@ export default async function SignInPage({
   const { redirect_url: redirectUrl } = await searchParams;
 
   if (!account) {
-    if (segments.length > 0 && clerkConfigured) {
-      return (
-        <div className={styles.frame}>
-          <SignIn fallbackRedirectUrl={redirectUrl ?? "/"} />
-        </div>
-      );
+    if (!redirectUrl) {
+      const viewer = await getOptionalViewer();
+      if (viewer?.role === "candidate") redirect("/candidate/dashboard");
+      if (viewer?.role === "employer") redirect("/employer/dashboard");
+      if (viewer && !viewer.role) redirect("/get-started");
+      if (!viewer && clerkConfigured) {
+        const { auth } = await import("@clerk/nextjs/server");
+        const { userId } = await auth();
+        if (userId) {
+          return <AccountDeleted />;
+        }
+      }
     }
-    if (redirectUrl && clerkConfigured) {
+    if (clerkConfigured) {
       return (
         <div className={styles.frame}>
-          <SignIn fallbackRedirectUrl={redirectUrl} />
+          <SignIn fallbackRedirectUrl={redirectUrl ?? "/sign-in"} />
         </div>
       );
     }
@@ -69,6 +76,11 @@ export default async function SignInPage({
   const viewer = await getOptionalViewer();
   if (!viewer) {
     if (clerkConfigured) {
+      const { auth } = await import("@clerk/nextjs/server");
+      const { userId } = await auth();
+      if (userId) {
+        return <AccountDeleted />;
+      }
       redirect(`/?auth=sign-in&account=${account}`);
     }
     return (
