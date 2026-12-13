@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
+import { employerProfilesRepository } from "@/lib/server/repositories/employer-profiles.repository";
 import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
 import { EMPLOYER_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 import { DeleteAccountButton } from "@/components/DeleteAccountButton";
@@ -17,11 +18,15 @@ export default async function EmployerSettingsPage() {
     redirect(accessRedirect("employer", access.reason));
   }
 
-  const profile = await marketplace.employerProfile(viewer!.id);
+  const [profile, supabaseProfile] = await Promise.all([
+    marketplace.employerProfile(viewer!.id),
+    employerProfilesRepository.findByUserId(viewer!.id),
+  ]);
+  const logoUrl = supabaseProfile?.logo_cloudinary_url ?? (profile?.details?.logoFile ? `/media/logos/${viewer!.id}` : undefined);
   const dashboardUser: DashboardUser = {
     name: profile?.organization ?? viewer!.name,
     role: "employer",
-    avatarUrl: profile?.details?.logoFile ? `/media/logos/${viewer!.id}` : undefined,
+    avatarUrl: logoUrl,
   };
 
   return (

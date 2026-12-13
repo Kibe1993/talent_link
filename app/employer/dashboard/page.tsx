@@ -18,6 +18,7 @@ import { employerReadiness } from "@/lib/marketplace/onboarding";
 import { one } from "@/lib/marketplace/params";
 import { getOptionalViewer, listJobs, employerDashboardAggregate } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
+import { employerProfilesRepository } from "@/lib/server/repositories/employer-profiles.repository";
 import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
 import { EMPLOYER_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 import { StatTile } from "@/components/ui/stat-tile";
@@ -40,17 +41,18 @@ export default async function EmployerDashboardPage({
   }
 
   const params = await searchParams;
-  const [profile, payments, jobs, aggregate] = await Promise.all([
+  const [profile, payments, jobs, aggregate, supabaseProfile] = await Promise.all([
     marketplace.employerProfile(viewer!.id),
     marketplace.paymentsFor(viewer!.id),
     listJobs(),
     employerDashboardAggregate(viewer!),
+    employerProfilesRepository.findByUserId(viewer!.id),
   ]);
   const employerJobs = jobs.filter((job) => job.employerId === viewer!.id);
   const readiness = employerReadiness(profile ?? { organization: "", county: "", about: "" });
 
   const displayName = profile?.organization ?? viewer!.name;
-  const logoUrl = profile?.details?.logoFile ? `/media/logos/${viewer!.id}` : undefined;
+  const logoUrl = supabaseProfile?.logo_cloudinary_url ?? (profile?.details?.logoFile ? `/media/logos/${viewer!.id}` : undefined);
   const dashboardUser: DashboardUser = {
     name: displayName,
     role: "employer",

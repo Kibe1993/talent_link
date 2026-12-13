@@ -4,6 +4,7 @@ import shell from "@/components/shell.module.css";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
+import { employerProfilesRepository } from "@/lib/server/repositories/employer-profiles.repository";
 import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
 import { EMPLOYER_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 
@@ -15,8 +16,16 @@ export default async function EmployerProfilePage() {
   if (!access.ok) {
     redirect(accessRedirect("employer", access.reason));
   }
-  const profile = await marketplace.employerProfile(viewer!.id);
-  const dashboardUser: DashboardUser = { name: profile?.organization ?? viewer!.name, role: "employer" };
+  const [profile, supabaseProfile] = await Promise.all([
+    marketplace.employerProfile(viewer!.id),
+    employerProfilesRepository.findByUserId(viewer!.id),
+  ]);
+  const logoCloudinaryUrl = supabaseProfile?.logo_cloudinary_url ?? null;
+  const dashboardUser: DashboardUser = {
+    name: profile?.organization ?? viewer!.name,
+    role: "employer",
+    avatarUrl: logoCloudinaryUrl ?? undefined,
+  };
   return (
     <DashboardLayout nav={EMPLOYER_NAV_GROUPS} user={dashboardUser}>
       <div className={shell.page}>
@@ -26,6 +35,7 @@ export default async function EmployerProfilePage() {
           about={profile?.about ?? ""}
           details={profile?.details ?? null}
           userId={viewer!.id}
+          logoCloudinaryUrl={logoCloudinaryUrl}
         />
       </div>
     </DashboardLayout>

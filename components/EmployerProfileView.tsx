@@ -13,12 +13,14 @@ export function EmployerProfileView({
   about,
   details,
   userId,
+  logoCloudinaryUrl,
 }: {
   organization: string;
   county: string;
   about: string;
   details: EmployerDetails | null;
   userId: string;
+  logoCloudinaryUrl?: string | null;
 }) {
   const [editing, setEditing] = useState(false);
 
@@ -44,7 +46,7 @@ export function EmployerProfileView({
   }
 
   const d = details ?? emptyDetails();
-  const logoUrl = d.logoFile ? `/media/logos/${userId}` : null;
+  const logoUrl = logoCloudinaryUrl ?? (d.logoFile ? `/media/logos/${userId}` : null);
 
   return (
     <div className={styles.profile}>
