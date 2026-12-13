@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   findPendingForEmployer: vi.fn(),
   createForEmployer: vi.fn(),
   withTransaction: vi.fn(),
+  auth: vi.fn(),
 }));
 
 vi.mock("@/lib/server/repositories/users.repository", () => ({
@@ -84,7 +85,11 @@ vi.mock("@/lib/server/errors", () => ({
 }));
 
 vi.mock("@/lib/config", () => ({
-  clerkConfigured: false,
+  clerkConfigured: true,
+}));
+
+vi.mock("@clerk/nextjs/server", () => ({
+  auth: mocks.auth,
 }));
 
 vi.mock("@/lib/server/clerk", () => ({
@@ -223,6 +228,7 @@ const employerData = {
 
 describe("persistCandidateToSupabase — no identity insert", () => {
   beforeEach(() => {
+    mocks.auth.mockResolvedValue({ userId: "clerk_1" });
     mocks.withTransaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) => cb({}));
     mocks.candidateUpsert.mockResolvedValue({ id: "profile_1", user_id: "uuid_1" });
     mocks.verificationsCreate.mockResolvedValue(undefined);
@@ -270,6 +276,7 @@ describe("persistCandidateToSupabase — no identity insert", () => {
 
 describe("persistEmployerToSupabase — no identity insert", () => {
   beforeEach(() => {
+    mocks.auth.mockResolvedValue({ userId: "clerk_2" });
     mocks.withTransaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) => cb({}));
     mocks.employerUpsert.mockResolvedValue({ id: "profile_2", user_id: "uuid_2" });
     mocks.findPendingForEmployer.mockResolvedValue(null);

@@ -82,18 +82,26 @@ export async function persistCandidateToSupabase(
     details?: Record<string, unknown> | null;
   },
 ): Promise<PersistResult> {
-  const identity = await resolveExistingIdentity(userId);
+  if (!clerkConfigured) {
+    return { ok: false, error: "Clerk is not configured — cannot resolve identity." };
+  }
+  const { auth } = await import("@clerk/nextjs/server");
+  const { userId: clerkUserId } = await auth();
+  if (!clerkUserId) {
+    return { ok: false, error: t("profile.signIn") };
+  }
+  const identity = await resolveExistingIdentity(clerkUserId);
   if (!identity.ok) {
-    log.warn("registration.identity.missing", { clerkUserId: userId });
+    log.warn("registration.identity.missing", { clerkUserId });
     return { ok: false, error: "Your account is not yet synchronized. Please try again in a moment." };
   }
-  log.info("registration.identity.resolved", { clerkUserId: userId, internalUserId: identity.user.id });
+  log.info("registration.identity.resolved", { clerkUserId, internalUserId: identity.user.id });
   const roleCheck = await requireRole(identity.user.id, "candidate");
   if (!roleCheck.ok) {
-    log.warn("registration.role.mismatch", { clerkUserId: userId, internalUserId: identity.user.id, expected: "candidate", actual: roleCheck.roles });
+    log.warn("registration.role.mismatch", { clerkUserId, internalUserId: identity.user.id, expected: "candidate", actual: roleCheck.roles });
     return { ok: false, error: "This action is for candidates only." };
   }
-  log.info("registration.role.verified", { clerkUserId: userId, internalUserId: identity.user.id, role: "candidate" });
+  log.info("registration.role.verified", { clerkUserId, internalUserId: identity.user.id, role: "candidate" });
   const supabaseUserId = identity.user.id;
   try {
     const profileRow = await candidateProfilesRepository.upsert(null, {
@@ -156,18 +164,26 @@ export async function persistEmployerToSupabase(
     details: Record<string, unknown>;
   },
 ): Promise<PersistResult> {
-  const identity = await resolveExistingIdentity(viewerId);
+  if (!clerkConfigured) {
+    return { ok: false, error: "Clerk is not configured — cannot resolve identity." };
+  }
+  const { auth } = await import("@clerk/nextjs/server");
+  const { userId: clerkUserId } = await auth();
+  if (!clerkUserId) {
+    return { ok: false, error: t("profile.signIn") };
+  }
+  const identity = await resolveExistingIdentity(clerkUserId);
   if (!identity.ok) {
-    log.warn("registration.identity.missing", { clerkUserId: viewerId });
+    log.warn("registration.identity.missing", { clerkUserId });
     return { ok: false, error: "Your account is not yet synchronized. Please try again in a moment." };
   }
-  log.info("registration.identity.resolved", { clerkUserId: viewerId, internalUserId: identity.user.id });
+  log.info("registration.identity.resolved", { clerkUserId, internalUserId: identity.user.id });
   const roleCheck = await requireRole(identity.user.id, "employer");
   if (!roleCheck.ok) {
-    log.warn("registration.role.mismatch", { clerkUserId: viewerId, internalUserId: identity.user.id, expected: "employer", actual: roleCheck.roles });
+    log.warn("registration.role.mismatch", { clerkUserId, internalUserId: identity.user.id, expected: "employer", actual: roleCheck.roles });
     return { ok: false, error: "This action is for employers only." };
   }
-  log.info("registration.role.verified", { clerkUserId: viewerId, internalUserId: identity.user.id, role: "employer" });
+  log.info("registration.role.verified", { clerkUserId, internalUserId: identity.user.id, role: "employer" });
   const supabaseUserId = identity.user.id;
   try {
     const { withTransaction } = await import("@/lib/server/db");
