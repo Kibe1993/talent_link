@@ -45,6 +45,7 @@ export function EmployerOnboarding({
   const [hiringLocationsText, setHiringLocationsText] = useState(details?.hiringLocations.join(", ") ?? "");
   const formRef = useRef<HTMLFormElement>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
+  const logoFileRef = useRef<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(
     details?.logoFile && userId ? `/media/logos/${userId}` : null,
   );
@@ -52,11 +53,13 @@ export function EmployerOnboarding({
   function handleLogoSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (file) {
+      logoFileRef.current = file;
       setLogoPreview(URL.createObjectURL(file));
     }
   }
 
   function handleLogoRemove() {
+    logoFileRef.current = null;
     setLogoPreview(null);
     if (logoInputRef.current) {
       logoInputRef.current.value = "";
@@ -78,6 +81,9 @@ export function EmployerOnboarding({
     };
     const formData = new FormData(formRef.current);
     formData.set("details", JSON.stringify(finalCompany));
+    if (logoFileRef.current) {
+      formData.set("logo", logoFileRef.current);
+    }
     startTransition(async () => {
       const result = await completeEmployerOnboarding(state, formData);
       if (result.error) {
