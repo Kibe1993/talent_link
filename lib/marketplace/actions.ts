@@ -1024,6 +1024,13 @@ export async function completeEmployerOnboarding(_prev: ActionState, formData: F
     return { error: persisted.error };
   }
   if (logoFile) {
+    log.info("employer.logo.upload_start", {
+      userId: viewer.id,
+      profileId: persisted.profileId,
+      fileSize: logoFile.size,
+      fileType: logoFile.type,
+      fileName: logoFile.name,
+    });
     const logoResult = await uploadMedia({
       userId: viewer.id,
       profileId: persisted.profileId ?? "",
@@ -1033,8 +1040,22 @@ export async function completeEmployerOnboarding(_prev: ActionState, formData: F
       filename: logoFile.name,
     });
     if (!logoResult.ok) {
-      return { error: "Logo upload failed. Please try again." };
+      log.error("employer.logo.upload_failed", {
+        userId: viewer.id,
+        profileId: persisted.profileId,
+        errorCode: logoResult.error.code,
+        errorMessage: logoResult.error.message,
+        fileType: logoFile.type,
+        fileSize: logoFile.size,
+      });
+      return { error: `Logo upload failed: ${logoResult.error.message}` };
     }
+    log.info("employer.logo.upload_success", {
+      userId: viewer.id,
+      profileId: persisted.profileId,
+      publicId: "cloudinary" in logoResult ? logoResult.cloudinary.publicId : null,
+      cdnUrl: "cloudinary" in logoResult ? logoResult.cloudinary.cdnUrl : null,
+    });
   }
   if (clerkConfigured) {
     try {

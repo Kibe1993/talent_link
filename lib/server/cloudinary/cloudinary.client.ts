@@ -1,5 +1,6 @@
 import { v2 as cloudinary } from "cloudinary";
 import { DomainError } from "@/lib/server/errors";
+import { log } from "@/lib/server/logger";
 
 let configured = false;
 
@@ -10,7 +11,19 @@ export function getCloudinaryClient(): typeof cloudinary {
   const apiKey = process.env.CLOUDINARY_API_KEY;
   const apiSecret = process.env.CLOUDINARY_API_SECRET;
 
+  log.info("cloudinary.client.init", {
+    hasCloudName: !!cloudName,
+    hasApiKey: !!apiKey,
+    hasApiSecret: !!apiSecret,
+    cloudName: cloudName ?? null,
+  });
+
   if (!cloudName || !apiKey || !apiSecret) {
+    log.error("cloudinary.client.not_configured", {
+      hasCloudName: !!cloudName,
+      hasApiKey: !!apiKey,
+      hasApiSecret: !!apiSecret,
+    });
     throw new DomainError(
       "cloudinary_not_configured",
       503,
@@ -27,7 +40,11 @@ export function getCloudinaryClient(): typeof cloudinary {
       secure: true,
     });
     configured = true;
+    log.info("cloudinary.client.configured", { cloudName });
   } catch (err) {
+    log.error("cloudinary.client.init_failed", {
+      err: err instanceof Error ? err.message : String(err),
+    });
     throw new DomainError(
       "cloudinary_init_failed",
       500,

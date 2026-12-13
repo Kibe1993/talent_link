@@ -10,13 +10,16 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   }
 
   try {
-    const profile = await employerProfilesRepository.findById(id);
+    const profile = await employerProfilesRepository.findByUserId(id);
     if (!profile) {
+      log.warn("media.logo.profile_not_found", { id });
       return new Response(null, { status: 404 });
     }
     if (profile.logo_cloudinary_url) {
+      log.info("media.logo.redirect", { id, url: profile.logo_cloudinary_url });
       return Response.redirect(profile.logo_cloudinary_url, 302);
     }
+    log.warn("media.logo.no_url", { id, profileId: profile.id });
     return new Response(null, { status: 404 });
   } catch (err) {
     log.warn("media.logo.lookup_failed", {
