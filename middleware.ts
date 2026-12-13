@@ -96,28 +96,18 @@ export default clerkMiddleware(async (auth, request) => {
 
   const { userId, sessionClaims } = await auth();
   if (!userId) return;
-  const claims = (sessionClaims as { publicMetadata?: { role?: string; adminRole?: string } } | null)?.publicMetadata ?? {};
-  const role = claims.role ?? "";
-  const adminRole = claims.adminRole ?? "";
+  const role = (sessionClaims as { publicMetadata?: { role?: string } } | null)?.publicMetadata?.role ?? "";
 
   // Role-based redirects only apply when the role is definitively known in
-  // Clerk session metadata (candidate or employer). Admins bypass role checks.
-  // When the role metadata is empty — which happens before onboarding completes
-  // or after an account switch, since metadata is synced asynchronously — the
-  // user is already authenticated via auth.protect above. In that case we defer
-  // to the page-level requireCandidate/requireEmployer checks, which read the
-  // authoritative store where the role is always current. Redirecting to
-  // /sign-in here would bounce an authenticated user back to login.
-  if (role !== "candidate" && role !== "employer") {
-    if (adminRole) return;
-    // Authenticated user with no role visiting a role-specific route:
-    // redirect to the role chooser (safe pending state) instead of letting
-    // them through to page guards which may show a confusing error.
-    if (isEmployerRoute(request) || isCandidateRoute(request)) {
-      return NextResponse.redirect(new URL("/get-started", request.url));
-    }
-    return;
-  }
+  // Clerk session metadata (candidate or employer). When the role metadata is
+  // empty — which happens before onboarding completes, after an account switch
+  // (metadata synced asynchronously), or right after saving onboarding (JWT
+  // may not have refreshed yet) — defer to page-level requireCandidate/
+  // requireEmployer checks, which read the authoritative DB/file store where
+  // the role is always current. Redirecting to /get-started here would bounce
+  // an employer who just saved their profile to the role chooser instead of
+  // their dashboard.
+  if (role !== "candidate" && role !== "employer") return;
 
   if (isEmployerRoute(request) && role !== "employer") {
     return NextResponse.redirect(new URL("/candidate/dashboard", request.url));

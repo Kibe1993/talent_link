@@ -5,8 +5,15 @@
 .fieldGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .fieldRow { display: flex; flex-direction: column; gap: 0.75rem; }
 .fileLabel { display: flex; flex-direction: column; gap: 0.45rem; color: var(--color-text-heading); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); }
-.fileInput { min-height: 2.75rem; padding: 0.55rem; border: 1px solid var(--color-input-border); border-radius: var(--radius-input); background: var(--color-card); color: var(--color-text-body); font-size: var(--font-size-sm); }
+.fileInput { position: absolute; width: 0.1px; height: 0.1px; opacity: 0; overflow: hidden; z-index: -1; }
+.logoUploadArea { display: flex; flex-direction: column; gap: 0.5rem; }
+.logoDropzone { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; padding: 1.25rem; border: 1px dashed var(--color-input-border); border-radius: var(--radius-md); background: var(--color-card); color: var(--color-text-muted); font-size: var(--font-size-sm); cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+.logoDropzone:hover { border-color: var(--color-accent, #2d6a4f); background: var(--color-surface-soft, #f8f9fa); }
+.logoDropzone small { color: var(--color-text-muted); font-size: var(--font-size-xs, 0.75rem); }
+.logoPreviewWrap { position: relative; display: inline-flex; }
 .logoPreview { width: 80px; height: 80px; object-fit: contain; border: 1px solid var(--color-input-border); border-radius: var(--radius-md); background: var(--color-card); }
+.logoRemoveButton { position: absolute; top: -0.4rem; right: -0.4rem; display: flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border: 1px solid var(--color-input-border); border-radius: 50%; background: var(--color-card); color: var(--color-danger, #dc2626); cursor: pointer; box-shadow: var(--shadow-card); }
+.logoRemoveButton:hover { background: var(--color-danger-soft, #fef2f2); }
 .error { margin: 0; padding: 0.8rem 1rem; border: 1px solid var(--color-danger-border); border-radius: var(--radius-md); background: var(--color-danger-soft); color: var(--color-danger); font-size: var(--font-size-sm); }
 .reviewSection { padding-top: 0.8rem; border-top: 1px solid var(--color-border); }
 .reviewTitle { margin: 0 0 0.3rem; color: var(--color-text-heading); font-family: var(--font-serif), Georgia, serif; font-size: var(--font-size-lg); }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, useRef } from "react";
+import { Upload, X } from "lucide-react";
 import { completeEmployerOnboarding, type ActionState } from "@/lib/marketplace/actions";
 import { counties, categories } from "@/lib/marketplace/catalog";
 import { emptyEmployerDetails } from "@/lib/marketplace/onboarding";
@@ -43,6 +44,24 @@ export function EmployerOnboarding({
   const [qualificationsText, setQualificationsText] = useState(details?.qualifications.join(", ") ?? "");
   const [hiringLocationsText, setHiringLocationsText] = useState(details?.hiringLocations.join(", ") ?? "");
   const formRef = useRef<HTMLFormElement>(null);
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(
+    details?.logoFile && userId ? `/media/logos/${userId}` : null,
+  );
+
+  function handleLogoSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (file) {
+      setLogoPreview(URL.createObjectURL(file));
+    }
+  }
+
+  function handleLogoRemove() {
+    setLogoPreview(null);
+    if (logoInputRef.current) {
+      logoInputRef.current.value = "";
+    }
+  }
 
   function patch(partial: Partial<EmployerDetails>) {
     setCompany((current) => ({ ...current, ...partial }));
@@ -130,26 +149,59 @@ export function EmployerOnboarding({
               value={company.yearEstablished}
               onChange={(e) => patch({ yearEstablished: e.target.value })}
             />
-            <Input
+            <Select
               label="Company size"
               value={company.companySize}
               onChange={(e) => patch({ companySize: e.target.value })}
+              options={[
+                { value: "", label: "Select size" },
+                { value: "small", label: "Small" },
+                { value: "large", label: "Large" },
+                { value: "corporate", label: "Corporate" },
+              ]}
             />
           </div>
           <div className={styles.fieldRow}>
-            {details?.logoFile && userId ? (
-              <img
-                src={`/media/logos/${userId}`}
-                alt="Current logo"
-                className={styles.logoPreview}
-                width={80}
-                height={80}
+            <label className={styles.fileLabel}>Company logo</label>
+            <div className={styles.logoUploadArea}>
+              <input
+                ref={logoInputRef}
+                name="logo"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className={styles.fileInput}
+                onChange={handleLogoSelect}
               />
-            ) : null}
-            <label className={styles.fileLabel}>
-              Logo (JPEG, PNG, or WebP, max 2 MB)
-              <input name="logo" type="file" accept="image/jpeg,image/png,image/webp" className={styles.fileInput} />
-            </label>
+              {logoPreview ? (
+                <div className={styles.logoPreviewWrap}>
+                  <img
+                    src={logoPreview}
+                    alt="Logo preview"
+                    className={styles.logoPreview}
+                    width={80}
+                    height={80}
+                  />
+                  <button
+                    type="button"
+                    className={styles.logoRemoveButton}
+                    onClick={handleLogoRemove}
+                    aria-label="Remove logo"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className={styles.logoDropzone}
+                  onClick={() => logoInputRef.current?.click()}
+                >
+                  <Upload size={24} aria-hidden="true" />
+                  <span>Click to upload logo</span>
+                  <small>JPEG, PNG, or WebP, max 2 MB</small>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       ) : null}

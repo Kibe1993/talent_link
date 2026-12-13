@@ -88,16 +88,7 @@ function setupTransaction() {
 }
 
 function evaluateAccess(pathname: string, role: string): { allowed: boolean; redirect?: string } {
-  if (role === "admin") return { allowed: true };
-  if (role !== "candidate" && role !== "employer") {
-    if (
-      isEmployerRoute({ nextUrl: { pathname } } as never) ||
-      isCandidateRoute({ nextUrl: { pathname } } as never)
-    ) {
-      return { allowed: false, redirect: "/get-started" };
-    }
-    return { allowed: true };
-  }
+  if (role !== "candidate" && role !== "employer") return { allowed: true };
   if (isEmployerRoute({ nextUrl: { pathname } } as never) && role !== "employer") {
     return { allowed: false, redirect: "/candidate/dashboard" };
   }
@@ -258,23 +249,20 @@ describe("Role assignment flow — comprehensive", () => {
     });
   });
 
-  describe("9. Pre-webhook access → safe pending state", () => {
-    it("authenticated user with no role visiting employer route → redirect to /get-started", () => {
+  describe("9. Pre-webhook access → page-level guards handle pending state", () => {
+    it("authenticated user with no role visiting employer route → allowed through (page guard redirects to onboarding)", () => {
       const result = evaluateAccess("/employer/dashboard", "");
-      expect(result.allowed).toBe(false);
-      expect(result.redirect).toBe("/get-started");
+      expect(result.allowed).toBe(true);
     });
 
-    it("authenticated user with no role visiting candidate route → redirect to /get-started", () => {
+    it("authenticated user with no role visiting candidate route → allowed through (page guard redirects to onboarding)", () => {
       const result = evaluateAccess("/candidate/dashboard", "");
-      expect(result.allowed).toBe(false);
-      expect(result.redirect).toBe("/get-started");
+      expect(result.allowed).toBe(true);
     });
 
-    it("authenticated user with no role visiting /hire → redirect to /get-started", () => {
+    it("authenticated user with no role visiting /hire → allowed through (page guard handles)", () => {
       const result = evaluateAccess("/hire", "");
-      expect(result.allowed).toBe(false);
-      expect(result.redirect).toBe("/get-started");
+      expect(result.allowed).toBe(true);
     });
 
     it("authenticated user with no role visiting /dashboard → allowed (page guard handles)", () => {
