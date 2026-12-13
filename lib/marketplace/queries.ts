@@ -23,7 +23,7 @@ import { paymentsRepository } from "@/lib/server/repositories/payments.repositor
 import { verificationsRepository } from "@/lib/server/repositories/verifications.repository";
 import { candidateProfilesRepository, type SearchFilters, type CandidateProfileRow } from "@/lib/server/repositories/candidate-profiles.repository";
 import { usersRepository } from "@/lib/server/repositories/users.repository";
-import { userRolesRepository } from "@/lib/server/repositories/user-roles.repository";
+
 import { countiesRepository } from "@/lib/server/repositories/counties.repository";
 import { ErrValidation } from "@/lib/server/errors";
 import { log } from "@/lib/server/logger";
@@ -131,30 +131,7 @@ export const getViewer = cache(async (): Promise<ViewerResult> => {
             return { kind: "unauthenticated" };
           }
           if (!supabaseUser) {
-            const metadata = (clerkUser as { publicMetadata?: unknown } | null)?.publicMetadata;
-            const metadataRole =
-              typeof metadata === "object" && metadata !== null
-                ? (metadata as { role?: unknown }).role
-                : undefined;
-            const role: "candidate" | "employer" | null =
-              metadataRole === "employer" ? "employer" : metadataRole === "candidate" ? "candidate" : null;
-            const created = await usersRepository.upsertFromWebhook(null, userId, email || null);
-            if (role) {
-              await userRolesRepository.insert(null, created.id, role);
-              log.info("viewer.created_in_supabase", { clerkUserId: userId, role });
-            } else {
-              log.info("viewer.created_in_supabase.pending", {
-                clerkUserId: userId,
-                reason: "no_role_in_metadata",
-              });
-            }
-            if (viewer.memberships.length > 0 || viewer.role !== null) {
-              await marketplace.deleteUser(viewer.id);
-              const freshViewer = await marketplace.syncClerk({ clerkId: userId, email, name });
-              if (freshViewer) {
-                return { kind: "viewer", viewer: { ...freshViewer, isAdmin: false } };
-              }
-            }
+            log.warn("viewer.identity.pending_sync", { clerkUserId: userId });
           }
         } catch (err) {
           log.warn("viewer.supabase_sync_failed", {

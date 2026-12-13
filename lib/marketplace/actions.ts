@@ -17,7 +17,7 @@ import { safeParseJson } from "./safe-json";
 import { log } from "@/lib/server/logger";
 import { employerProfilesRepository } from "@/lib/server/repositories/employer-profiles.repository";
 import { candidateProfilesRepository } from "@/lib/server/repositories/candidate-profiles.repository";
-import { usersRepository } from "@/lib/server/repositories/users.repository";
+import { usersRepository, type UserRow } from "@/lib/server/repositories/users.repository";
 import { userRolesRepository } from "@/lib/server/repositories/user-roles.repository";
 import { verificationsRepository } from "@/lib/server/repositories/verifications.repository";
 import { validateFile } from "@/lib/server/uploads";
@@ -41,33 +41,30 @@ function parseSkills(raw: string): string[] {
   return raw.split(",").map((s) => s.trim()).filter(Boolean);
 }
 
-type SupabaseResult = { ok: true; userId: string } | { ok: false; error: string };
+export async function resolveExistingIdentity(
+  clerkUserId: string,
+): Promise<{ ok: true; user: UserRow } | { ok: false; code: "identity_not_synchronized" }> {
+  const user = await usersRepository.findByClerkId(clerkUserId);
+  if (!user || user.status === "deleted") {
+    return { ok: false, code: "identity_not_synchronized" };
+  }
+  return { ok: true, user };
+}
 
-async function syncUserToSupabase(role: "candidate" | "employer"): Promise<SupabaseResult> {
-  if (!clerkConfigured) {
-    return { ok: false, error: "Clerk is not configured — cannot sync user to Supabase." };
+export async function requireRole(
+  userId: string,
+  expected: "candidate" | "employer",
+): Promise<{ ok: true } | { ok: false; code: "role_mismatch"; roles: string[] }> {
+  const roles = await userRolesRepository.findByUserId(userId);
+  if (roles.includes(expected)) {
+    return { ok: true };
   }
-  try {
-    const { auth, currentUser } = await import("@clerk/nextjs/server");
-    const { userId } = await auth();
-    if (!userId) {
-      return { ok: false, error: "No authenticated Clerk user found." };
-    }
-    const clerkUser = await currentUser();
-    const email = clerkUser?.primaryEmailAddress?.emailAddress ?? clerkUser?.emailAddresses[0]?.emailAddress ?? null;
-    const userRow = await usersRepository.upsertFromWebhook(null, userId, email);
-    await userRolesRepository.insert(null, userRow.id, role);
-    return { ok: true, userId: userRow.id };
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    log.error("supabase.user.sync_failed", { role, err: msg, stack: err instanceof Error ? err.stack : undefined });
-    return { ok: false, error: `Failed to sync user to Supabase: ${msg}` };
-  }
+  return { ok: false, code: "role_mismatch", roles };
 }
 
 type PersistResult = { ok: true; profileId?: string } | { ok: false; error: string };
 
-async function persistCandidateToSupabase(
+export async function persistCandidateToSupabase(
   userId: string,
   data: {
     name: string;
@@ -85,9 +82,19 @@ async function persistCandidateToSupabase(
     details?: Record<string, unknown> | null;
   },
 ): Promise<PersistResult> {
-  const sync = await syncUserToSupabase("candidate");
-  if (!sync.ok) return sync;
-  const supabaseUserId = sync.userId;
+  const identity = await resolveExistingIdentity(userId);
+  if (!identity.ok) {
+    log.warn("registration.identity.missing", { clerkUserId: userId });
+    return { ok: false, error: "Your account is not yet synchronized. Please try again in a moment." };
+  }
+  log.info("registration.identity.resolved", { clerkUserId: userId, internalUserId: identity.user.id });
+  const roleCheck = await requireRole(identity.user.id, "candidate");
+  if (!roleCheck.ok) {
+    log.warn("registration.role.mismatch", { clerkUserId: userId, internalUserId: identity.user.id, expected: "candidate", actual: roleCheck.roles });
+    return { ok: false, error: "This action is for candidates only." };
+  }
+  log.info("registration.role.verified", { clerkUserId: userId, internalUserId: identity.user.id, role: "candidate" });
+  const supabaseUserId = identity.user.id;
   try {
     const profileRow = await candidateProfilesRepository.upsert(null, {
       userId: supabaseUserId,
@@ -135,7 +142,7 @@ async function persistCandidateToSupabase(
   }
 }
 
-async function persistEmployerToSupabase(
+export async function persistEmployerToSupabase(
   viewerId: string,
   viewerEmail: string,
   data: {
@@ -149,9 +156,19 @@ async function persistEmployerToSupabase(
     details: Record<string, unknown>;
   },
 ): Promise<PersistResult> {
-  const sync = await syncUserToSupabase("employer");
-  if (!sync.ok) return sync;
-  const supabaseUserId = sync.userId;
+  const identity = await resolveExistingIdentity(viewerId);
+  if (!identity.ok) {
+    log.warn("registration.identity.missing", { clerkUserId: viewerId });
+    return { ok: false, error: "Your account is not yet synchronized. Please try again in a moment." };
+  }
+  log.info("registration.identity.resolved", { clerkUserId: viewerId, internalUserId: identity.user.id });
+  const roleCheck = await requireRole(identity.user.id, "employer");
+  if (!roleCheck.ok) {
+    log.warn("registration.role.mismatch", { clerkUserId: viewerId, internalUserId: identity.user.id, expected: "employer", actual: roleCheck.roles });
+    return { ok: false, error: "This action is for employers only." };
+  }
+  log.info("registration.role.verified", { clerkUserId: viewerId, internalUserId: identity.user.id, role: "employer" });
+  const supabaseUserId = identity.user.id;
   try {
     const { withTransaction } = await import("@/lib/server/db");
     const profileRow = await withTransaction(async (tx) => {

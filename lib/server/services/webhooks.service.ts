@@ -3,7 +3,7 @@ import { webhookEventsRepository } from "../repositories/webhook-events.reposito
 import { usersRepository, type UserRow } from "../repositories/users.repository";
 import { userRolesRepository } from "../repositories/user-roles.repository";
 import { syncRoleMetadataBestEffort } from "../clerk";
-import { ErrDuplicateEvent } from "../errors";
+import { ErrDuplicateEvent, ErrEmailConflict, DomainError } from "../errors";
 import { log } from "../logger";
 
 export interface ClerkEvent {
@@ -38,7 +38,16 @@ export const webhooksService = {
         return;
       }
 
-      const user = await usersRepository.upsertFromWebhook(tx, event.clerkUserId, event.email);
+      let user;
+      try {
+        user = await usersRepository.upsertFromWebhook(tx, event.clerkUserId, event.email);
+      } catch (err) {
+        if (err === ErrEmailConflict || (err instanceof DomainError && err.code === "email_conflict")) {
+          log.warn("upsert.email_conflict", { clerkUserId: event.clerkUserId, email: event.email });
+          return;
+        }
+        throw err;
+      }
 
       if (event.eventType === "user.created" || event.eventType === "user.updated") {
         const currentRoles = await userRolesRepository.findByUserId(user.id);

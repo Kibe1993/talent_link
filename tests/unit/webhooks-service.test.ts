@@ -8,6 +8,9 @@ const mocks = vi.hoisted(() => ({
   markDeleted: vi.fn(),
   findByUserId: vi.fn(),
   insert: vi.fn(),
+  logWarn: vi.fn(),
+  ErrEmailConflict: { code: "email_conflict", httpStatus: 409 },
+  ErrDatabaseUnavailable: { code: "database_unavailable", httpStatus: 503 },
 }));
 
 vi.mock("@/lib/server/db", () => ({
@@ -32,7 +35,7 @@ vi.mock("@/lib/server/repositories/user-roles.repository", () => ({
 }));
 
 vi.mock("@/lib/server/logger", () => ({
-  log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+  log: { info: vi.fn(), warn: mocks.logWarn, error: vi.fn() },
 }));
 
 vi.mock("@/lib/server/errors", () => ({
@@ -40,6 +43,12 @@ vi.mock("@/lib/server/errors", () => ({
     constructor(public code: string, public httpStatus: number, public title: string, message: string) { super(message); }
   },
   ErrDuplicateEvent: { code: "duplicate_event", httpStatus: 204 },
+  ErrEmailConflict: mocks.ErrEmailConflict,
+  ErrDatabaseUnavailable: mocks.ErrDatabaseUnavailable,
+}));
+
+vi.mock("@/lib/server/clerk", () => ({
+  syncRoleMetadataBestEffort: vi.fn(),
 }));
 
 import { webhooksService, type ClerkEvent } from "@/lib/server/services/webhooks.service";
@@ -97,5 +106,40 @@ describe("Bug 1: user.deleted event handling", () => {
     await webhooksService.applyClerkEvent(makeEvent("user.created"));
 
     expect(mocks.upsertFromWebhook).toHaveBeenCalled();
+  });
+});
+
+describe("Bug: email conflict on webhook upsert", () => {
+  beforeEach(() => {
+    mocks.withTransaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) => cb({}));
+    mocks.markProcessed.mockResolvedValue(true);
+    mocks.findByClerkId.mockResolvedValue(null);
+    mocks.findByUserId.mockResolvedValue([]);
+    mocks.insert.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => vi.clearAllMocks());
+
+  it("swallows ErrEmailConflict and does not throw", async () => {
+    mocks.upsertFromWebhook.mockRejectedValueOnce(mocks.ErrEmailConflict);
+
+    await expect(webhooksService.applyClerkEvent(makeEvent("user.updated", "user_1", "new@x.com"))).resolves.toBeUndefined();
+  });
+
+  it("logs warning with upsert.email_conflict and clerkUserId on ErrEmailConflict", async () => {
+    mocks.upsertFromWebhook.mockRejectedValueOnce(mocks.ErrEmailConflict);
+
+    await webhooksService.applyClerkEvent(makeEvent("user.updated", "user_1", "new@x.com"));
+
+    expect(mocks.logWarn).toHaveBeenCalledWith(
+      "upsert.email_conflict",
+      expect.objectContaining({ clerkUserId: "user_1" }),
+    );
+  });
+
+  it("re-throws non-email-conflict errors (e.g. ErrDatabaseUnavailable)", async () => {
+    mocks.upsertFromWebhook.mockRejectedValueOnce(mocks.ErrDatabaseUnavailable);
+
+    await expect(webhooksService.applyClerkEvent(makeEvent("user.updated", "user_1", "new@x.com"))).rejects.toBe(mocks.ErrDatabaseUnavailable);
   });
 });
