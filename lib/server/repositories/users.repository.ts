@@ -37,6 +37,22 @@ export const usersRepository = {
     return rows[0] ?? null;
   },
 
+  async findByEmail(email: string): Promise<UserRow | null> {
+    const rows = await (await getPool()).query<UserRow>(
+      `SELECT * FROM users WHERE email = $1 ORDER BY created_at`,
+      [email],
+    );
+    return rows[0] ?? null;
+  },
+
+  async clearEmail(tx: TransactionClient | null, id: string): Promise<void> {
+    await query(
+      tx,
+      `UPDATE users SET email = NULL, updated_at = now() WHERE id = $1`,
+      [id],
+    );
+  },
+
   async upsertFromWebhook(tx: TransactionClient | null, clerkUserId: string, email: string | null): Promise<UserRow> {
     try {
       const rows = await query<UserRow>(

@@ -44,9 +44,37 @@ export const webhooksService = {
       } catch (err) {
         if (err === ErrEmailConflict || (err instanceof DomainError && err.code === "email_conflict")) {
           log.warn("upsert.email_conflict", { clerkUserId: event.clerkUserId, email: event.email });
-          return;
+
+          if (event.email) {
+            const conflictingUser = await usersRepository.findByEmail(event.email);
+            if (conflictingUser && conflictingUser.clerk_user_id !== event.clerkUserId) {
+              if (conflictingUser.status === "deleted") {
+                log.info("upsert.email_reconcile_deleted", {
+                  clerkUserId: event.clerkUserId,
+                  conflictingClerkId: conflictingUser.clerk_user_id,
+                  conflictingId: conflictingUser.id,
+                });
+                await usersRepository.clearEmail(tx, conflictingUser.id);
+                user = await usersRepository.upsertFromWebhook(tx, event.clerkUserId, event.email);
+              } else {
+                log.error("upsert.email_conflict_active", {
+                  clerkUserId: event.clerkUserId,
+                  conflictingClerkId: conflictingUser.clerk_user_id,
+                  conflictingId: conflictingUser.id,
+                  conflictingStatus: conflictingUser.status,
+                  email: event.email,
+                });
+                return;
+              }
+            } else {
+              return;
+            }
+          } else {
+            return;
+          }
+        } else {
+          throw err;
         }
-        throw err;
       }
 
       if (event.eventType === "user.created" || event.eventType === "user.updated") {

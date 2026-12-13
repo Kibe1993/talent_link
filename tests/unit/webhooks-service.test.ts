@@ -25,8 +25,10 @@ vi.mock("@/lib/server/repositories/webhook-events.repository", () => ({
 vi.mock("@/lib/server/repositories/users.repository", () => ({
   usersRepository: {
     findByClerkId: mocks.findByClerkId,
+    findByEmail: vi.fn().mockResolvedValue(null),
     upsertFromWebhook: mocks.upsertFromWebhook,
     markDeleted: mocks.markDeleted,
+    clearEmail: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
