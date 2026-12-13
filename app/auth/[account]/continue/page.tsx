@@ -28,7 +28,15 @@ export default async function AuthContinuePage({ params }: { params: Promise<{ a
     }
     redirect(`/auth/${account}`);
   }
-  await marketplace.setRole(viewer.id, account);
+  if (viewer.role && viewer.role !== account) {
+    if (viewer.memberships.includes(viewer.role)) {
+      redirect(dashboardPath(viewer.role));
+    }
+    redirect(`/auth/${viewer.role}/continue`);
+  }
+  if (!viewer.role) {
+    await marketplace.setRole(viewer.id, account);
+  }
   if (clerkConfigured) {
     try {
       const { auth } = await import("@clerk/nextjs/server");

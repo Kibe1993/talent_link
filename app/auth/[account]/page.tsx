@@ -21,7 +21,15 @@ export default async function AuthAccountPage({ params }: { params: Promise<{ ac
       await marketplace.resolveAccount(viewer.id, account);
       redirect(dashboardPath(account));
     }
-    await marketplace.setRole(viewer.id, account);
+    if (viewer.role && viewer.role !== account) {
+      if (viewer.memberships.includes(viewer.role)) {
+        redirect(dashboardPath(viewer.role));
+      }
+      redirect(`/auth/${viewer.role}/continue`);
+    }
+    if (!viewer.role) {
+      await marketplace.setRole(viewer.id, account);
+    }
     redirect(`/auth/${account}/continue`);
   }
 
