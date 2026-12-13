@@ -87,7 +87,9 @@ export const usersRepository = {
   async updateStatus(tx: TransactionClient | null, id: string, status: string): Promise<UserRow> {
     const rows = await query<UserRow>(
       tx,
-      `UPDATE users SET status = $2, updated_at = now() WHERE id = $1
+      `UPDATE users SET status = $2,
+          email = CASE WHEN $2 = 'deleted' THEN NULL ELSE users.email END,
+          updated_at = now() WHERE id = $1
        RETURNING id, clerk_user_id, email, status, created_at, updated_at`,
       [id, status],
     );
@@ -96,7 +98,7 @@ export const usersRepository = {
 
   async markDeleted(clerkUserId: string): Promise<void> {
     await (await getPool()).query(
-      `UPDATE users SET status = 'deleted', updated_at = now()
+      `UPDATE users SET status = 'deleted', email = NULL, updated_at = now()
        WHERE clerk_user_id = $1 AND status <> 'deleted'`,
       [clerkUserId],
     );
