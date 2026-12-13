@@ -354,18 +354,80 @@ export async function deleteAccount(): Promise<ActionState> {
       log.warn("delete.clerk_auth_failed", { err: String(err) });
     }
   }
-  try {
-    await marketplace.deleteUser(viewer.id);
-  } catch (err) {
-    log.warn("delete.file_store_failed", { userId: viewer.id, err: String(err) });
-  }
-  try {
-    if (clerkUserId) {
-      await usersRepository.markDeleted(clerkUserId);
+
+  let internalUserId: string | null = null;
+  if (clerkUserId) {
+    try {
+      const userRow = await usersRepository.findByClerkId(clerkUserId);
+      if (userRow) {
+        internalUserId = userRow.id;
+      }
+    } catch (err) {
+      log.warn("delete.resolve_user_failed", { clerkUserId, err: String(err) });
     }
-  } catch (err) {
-    log.warn("delete.supabase_failed", { clerkUserId, err: String(err) });
   }
+
+  const cloudinaryAssets: { publicId: string; resourceType: "image" | "video" }[] = [];
+  if (internalUserId) {
+    try {
+      const candidateProfile = await candidateProfilesRepository.findByUserId(internalUserId);
+      if (candidateProfile) {
+        const [documents, videos] = await Promise.all([
+          candidateProfilesRepository.listDocuments(candidateProfile.id),
+          candidateProfilesRepository.listVideos(candidateProfile.id),
+        ]);
+        for (const doc of documents) {
+          if (doc.cloudinary_public_id) {
+            cloudinaryAssets.push({ publicId: doc.cloudinary_public_id, resourceType: "image" });
+          }
+        }
+        for (const video of videos) {
+          if (video.cloudinary_public_id) {
+            cloudinaryAssets.push({ publicId: video.cloudinary_public_id, resourceType: "video" });
+          }
+        }
+      }
+      const employerProfile = await employerProfilesRepository.findByUserId(internalUserId);
+      if (employerProfile?.logo_cloudinary_public_id) {
+        cloudinaryAssets.push({ publicId: employerProfile.logo_cloudinary_public_id, resourceType: "image" });
+      }
+    } catch (err) {
+      log.warn("delete.gather_cloudinary_failed", { internalUserId, err: String(err) });
+    }
+  }
+
+  if (internalUserId) {
+    try {
+      const { withTransaction } = await import("@/lib/server/db");
+      const userId = internalUserId;
+      await withTransaction(async (tx) => {
+        await userRolesRepository.deleteAllForUser(tx, userId);
+        await candidateProfilesRepository.softDeleteByUserId(tx, userId);
+        await employerProfilesRepository.softDeleteByUserId(tx, userId);
+        await usersRepository.updateStatus(tx, userId, "deleted");
+      });
+    } catch (err) {
+      log.warn("delete.supabase_failed", { internalUserId, err: String(err) });
+    }
+  } else if (clerkUserId) {
+    try {
+      await usersRepository.markDeleted(clerkUserId);
+    } catch (err) {
+      log.warn("delete.supabase_failed", { clerkUserId, err: String(err) });
+    }
+  }
+
+  if (cloudinaryAssets.length > 0) {
+    try {
+      const { deleteCloudinaryAsset } = await import("@/lib/server/cloudinary/cloudinary-upload");
+      await Promise.all(
+        cloudinaryAssets.map((asset) => deleteCloudinaryAsset(asset.publicId, asset.resourceType)),
+      );
+    } catch (err) {
+      log.warn("delete.cloudinary_cleanup_failed", { count: cloudinaryAssets.length, err: String(err) });
+    }
+  }
+
   try {
     if (clerkUserId) {
       const client = getClerkBackend();
@@ -374,6 +436,13 @@ export async function deleteAccount(): Promise<ActionState> {
   } catch (err) {
     log.warn("delete.clerk_failed", { clerkUserId, err: String(err) });
   }
+
+  try {
+    await marketplace.deleteUser(viewer.id);
+  } catch (err) {
+    log.warn("delete.file_store_failed", { userId: viewer.id, err: String(err) });
+  }
+
   await clearSession();
   redirect("/?account_deleted=1");
 }
