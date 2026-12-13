@@ -28,13 +28,10 @@ export default async function AuthContinuePage({ params }: { params: Promise<{ a
     }
     redirect(`/auth/${account}`);
   }
-  if (viewer.role && viewer.role !== account) {
-    if (viewer.memberships.includes(viewer.role)) {
-      redirect(dashboardPath(viewer.role));
-    }
-    redirect(`/auth/${viewer.role}/continue`);
+  if (viewer.role && viewer.role !== account && viewer.memberships.includes(viewer.role)) {
+    redirect(dashboardPath(viewer.role));
   }
-  if (!viewer.role) {
+  if (viewer.role !== account) {
     await marketplace.setRole(viewer.id, account);
   }
   if (clerkConfigured) {

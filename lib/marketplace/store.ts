@@ -269,9 +269,6 @@ export function openMarketplace(root: string) {
         }
         let user = db.users.find((item) => item.clerkId === input.clerkId);
         if (!user) {
-          user = db.users.find((item) => item.email === email);
-        }
-        if (!user) {
           user = {
             id: randomUUID(),
             email,
@@ -286,8 +283,7 @@ export function openMarketplace(root: string) {
           };
           db.users.push(user);
           await persist(root, db);
-        } else if (user.clerkId !== input.clerkId || user.email !== email) {
-          user.clerkId = input.clerkId;
+        } else if (user.email !== email) {
           user.email = email;
           await persist(root, db);
         }

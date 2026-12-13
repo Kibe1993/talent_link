@@ -178,8 +178,8 @@ describe("account memberships", () => {
       return;
     }
     const synced = await market.syncClerk({ clerkId: "user_clerk", email: "asha@example.co.ke", name: "Asha Njeri" });
-    expect(synced?.memberships).toEqual(["candidate"]);
-    expect(synced?.role).toBe("candidate");
+    expect(synced?.memberships).toEqual([]);
+    expect(synced?.role).toBeNull();
     const fresh = await market.syncClerk({ clerkId: "user_new", email: "new@example.co.ke", name: "New Person" });
     expect(fresh?.memberships).toEqual([]);
     expect(fresh?.role).toBeNull();
