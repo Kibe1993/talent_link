@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Search } from "lucide-react";
 import shell from "@/components/shell.module.css";
-import { DashboardShell, type DashboardNavItem } from "@/components/shared/DashboardShell";
+import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
+import { EMPLOYER_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 import styles from "./page.module.css";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { one } from "@/lib/marketplace/params";
@@ -15,18 +16,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 
 export const dynamic = "force-dynamic";
 
-const NAV_ITEMS: DashboardNavItem[] = [
-  { href: "/employer/dashboard", label: "Dashboard", icon: "layout-dashboard" },
-  { href: "/employer/search", label: "Search Talent", icon: "search" },
-  { href: "/employer/saved", label: "Saved Candidates", icon: "bookmark" },
-  { href: "/employer/unlocked", label: "Unlocked Contacts", icon: "key-round" },
-  { href: "/jobs", label: "Job Listings", icon: "briefcase" },
-  { href: "/employer/payments", label: "Payments and Access", icon: "credit-card" },
-  { href: "/employer/profile", label: "Company Profile", icon: "building-2" },
-  { href: "/employer/notifications", label: "Notifications", icon: "bell" },
-  { href: "/account", label: "Settings", icon: "settings" },
-  { href: "/account", label: "Logout", icon: "log-out", pinned: true },
-];
 
 export default async function EmployerSearchPage({
   searchParams,
@@ -59,8 +48,9 @@ export default async function EmployerSearchPage({
     await recordSearchEvent(filterValues.q, { category, field, qualification, county, availability }, people.length);
   }
 
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer" };
   return (
-    <DashboardShell items={NAV_ITEMS} name={viewer!.name}>
+    <DashboardLayout nav={EMPLOYER_NAV_GROUPS} user={dashboardUser}>
       <div className={styles.layout}>
         <FilterSidebar values={filterValues} action="/employer/search" />
         <div className={styles.main}>
@@ -114,6 +104,6 @@ export default async function EmployerSearchPage({
         )}
         </div>
       </div>
-    </DashboardShell>
+    </DashboardLayout>
   );
 }

@@ -5,27 +5,14 @@ import { ArrowLeft } from "lucide-react";
 import styles from "./page.module.css";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { getOptionalViewer } from "@/lib/marketplace/queries";
-import { DashboardShell, type DashboardNavItem } from "@/components/shared/DashboardShell";
+import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
+import { EMPLOYER_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 import { Card } from "@/components/ui/card";
 
 import type { MessageJson } from "@/lib/marketplace/api-client";
 
 export const dynamic = "force-dynamic";
 
-const SIDEBAR_ITEMS: DashboardNavItem[] = [
-  { href: "/employer/dashboard", label: "Overview", icon: "layout-dashboard" },
-  { href: "/employer/dashboard/analytics", label: "Analytics", icon: "bar-chart-3" },
-  { href: "/employer/search", label: "Search Talent", icon: "search" },
-  { href: "/employer/saved", label: "Saved Candidates", icon: "bookmark" },
-  { href: "/employer/unlocked", label: "Unlocked Contacts", icon: "key-round" },
-  { href: "/employer/messages", label: "Messages", icon: "mail" },
-  { href: "/jobs", label: "Job Listings", icon: "briefcase" },
-  { href: "/employer/payments", label: "Payments and Access", icon: "credit-card" },
-  { href: "/employer/profile", label: "Company Profile", icon: "building-2" },
-  { href: "/employer/notifications", label: "Notifications", icon: "bell" },
-  { href: "/account", label: "Settings", icon: "settings" },
-  { href: "/account", label: "Logout", icon: "log-out", pinned: true },
-];
 
 async function fetchMessage(id: string): Promise<MessageJson | null> {
 
@@ -56,8 +43,9 @@ export default async function EmployerMessageThreadPage({
     notFound();
   }
 
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer" };
   return (
-    <DashboardShell items={SIDEBAR_ITEMS} name={viewer!.name}>
+    <DashboardLayout nav={EMPLOYER_NAV_GROUPS} user={dashboardUser}>
       <div className={styles.main}>
         <Link href="/employer/messages" className={styles.backLink}>
           <ArrowLeft size={16} aria-hidden="true" />
@@ -77,6 +65,6 @@ export default async function EmployerMessageThreadPage({
           </div>
         </Card>
       </div>
-    </DashboardShell>
+    </DashboardLayout>
   );
 }

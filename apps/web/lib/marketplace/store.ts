@@ -435,54 +435,24 @@ export function openMarketplace(root: string) {
         if (invalid) {
           return { ok: false as const, code: invalid };
         }
-        let photo: { bytes: Buffer; ext: string } | null = null;
         if (input.photo) {
           const inspected = inspectUpload(input.photo.bytes, input.photo.mime, "photo");
           if (!inspected.ok) {
             return { ok: false as const, code: "photo" as const };
           }
-          photo = { bytes: input.photo.bytes, ext: inspected.ext };
         }
-        let resume: { bytes: Buffer; filename: string } | null = null;
         if (input.resume) {
           const inspected = inspectUpload(input.resume.bytes, input.resume.mime, "resume");
           if (!inspected.ok) {
             return { ok: false as const, code: "resume" as const };
           }
-          resume = { bytes: input.resume.bytes, filename: input.resume.filename };
         }
 
         const current = db.profiles.find((item) => item.userId === user.id);
         const id = current?.id ?? randomUUID();
-        const uploads = path.join(root, "uploads");
-        await mkdir(uploads, { recursive: true });
-
-        let photoFile = current?.photoFile ?? null;
-        if (photo) {
-          if (photoFile) {
-            await rm(path.join(uploads, photoFile), { force: true });
-          }
-          photoFile = `${id}-photo.${photo.ext}`;
-          await writeFile(path.join(uploads, photoFile), photo.bytes);
-        } else if (input.removePhoto && photoFile) {
-          await rm(path.join(uploads, photoFile), { force: true });
-          photoFile = null;
-        }
-
-        let resumeFile = current?.resumeFile ?? null;
-        let resumeName = current?.resumeName ?? null;
-        if (resume) {
-          if (resumeFile) {
-            await rm(path.join(uploads, resumeFile), { force: true });
-          }
-          resumeFile = `${id}-resume.pdf`;
-          resumeName = path.basename(resume.filename).replace(/[^\w.\- ]/g, "") || "resume.pdf";
-          await writeFile(path.join(uploads, resumeFile), resume.bytes);
-        } else if (input.removeResume && resumeFile) {
-          await rm(path.join(uploads, resumeFile), { force: true });
-          resumeFile = null;
-          resumeName = null;
-        }
+        const photoFile = null;
+        const resumeFile = null;
+        const resumeName = null;
 
         const next: Profile = {
           id,
@@ -777,19 +747,12 @@ export function openMarketplace(root: string) {
           return { ok: false as const, code: "invalid" as const };
         }
         const current = db.employerProfiles.find((item) => item.userId === user.id);
-        let logoFile = current?.details?.logoFile ?? null;
+        const logoFile = null;
         if (input.logo) {
           const inspected = inspectUpload(input.logo.bytes, input.logo.mime, "photo");
           if (!inspected.ok) {
             return { ok: false as const, code: "photo" as const };
           }
-          const uploads = path.join(root, "uploads");
-          await mkdir(uploads, { recursive: true });
-          if (logoFile) {
-            await rm(path.join(uploads, logoFile), { force: true });
-          }
-          logoFile = `${user.id}-logo.${inspected.ext}`;
-          await writeFile(path.join(uploads, logoFile), input.logo.bytes);
         }
         const details = input.details ?? current?.details ?? null;
         if (details && logoFile !== (current?.details?.logoFile ?? null)) {
@@ -888,47 +851,25 @@ export function openMarketplace(root: string) {
         if (essentialsError) {
           return { ok: false as const, code: "required" as const };
         }
-        let photo: { bytes: Buffer; ext: string } | null = null;
         if (input.photo) {
           const inspected = inspectUpload(input.photo.bytes, input.photo.mime, "photo");
           if (!inspected.ok) {
             return { ok: false as const, code: "photo" as const };
           }
-          photo = { bytes: input.photo.bytes, ext: inspected.ext };
         }
-        let resume: { bytes: Buffer; filename: string } | null = null;
         if (input.resume) {
           const inspected = inspectUpload(input.resume.bytes, input.resume.mime, "resume");
           if (!inspected.ok) {
             return { ok: false as const, code: "resume" as const };
           }
-          resume = { bytes: input.resume.bytes, filename: input.resume.filename };
         }
 
         const current = db.profiles.find((item) => item.userId === userId);
         const id = current?.id ?? randomUUID();
-        const uploads = path.join(path.join(root, "uploads"));
-        await mkdir(uploads, { recursive: true });
 
-        let photoFile = current?.photoFile ?? null;
-        if (photo) {
-          if (photoFile) {
-            await rm(path.join(uploads, photoFile), { force: true });
-          }
-          photoFile = `${id}-photo.${photo.ext}`;
-          await writeFile(path.join(uploads, photoFile), photo.bytes);
-        }
-
-        let resumeFile = current?.resumeFile ?? null;
-        let resumeName = current?.resumeName ?? null;
-        if (resume) {
-          if (resumeFile) {
-            await rm(path.join(uploads, resumeFile), { force: true });
-          }
-          resumeFile = `${id}-resume.pdf`;
-          resumeName = path.basename(resume.filename).replace(/[^\w.\- ]/g, "") || "resume.pdf";
-          await writeFile(path.join(uploads, resumeFile), resume.bytes);
-        }
+        const photoFile = null;
+        const resumeFile = null;
+        const resumeName = null;
 
         const now = new Date().toISOString();
         const next: Profile = {
@@ -990,25 +931,14 @@ export function openMarketplace(root: string) {
         if (organization.length < 2 || organization.length > 120 || about.length > 1000 || !counties.includes(input.county)) {
           return { ok: false as const, code: "invalid" as const };
         }
-        let logo: { bytes: Buffer; ext: string } | null = null;
         if (input.logo) {
           const inspected = inspectUpload(input.logo.bytes, input.logo.mime, "photo");
           if (!inspected.ok) {
             return { ok: false as const, code: "photo" as const };
           }
-          logo = { bytes: input.logo.bytes, ext: inspected.ext };
         }
         const current = db.employerProfiles.find((item) => item.userId === userId);
-        const uploads = path.join(root, "uploads");
-        await mkdir(uploads, { recursive: true });
-        let logoFile = current?.details?.logoFile ?? null;
-        if (logo) {
-          if (logoFile) {
-            await rm(path.join(uploads, logoFile), { force: true });
-          }
-          logoFile = `${userId}-logo.${logo.ext}`;
-          await writeFile(path.join(uploads, logoFile), logo.bytes);
-        }
+        const logoFile = null;
         const details: EmployerDetails = { ...input.details, logoFile };
         if (current) {
           current.organization = organization;

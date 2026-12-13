@@ -20,7 +20,8 @@ import { candidateProfilesRepository } from "@/lib/server/repositories/candidate
 import { usersRepository } from "@/lib/server/repositories/users.repository";
 import { userRolesRepository } from "@/lib/server/repositories/user-roles.repository";
 import { verificationsRepository } from "@/lib/server/repositories/verifications.repository";
-import { uploadCandidateDocument, validateFile } from "@/lib/server/uploads";
+import { validateFile } from "@/lib/server/uploads";
+import { uploadMedia } from "@/lib/server/media/media-upload.service";
 import { uploadFile } from "@/lib/server/storage";
 import { applicationsService } from "@/lib/server/services/applications.service";
 import { applicationStructuredDataSchema, type ApplicationStructuredData } from "@/lib/server/validations/application.schema";
@@ -64,7 +65,7 @@ async function syncUserToSupabase(role: "candidate" | "employer"): Promise<Supab
   }
 }
 
-type PersistResult = { ok: true } | { ok: false; error: string };
+type PersistResult = { ok: true; profileId?: string } | { ok: false; error: string };
 
 async function persistCandidateToSupabase(
   userId: string,
@@ -121,7 +122,7 @@ async function persistCandidateToSupabase(
         });
       }
     }
-    return { ok: true };
+    return { ok: true, profileId: profileRow?.id };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     log.error("supabase.candidate.upsert_failed", {
@@ -188,7 +189,7 @@ async function persistEmployerToSupabase(
         log.warn("clerk.verification.metadata.sync_failed", { role: "employer", err: String(err) });
       }
     }
-    return { ok: true };
+    return { ok: true, profileId: profileRow.id };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     log.error("supabase.employer.upsert_failed", {
@@ -436,23 +437,29 @@ export async function saveProfile(_prev: ActionState, formData: FormData): Promi
     return { error: persisted.error };
   }
   if (input.photo) {
-    try {
-      await uploadCandidateDocument(viewer.id, "photo", input.photo.bytes, input.photo.mime, photoFile?.name);
-    } catch (err) {
-      log.warn("supabase.photo.upload_failed", {
-        userId: viewer.id,
-        err: err instanceof Error ? err.message : String(err),
-      });
+    const photoResult = await uploadMedia({
+      userId: viewer.id,
+      profileId: persisted.profileId ?? "",
+      kind: "photo",
+      bytes: input.photo.bytes,
+      mime: input.photo.mime,
+      filename: photoFile?.name,
+    });
+    if (!photoResult.ok) {
+      return { error: "Profile saved, but photo upload failed. Please re-upload." };
     }
   }
   if (input.resume) {
-    try {
-      await uploadCandidateDocument(viewer.id, "resume", input.resume.bytes, input.resume.mime, input.resume.filename);
-    } catch (err) {
-      log.warn("supabase.resume.upload_failed", {
-        userId: viewer.id,
-        err: err instanceof Error ? err.message : String(err),
-      });
+    const resumeResult = await uploadMedia({
+      userId: viewer.id,
+      profileId: persisted.profileId ?? "",
+      kind: "resume",
+      bytes: input.resume.bytes,
+      mime: input.resume.mime,
+      filename: input.resume.filename,
+    });
+    if (!resumeResult.ok) {
+      return { error: "Profile saved, but resume upload failed. Please re-upload." };
     }
   }
   redirect(`/talent/${saved.id}?saved=1`);
@@ -799,35 +806,29 @@ export async function completeCandidateOnboarding(_prev: ActionState, formData: 
     return { error: persisted.error };
   }
   if (photoFile) {
-    try {
-      await uploadCandidateDocument(
-        viewer.id,
-        "photo",
-        Buffer.from(await photoFile.arrayBuffer()),
-        photoFile.type,
-        photoFile.name,
-      );
-    } catch (err) {
-      log.warn("supabase.photo.upload_failed", {
-        userId: viewer.id,
-        err: err instanceof Error ? err.message : String(err),
-      });
+    const photoResult = await uploadMedia({
+      userId: viewer.id,
+      profileId: persisted.profileId ?? "",
+      kind: "photo",
+      bytes: Buffer.from(await photoFile.arrayBuffer()),
+      mime: photoFile.type,
+      filename: photoFile.name,
+    });
+    if (!photoResult.ok) {
+      return { error: "Profile saved, but photo upload failed. Please re-upload." };
     }
   }
   if (resumeFile) {
-    try {
-      await uploadCandidateDocument(
-        viewer.id,
-        "resume",
-        Buffer.from(await resumeFile.arrayBuffer()),
-        resumeFile.type,
-        resumeFile.name,
-      );
-    } catch (err) {
-      log.warn("supabase.resume.upload_failed", {
-        userId: viewer.id,
-        err: err instanceof Error ? err.message : String(err),
-      });
+    const resumeResult = await uploadMedia({
+      userId: viewer.id,
+      profileId: persisted.profileId ?? "",
+      kind: "resume",
+      bytes: Buffer.from(await resumeFile.arrayBuffer()),
+      mime: resumeFile.type,
+      filename: resumeFile.name,
+    });
+    if (!resumeResult.ok) {
+      return { error: "Profile saved, but resume upload failed. Please re-upload." };
     }
   }
   if (clerkConfigured) {
@@ -919,6 +920,19 @@ export async function completeEmployerOnboarding(_prev: ActionState, formData: F
   );
   if (!persisted.ok) {
     return { error: persisted.error };
+  }
+  if (logoFile) {
+    const logoResult = await uploadMedia({
+      userId: viewer.id,
+      profileId: persisted.profileId ?? "",
+      kind: "logo",
+      bytes: Buffer.from(await logoFile.arrayBuffer()),
+      mime: logoFile.type,
+      filename: logoFile.name,
+    });
+    if (!logoResult.ok) {
+      return { error: "Logo upload failed. Please try again." };
+    }
   }
   if (clerkConfigured) {
     try {

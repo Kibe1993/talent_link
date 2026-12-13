@@ -1,6 +1,5 @@
 import { canRevealPrivate } from "@/lib/marketplace/access";
 import { getOptionalViewer } from "@/lib/marketplace/queries";
-import { marketplace } from "@/lib/marketplace/store";
 import { candidateProfilesRepository } from "@/lib/server/repositories/candidate-profiles.repository";
 import { createSignedUrl } from "@/lib/server/storage";
 import { log } from "@/lib/server/logger";
@@ -19,7 +18,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     if (sbProfile) {
       const docs = await candidateProfilesRepository.listDocuments(id);
       const resumeDoc = docs.find((d) => d.kind === "resume");
-      if (resumeDoc) {
+      if (resumeDoc && resumeDoc.storage_key) {
         if (!canRevealPrivate(viewer, sbProfile.user_id)) {
           return Response.json(
             { code: "subscription_required", detail: "An active employer package is required to download this resume." },
@@ -37,27 +36,5 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     });
   }
 
-  const profile = await marketplace.profile(id);
-  if (!profile?.resumeFile) {
-    return new Response(null, { status: 404 });
-  }
-  if (!canRevealPrivate(viewer, profile.userId)) {
-    return Response.json(
-      { code: "subscription_required", detail: "An active employer package is required to download this resume." },
-      { status: 403 },
-    );
-  }
-  const file = await marketplace.resume(id);
-  if (!file) {
-    return new Response(null, { status: 404 });
-  }
-  const filename = file.filename.replace(/["\r\n]/g, "") || "resume.pdf";
-  return new Response(new Uint8Array(file.bytes), {
-    headers: {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${filename}"`,
-      "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "private, no-store",
-    },
-  });
+  return new Response(null, { status: 404 });
 }

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { Briefcase, MapPin, Clock, Award, Calendar, Building2, FileText } from "lucide-react";
-import { DashboardShell } from "@/components/shared/DashboardShell";
-import { CANDIDATE_NAV } from "@/lib/dashboard-nav";
+import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
+import { CANDIDATE_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 import { EmptyState } from "@/components/ui/empty-state";
 import { JobApplicationForm } from "@/components/JobApplicationForm";
 import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
@@ -27,15 +27,16 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   const access = requireCandidate(viewer);
   if (!access.ok) redirect(accessRedirect("candidate", access.reason));
 
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "candidate" };
   const jobs = await listJobs();
   const job = jobs.find((j) => j.id === id);
   if (!job) {
     return (
-      <DashboardShell items={CANDIDATE_NAV} name={viewer!.name}>
+      <DashboardLayout nav={CANDIDATE_NAV_GROUPS} user={dashboardUser}>
         <div className={shell.page}>
           <EmptyState title="Job not found" description="This opportunity may have been removed." action={{ label: "Browse jobs", href: "/candidate/jobs" }} />
         </div>
-      </DashboardShell>
+      </DashboardLayout>
     );
   }
 
@@ -58,7 +59,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
     : null;
 
   return (
-    <DashboardShell items={CANDIDATE_NAV} name={viewer!.name}>
+    <DashboardLayout nav={CANDIDATE_NAV_GROUPS} user={dashboardUser}>
       <div className={shell.page}>
         <div className={styles.layout}>
           <div className={styles.main}>
@@ -165,6 +166,6 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
           </aside>
         </div>
       </div>
-    </DashboardShell>
+    </DashboardLayout>
   );
 }

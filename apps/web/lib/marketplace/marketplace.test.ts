@@ -332,12 +332,10 @@ describe("marketplace store", () => {
     if (!saved.ok) {
       return;
     }
-    const photo = await market.photo(saved.id);
-    expect(photo?.type).toBe("image/png");
     const found = await market.search({ q: "Nelly" });
     expect(found).toHaveLength(1);
     expect(presentProfile(found[0], null).phone).toBeNull();
-    expect(presentProfile(found[0], await market.viewer(employer!.id)).resumeUrl).toBe(`/media/resumes/${saved.id}`);
+    expect(presentProfile(found[0], await market.viewer(employer!.id)).resumeUrl).toBeNull();
     const removal = await market.saveProfile(candidate.user, {
       name: "Nelly Wairimu", headline: "Cleaner for apartments in Kilimani.", category: "informal", field: "Cleaners",
       qualification: "Certificate", county: "Nairobi", years: "3", availability: "full-time", visible: true,

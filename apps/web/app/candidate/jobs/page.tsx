@@ -2,8 +2,8 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import shell from "@/components/shell.module.css";
-import { DashboardShell } from "@/components/shared/DashboardShell";
-import { CANDIDATE_NAV } from "@/lib/dashboard-nav";
+import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
+import { CANDIDATE_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 import { EmptyState } from "@/components/ui/empty-state";
 import { JobCard } from "@/components/ui/job-card";
 import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
@@ -56,8 +56,9 @@ export default async function CandidateJobsPage({
 
   const hasFilters = Boolean(q || categoryFilter || countyFilter || typeFilter);
 
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "candidate" };
   return (
-    <DashboardShell items={CANDIDATE_NAV} name={viewer!.name}>
+    <DashboardLayout nav={CANDIDATE_NAV_GROUPS} user={dashboardUser}>
       <div className={shell.page}>
         <h1 className={shell.title}>Browse jobs</h1>
         <p className={shell.lead}>Find opportunities that match your skills and experience.</p>
@@ -113,6 +114,6 @@ export default async function CandidateJobsPage({
           </div>
         )}
       </div>
-    </DashboardShell>
+    </DashboardLayout>
   );
 }

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import shell from "@/components/shell.module.css";
-import { DashboardShell } from "@/components/shared/DashboardShell";
-import { EMPLOYER_NAV } from "@/lib/dashboard-nav";
+import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
+import { EMPLOYER_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 import { PackageCard } from "@/components/ui/package-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
@@ -25,8 +25,9 @@ export default async function EmployerPricingPage() {
   const mpesaAvailable = providerMode("mpesa") !== "disabled";
   const paymentsAvailable = paypalAvailable || mpesaAvailable;
 
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer" };
   return (
-    <DashboardShell items={EMPLOYER_NAV} name={viewer!.name}>
+    <DashboardLayout nav={EMPLOYER_NAV_GROUPS} user={dashboardUser}>
       <div className={styles.page}>
         <h1 className={shell.title}>Access packages</h1>
         <p className={shell.lead}>
@@ -101,6 +102,6 @@ export default async function EmployerPricingPage() {
           );
         })}
       </div>
-    </DashboardShell>
+    </DashboardLayout>
   );
 }

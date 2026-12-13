@@ -3,8 +3,8 @@ import { EyeOff } from "lucide-react";
 import { CandidateComing } from "@/components/candidate-coming";
 import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
 import { getOptionalViewer } from "@/lib/marketplace/queries";
-import { DashboardShell } from "@/components/shared/DashboardShell";
-import { CANDIDATE_NAV } from "@/lib/dashboard-nav";
+import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
+import { CANDIDATE_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 
 export const dynamic = "force-dynamic";
 
@@ -15,13 +15,14 @@ export default async function CandidateVisibilityPage() {
     redirect(accessRedirect("candidate", access.reason));
   }
 
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "candidate" };
   return (
-    <DashboardShell items={CANDIDATE_NAV} name={viewer!.name}>
+    <DashboardLayout nav={CANDIDATE_NAV_GROUPS} user={dashboardUser}>
       <CandidateComing
         title="Profile Visibility"
         description="Control whether your profile appears in employer search results. Profiles not updated for three months are automatically hidden."
         icon={EyeOff}
       />
-    </DashboardShell>
+    </DashboardLayout>
   );
 }

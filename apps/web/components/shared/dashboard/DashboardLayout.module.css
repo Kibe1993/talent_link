@@ -1,0 +1,32 @@
+.shell {
+  min-height: 100vh;
+  color: var(--color-text-body, #3c4a43);
+  background: var(--color-background, #fbf4e9);
+}
+
+.mainColumn {
+  min-height: 100vh;
+  margin-left: 15rem;
+}
+
+.content {
+  width: min(100%, 72.5rem);
+  margin: 0 auto;
+  padding: 2rem;
+}
+
+@media (max-width: 63.999rem) {
+  .mainColumn {
+    margin-left: 0;
+  }
+
+  .content {
+    padding: 1.5rem;
+  }
+}
+
+@media (max-width: 47.999rem) {
+  .content {
+    padding: 1rem;
+  }
+}

@@ -5,10 +5,10 @@ import shell from "@/components/shell.module.css";
 import styles from "./page.module.css";
 import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
 import { getOptionalViewer } from "@/lib/marketplace/queries";
-import { DashboardShell } from "@/components/shared/DashboardShell";
+import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { CANDIDATE_NAV } from "@/lib/dashboard-nav";
+import { CANDIDATE_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 
 import type { MessageJson } from "@/lib/marketplace/api-client";
 
@@ -35,8 +35,9 @@ export default async function CandidateMessagesPage() {
 
   const messages = await fetchMessages();
 
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "candidate" };
   return (
-    <DashboardShell items={CANDIDATE_NAV} name={viewer!.name}>
+    <DashboardLayout nav={CANDIDATE_NAV_GROUPS} user={dashboardUser}>
       <div className={styles.main}>
         <div className={styles.header}>
           <h1 className={shell.title}>Messages</h1>
@@ -80,6 +81,6 @@ export default async function CandidateMessagesPage() {
           </Link>
         </div>
       </div>
-    </DashboardShell>
+    </DashboardLayout>
   );
 }

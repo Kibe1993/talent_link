@@ -9,8 +9,8 @@ import { VerificationBadge } from "@/components/ui/verification-badge";
 import { PremiumChip } from "@/components/ui/premium-chip";
 import { Card } from "@/components/ui/card";
 import type { VerificationStatus, PremiumCategory } from "@/lib/marketplace/types";
-import { DashboardShell } from "@/components/shared/DashboardShell";
-import { CANDIDATE_NAV } from "@/lib/dashboard-nav";
+import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
+import { CANDIDATE_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 
 export const dynamic = "force-dynamic";
 
@@ -64,8 +64,9 @@ export default async function CandidateVerificationPage() {
   const verificationStatus: VerificationStatus = profile?.verificationStatus ?? "unverified";
   const premiumCategory: PremiumCategory = profile?.premiumCategory ?? "none";
 
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "candidate" };
   return (
-    <DashboardShell items={CANDIDATE_NAV} name={viewer!.name}>
+    <DashboardLayout nav={CANDIDATE_NAV_GROUPS} user={dashboardUser}>
       <div className={shell.page}>
       <Link href="/candidate/dashboard" className={styles.backLink}>
         <ArrowLeft size={16} aria-hidden="true" />
@@ -187,6 +188,6 @@ export default async function CandidateVerificationPage() {
         </Card>
       </section>
       </div>
-    </DashboardShell>
+    </DashboardLayout>
   );
 }

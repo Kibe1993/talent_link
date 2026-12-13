@@ -219,16 +219,9 @@ describe("uploadCandidateDocument — contract", () => {
     expect(createCall.acl).toBe("private");
   });
 
-  it("passes correct ACL for photo (public-read)", async () => {
-    mocks.findByUserId.mockResolvedValue({ id: "profile-1", user_id: "user-1" });
-    mocks.uploadFile.mockResolvedValue({ storageKey: "profile-1/photo/test.jpg" });
-    mocks.createDocument.mockResolvedValue({ id: "doc-2" });
-
-    await uploadCandidateDocument("user-1", "photo", jpegBuffer(), "image/jpeg", "photo.jpg");
-
-    const createCall = mocks.createDocument.mock.calls[0][0];
-    expect(createCall.acl).toBe("public-read");
-    expect(createCall.kind).toBe("photo");
+  it("rejects photo kind with invalid_upload_kind", async () => {
+    await expect(uploadCandidateDocument("user-1", "photo", jpegBuffer(), "image/jpeg", "photo.jpg"))
+      .rejects.toMatchObject({ code: "invalid_upload_kind" });
   });
 
   it("passes correct ACL for national-id (admin-only)", async () => {
@@ -256,7 +249,7 @@ describe("uploadCandidateDocument — contract", () => {
 
   it("throws on oversize file", async () => {
     const huge = Buffer.alloc(10_000_000, 0x41);
-    await expect(uploadCandidateDocument("user-1", "photo", huge, "image/jpeg", "big.jpg"))
+    await expect(uploadCandidateDocument("user-1", "resume", huge, "application/pdf", "big.pdf"))
       .rejects.toMatchObject({ code: "file_too_large" });
   });
 

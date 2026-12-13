@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
 import { getOptionalViewer } from "@/lib/marketplace/queries";
-import { DashboardShell } from "@/components/shared/DashboardShell";
-import { CANDIDATE_NAV } from "@/lib/dashboard-nav";
+import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
+import { CANDIDATE_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 import { NotificationsList } from "@/components/notifications/NotificationsList";
 import { notificationsService } from "@/lib/server/services/notifications.service";
 
@@ -20,8 +20,9 @@ export default async function CandidateNotificationsPage() {
     notificationsService.countUnread(viewer!.id),
   ]);
 
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "candidate" };
   return (
-    <DashboardShell items={CANDIDATE_NAV} name={viewer!.name}>
+    <DashboardLayout nav={CANDIDATE_NAV_GROUPS} user={dashboardUser}>
       <NotificationsList
         notifications={notifications}
         unreadCount={unreadCount}
@@ -29,6 +30,6 @@ export default async function CandidateNotificationsPage() {
         emptyActionHref="/candidate/jobs"
         emptyActionLabel="Browse jobs"
       />
-    </DashboardShell>
+    </DashboardLayout>
   );
 }

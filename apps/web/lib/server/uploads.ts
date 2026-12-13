@@ -100,6 +100,15 @@ export async function uploadCandidateDocument(
   mime: string,
   filename?: string,
 ): Promise<UploadDocumentResult> {
+  if (kind === "photo") {
+    throw new DomainError(
+      "invalid_upload_kind",
+      400,
+      "Photo uploads must use uploadMedia()",
+      "The photo kind is routed to Cloudinary via uploadMedia(), not uploadCandidateDocument().",
+    );
+  }
+
   const validation = validateFile(kind, bytes, mime, filename);
   if (!validation.ok) {
     throw new DomainError(
@@ -135,6 +144,8 @@ export async function uploadCandidateDocument(
       mimeType: mime,
       sizeBytes: bytes.length,
       acl: validation.acl,
+      cloudinaryPublicId: null,
+      cloudinaryUrl: null,
     });
 
     return { storageKey, documentId: doc.id };

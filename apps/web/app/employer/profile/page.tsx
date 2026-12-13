@@ -4,8 +4,8 @@ import shell from "@/components/shell.module.css";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
-import { DashboardShell } from "@/components/shared/DashboardShell";
-import { EMPLOYER_NAV } from "@/lib/dashboard-nav";
+import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
+import { EMPLOYER_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 
 export const dynamic = "force-dynamic";
 
@@ -16,8 +16,9 @@ export default async function EmployerProfilePage() {
     redirect(accessRedirect("employer", access.reason));
   }
   const profile = await marketplace.employerProfile(viewer!.id);
+  const dashboardUser: DashboardUser = { name: profile?.organization ?? viewer!.name, role: "employer" };
   return (
-    <DashboardShell items={EMPLOYER_NAV} name={profile?.organization ?? viewer!.name}>
+    <DashboardLayout nav={EMPLOYER_NAV_GROUPS} user={dashboardUser}>
       <div className={shell.page}>
         <EmployerProfileView
           organization={profile?.organization ?? ""}
@@ -27,6 +28,6 @@ export default async function EmployerProfilePage() {
           userId={viewer!.id}
         />
       </div>
-    </DashboardShell>
+    </DashboardLayout>
   );
 }

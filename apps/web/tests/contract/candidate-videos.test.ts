@@ -7,9 +7,8 @@ const mocks = vi.hoisted(() => ({
   withTransaction: vi.fn(),
   validateDatabaseUrl: vi.fn(),
   pingDatabase: vi.fn(),
-  uploadFile: vi.fn(),
-  createSignedUrl: vi.fn(),
-  buildStorageKey: vi.fn(),
+  uploadVideoAsset: vi.fn(),
+  resolveAssetUrl: vi.fn(),
 }));
 
 vi.mock("@clerk/nextjs/server", () => ({
@@ -25,14 +24,16 @@ vi.mock("@/lib/server/db", () => ({
   __resetPool: vi.fn(),
 }));
 
-vi.mock("@/lib/server/storage", () => ({
-  uploadFile: mocks.uploadFile,
-  createSignedUrl: mocks.createSignedUrl,
-  buildStorageKey: mocks.buildStorageKey,
-  deleteFile: vi.fn(),
-  getPublicUrl: vi.fn(),
-  isPublicBucket: vi.fn(),
-  aclForBucket: vi.fn(),
+vi.mock("@/lib/server/cloudinary/cloudinary-upload", () => ({
+  uploadVideoAsset: mocks.uploadVideoAsset,
+  uploadImage: vi.fn(),
+  deleteCloudinaryAsset: vi.fn(),
+}));
+
+vi.mock("@/lib/server/media/asset-resolver", () => ({
+  resolveAssetUrl: mocks.resolveAssetUrl,
+  resolvePhotoUrl: vi.fn(),
+  resolveLogoUrl: vi.fn(),
 }));
 
 import { candidateVideosService, validateVideo, MAX_VIDEO_SIZE, ALLOWED_MIME_TYPES } from "@/lib/server/services/candidate-videos.service";
@@ -148,9 +149,8 @@ describe("candidateVideosService — contract", () => {
 
   beforeEach(() => {
     pool = createFakePool();
-    mocks.uploadFile.mockResolvedValue({ storageKey: STORAGE_KEY });
-    mocks.createSignedUrl.mockResolvedValue("https://signed.example.com/video");
-    mocks.buildStorageKey.mockReturnValue(STORAGE_KEY);
+    mocks.uploadVideoAsset.mockResolvedValue({ publicId: "cloudinary-pid", cdnUrl: "https://res.cloudinary.com/video.mp4" });
+    mocks.resolveAssetUrl.mockResolvedValue("https://signed.example.com/video");
   });
 
   afterEach(() => {
@@ -177,7 +177,10 @@ describe("candidateVideosService — contract", () => {
       });
 
       expect(video.id).toBe(VIDEO_ID);
-      expect(mocks.uploadFile).toHaveBeenCalledWith("videos", STORAGE_KEY, expect.any(Buffer), "video/mp4");
+      expect(mocks.uploadVideoAsset).toHaveBeenCalledWith(expect.objectContaining({
+        mimeType: "video/mp4",
+        folder: `hr-assistant/videos/${CANDIDATE_PROFILE_ID}`,
+      }));
     });
 
     it("throws not_found when candidate profile missing", async () => {
@@ -328,7 +331,10 @@ describe("candidateVideosService — contract", () => {
 
       expect(result.url).toBe("https://signed.example.com/video");
       expect(result.video.id).toBe(VIDEO_ID);
-      expect(mocks.createSignedUrl).toHaveBeenCalledWith("videos", STORAGE_KEY, 3600);
+      expect(mocks.resolveAssetUrl).toHaveBeenCalledWith(expect.objectContaining({
+        bucket: "videos",
+        expiresInSeconds: 3600,
+      }));
     });
 
     it("returns signed URL for employer with entitlement", async () => {

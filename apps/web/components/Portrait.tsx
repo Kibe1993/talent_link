@@ -6,6 +6,7 @@ const hues = [210, 152, 24, 262, 340];
 export function Portrait({ name, photoUrl, alt, size = "card" }: { name: string; photoUrl: string | null; alt: string; size?: "card" | "profile" }) {
   if (photoUrl) {
     const dimension = size === "profile" ? 148 : 72;
+    const isCloudinary = photoUrl.includes("res.cloudinary.com");
     return (
       <Image
         className={size === "profile" ? styles.profile : styles.card}
@@ -13,7 +14,7 @@ export function Portrait({ name, photoUrl, alt, size = "card" }: { name: string;
         alt={alt}
         width={dimension}
         height={dimension}
-        unoptimized
+        unoptimized={!isCloudinary}
       />
     );
   }

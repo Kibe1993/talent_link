@@ -8,8 +8,8 @@ import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { toCard } from "@/lib/marketplace/access";
 import styles from "./page.module.css";
-import { DashboardShell } from "@/components/shared/DashboardShell";
-import { EMPLOYER_NAV } from "@/lib/dashboard-nav";
+import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
+import { EMPLOYER_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 
 export const dynamic = "force-dynamic";
 
@@ -24,8 +24,9 @@ export default async function SavedCandidatesPage({
   const params = await searchParams;
   const saved = await marketplace.savedProfilesFor(viewer!.id);
 
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer" };
   return (
-    <DashboardShell items={EMPLOYER_NAV} name={viewer!.name}>
+    <DashboardLayout nav={EMPLOYER_NAV_GROUPS} user={dashboardUser}>
       <div className={shell.page}>
       <h1 className={shell.title}>Saved candidates</h1>
       <p className={shell.lead}>Candidates you have saved while browsing talent.</p>
@@ -52,6 +53,6 @@ export default async function SavedCandidatesPage({
         </div>
       )}
       </div>
-    </DashboardShell>
+    </DashboardLayout>
   );
 }

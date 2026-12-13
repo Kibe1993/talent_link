@@ -53,6 +53,13 @@ const ALLOWED_CONTEXT_KEYS = new Set([
   "operatorHint",
   "runtime",
   "hostPresent",
+  "kind",
+  "publicId",
+  "folder",
+  "sizeBytes",
+  "bucket",
+  "key",
+  "mimeType",
 ]);
 
 function redact(context: LogContext): LogContext {

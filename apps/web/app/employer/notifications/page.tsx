@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { getOptionalViewer } from "@/lib/marketplace/queries";
-import { DashboardShell } from "@/components/shared/DashboardShell";
-import { EMPLOYER_NAV } from "@/lib/dashboard-nav";
+import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
+import { EMPLOYER_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 import { NotificationsList } from "@/components/notifications/NotificationsList";
 import { notificationsService } from "@/lib/server/services/notifications.service";
 
@@ -20,8 +20,9 @@ export default async function EmployerNotificationsPage() {
     notificationsService.countUnread(viewer!.id),
   ]);
 
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer" };
   return (
-    <DashboardShell items={EMPLOYER_NAV} name={viewer!.name}>
+    <DashboardLayout nav={EMPLOYER_NAV_GROUPS} user={dashboardUser}>
       <NotificationsList
         notifications={notifications}
         unreadCount={unreadCount}
@@ -29,6 +30,6 @@ export default async function EmployerNotificationsPage() {
         emptyActionHref="/employer/search"
         emptyActionLabel="Search talent"
       />
-    </DashboardShell>
+    </DashboardLayout>
   );
 }

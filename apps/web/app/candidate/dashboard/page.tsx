@@ -12,7 +12,7 @@ import {
   Mail,
 } from "lucide-react";
 import shell from "@/components/shell.module.css";
-import { DashboardShell } from "@/components/shared/DashboardShell";
+import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
 import styles from "./page.module.css";
 import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
 import { getOptionalViewer, ownProfile, candidateDashboardAggregate } from "@/lib/marketplace/queries";
@@ -22,7 +22,7 @@ import { Card } from "@/components/ui/card";
 import { VerificationBadge } from "@/components/ui/verification-badge";
 import { PremiumChip } from "@/components/ui/premium-chip";
 import { EmptyState } from "@/components/ui/empty-state";
-import { CANDIDATE_NAV } from "@/lib/dashboard-nav";
+import { CANDIDATE_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 import type { ProfileStatus, VerificationStatus, PremiumCategory } from "@/lib/marketplace/types";
 
 export const dynamic = "force-dynamic";
@@ -57,8 +57,9 @@ export default async function CandidateDashboardPage({ searchParams }: { searchP
     ? "hidden-inactivity"
     : profile?.profileStatus ?? (profile ? "published" : "draft");
 
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "candidate" };
   return (
-    <DashboardShell items={CANDIDATE_NAV} name={viewer!.name}>
+    <DashboardLayout nav={CANDIDATE_NAV_GROUPS} user={dashboardUser}>
       <div className={styles.main}>
         <div className={styles.header}>
           <h1 className={shell.title}>Dashboard</h1>
@@ -188,7 +189,7 @@ export default async function CandidateDashboardPage({ searchParams }: { searchP
           </Card>
         </div>
       </div>
-    </DashboardShell>
+    </DashboardLayout>
   );
 }
 

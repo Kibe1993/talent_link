@@ -27,6 +27,7 @@ import { userRolesRepository } from "@/lib/server/repositories/user-roles.reposi
 import { countiesRepository } from "@/lib/server/repositories/counties.repository";
 import { ErrValidation } from "@/lib/server/errors";
 import { log } from "@/lib/server/logger";
+import { resolvePhotoUrl } from "@/lib/server/media/asset-resolver";
 
 async function readRouteBestEffort(): Promise<string> {
   try {
@@ -273,7 +274,7 @@ function rowToCard(row: CandidateProfileRow): TalentCardData {
     years: row.years,
     availability: (row.availability || "full-time") as Availability,
     skills: row.skills,
-    photoUrl: `/media/photos/${row.id}`,
+    photoUrl: resolvePhotoUrl(row.photo_cloudinary_url ?? null, row.id),
   };
 }
 

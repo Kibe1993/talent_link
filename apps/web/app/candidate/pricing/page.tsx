@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import shell from "@/components/shell.module.css";
-import { DashboardShell } from "@/components/shared/DashboardShell";
-import { CANDIDATE_NAV } from "@/lib/dashboard-nav";
+import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
+import { CANDIDATE_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 import { PackageCard } from "@/components/ui/package-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
@@ -25,8 +25,9 @@ export default async function CandidatePricingPage() {
   const mpesaAvailable = providerMode("mpesa") !== "disabled";
   const paymentsAvailable = paypalAvailable || mpesaAvailable;
 
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "candidate" };
   return (
-    <DashboardShell items={CANDIDATE_NAV} name={viewer!.name}>
+    <DashboardLayout nav={CANDIDATE_NAV_GROUPS} user={dashboardUser}>
       <div className={styles.page}>
         <h1 className={shell.title}>Application packages</h1>
         <p className={shell.lead}>
@@ -98,6 +99,6 @@ export default async function CandidatePricingPage() {
           );
         })}
       </div>
-    </DashboardShell>
+    </DashboardLayout>
   );
 }

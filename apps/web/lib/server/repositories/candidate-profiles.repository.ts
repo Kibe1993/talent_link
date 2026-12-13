@@ -27,6 +27,7 @@ export interface CandidateProfileRow {
   created_at: Date;
   updated_at: Date;
   search_tsv: unknown;
+  photo_cloudinary_url?: string | null;
 }
 
 export interface CandidateDraftRow {
@@ -41,11 +42,13 @@ export interface CandidateDocumentRow {
   id: string;
   candidate_profile_id: string;
   kind: string;
-  storage_key: string;
+  storage_key: string | null;
   original_filename: string | null;
   mime_type: string;
   size_bytes: number;
   acl: string;
+  cloudinary_public_id: string | null;
+  cloudinary_url: string | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -54,10 +57,12 @@ export interface CandidateVideoRow {
   id: string;
   candidate_profile_id: string;
   kind: string;
-  storage_key: string;
+  storage_key: string | null;
   language: string;
   duration_seconds: number | null;
   size_bytes: number;
+  cloudinary_public_id: string | null;
+  cloudinary_url: string | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -152,7 +157,11 @@ export const candidateProfilesRepository = {
 
   async search(filters: SearchFilters, limit: number, offset: number): Promise<CandidateProfileRow[]> {
     return (await getPool()).query<CandidateProfileRow>(
-      `SELECT cp.* FROM candidate_profiles cp
+      `SELECT cp.*,
+        (SELECT cd.cloudinary_url FROM candidate_documents cd
+         WHERE cd.candidate_profile_id = cp.id AND cd.kind = 'photo'
+         ORDER BY cd.created_at DESC LIMIT 1) AS photo_cloudinary_url
+       FROM candidate_profiles cp
        JOIN users u ON cp.user_id = u.id
        WHERE cp.profile_status = 'published'
          AND cp.visibility = 'visible'
@@ -275,13 +284,14 @@ export const candidateProfilesRepository = {
   },
 
   async createDocument(doc: {
-    profileId: string; kind: string; storageKey: string; originalFilename: string | null;
+    profileId: string; kind: string; storageKey: string | null; originalFilename: string | null;
     mimeType: string; sizeBytes: number; acl: string;
+    cloudinaryPublicId?: string | null; cloudinaryUrl?: string | null;
   }): Promise<CandidateDocumentRow> {
     const rows = await (await getPool()).query<CandidateDocumentRow>(
-      `INSERT INTO candidate_documents (candidate_profile_id, kind, storage_key, original_filename, mime_type, size_bytes, acl)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-      [doc.profileId, doc.kind, doc.storageKey, doc.originalFilename, doc.mimeType, doc.sizeBytes, doc.acl],
+      `INSERT INTO candidate_documents (candidate_profile_id, kind, storage_key, original_filename, mime_type, size_bytes, acl, cloudinary_public_id, cloudinary_url)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+      [doc.profileId, doc.kind, doc.storageKey, doc.originalFilename, doc.mimeType, doc.sizeBytes, doc.acl, doc.cloudinaryPublicId ?? null, doc.cloudinaryUrl ?? null],
     );
     return rows[0];
   },
@@ -301,13 +311,14 @@ export const candidateProfilesRepository = {
   },
 
   async createVideo(video: {
-    profileId: string; kind: string; storageKey: string; language: string;
+    profileId: string; kind: string; storageKey: string | null; language: string;
     durationSeconds: number | null; sizeBytes: number;
+    cloudinaryPublicId?: string | null; cloudinaryUrl?: string | null;
   }): Promise<CandidateVideoRow> {
     const rows = await (await getPool()).query<CandidateVideoRow>(
-      `INSERT INTO candidate_videos (candidate_profile_id, kind, storage_key, language, duration_seconds, size_bytes)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [video.profileId, video.kind, video.storageKey, video.language, video.durationSeconds, video.sizeBytes],
+      `INSERT INTO candidate_videos (candidate_profile_id, kind, storage_key, language, duration_seconds, size_bytes, cloudinary_public_id, cloudinary_url)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+      [video.profileId, video.kind, video.storageKey, video.language, video.durationSeconds, video.sizeBytes, video.cloudinaryPublicId ?? null, video.cloudinaryUrl ?? null],
     );
     return rows[0];
   },

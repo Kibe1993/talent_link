@@ -16,6 +16,8 @@ export interface EmployerProfileRow {
   business_location: string;
   website: string;
   logo_storage_key: string | null;
+  logo_cloudinary_public_id: string | null;
+  logo_cloudinary_url: string | null;
   account_status: string;
   details: Record<string, unknown> | null;
   created_at: Date;
@@ -98,6 +100,15 @@ export const employerProfilesRepository = {
       [id],
     );
     return rows[0] ?? null;
+  },
+
+  async updateLogo(employerId: string, logo: {
+    cloudinaryPublicId: string | null; cloudinaryUrl: string | null;
+  }): Promise<void> {
+    await (await getPool()).query(
+      `UPDATE employer_profiles SET logo_cloudinary_public_id = $1, logo_cloudinary_url = $2, updated_at = now() WHERE id = $3`,
+      [logo.cloudinaryPublicId, logo.cloudinaryUrl, employerId],
+    );
   },
 
   async upsert(tx: TransactionClient | null, profile: {

@@ -2,12 +2,12 @@ import { auth } from "@clerk/nextjs/server";
 import Link from "next/link";
 import { ShieldX } from "lucide-react";
 import type { ReactNode } from "react";
-import { DashboardShell } from "@/components/shared/DashboardShell";
+import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
 import { SiteHeader } from "@/components/SiteHeader";
 import { clerkConfigured } from "@/lib/config";
 import { requireAdmin } from "@/lib/server/auth/require-admin";
 import { DomainError, ErrUnauthenticated, ErrForbidden, ErrDatabaseUnavailable } from "@/lib/server/errors";
-import { ADMIN_NAV_GROUPS } from "@/lib/dashboard-nav";
+import { ADMIN_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 import styles from "@/app/admin/page.module.css";
 
 type AdminAccessGuardProps = {
@@ -30,8 +30,8 @@ export async function AdminAccessGuard({ children }: AdminAccessGuardProps) {
     );
   }
 
-  const { getToken } = await auth();
-  const token = await getToken();
+  const session = await auth();
+  const token = await session.getToken();
   if (!token) {
     return (
       <>
@@ -81,9 +81,14 @@ export async function AdminAccessGuard({ children }: AdminAccessGuardProps) {
     );
   }
 
+  const adminUser: DashboardUser = {
+    name: "Platform admin",
+    role: "admin",
+  };
+
   return (
-    <DashboardShell items={ADMIN_NAV_GROUPS.flatMap((g) => g.items)} name="Platform admin" initials="AD">
+    <DashboardLayout nav={ADMIN_NAV_GROUPS} user={adminUser}>
       {children}
-    </DashboardShell>
+    </DashboardLayout>
   );
 }

@@ -3,8 +3,8 @@ import { KeyRound } from "lucide-react";
 import { EmployerComing } from "@/components/employer-coming";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { getOptionalViewer } from "@/lib/marketplace/queries";
-import { DashboardShell } from "@/components/shared/DashboardShell";
-import { EMPLOYER_NAV } from "@/lib/dashboard-nav";
+import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
+import { EMPLOYER_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 
 export const dynamic = "force-dynamic";
 
@@ -15,13 +15,14 @@ export default async function EmployerUnlockedPage() {
     redirect(accessRedirect("employer", access.reason));
   }
 
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer" };
   return (
-    <DashboardShell items={EMPLOYER_NAV} name={viewer!.name}>
+    <DashboardLayout nav={EMPLOYER_NAV_GROUPS} user={dashboardUser}>
       <EmployerComing
         title="Unlocked Contacts"
         description="Candidates whose contact details you have unlocked through your access package."
         icon={KeyRound}
       />
-    </DashboardShell>
+    </DashboardLayout>
   );
 }

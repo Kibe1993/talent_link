@@ -1,11 +1,11 @@
 import { candidateProfilesRepository, type CandidateVideoRow } from "../repositories/candidate-profiles.repository";
 import { employerProfilesRepository } from "../repositories/employer-profiles.repository";
 import { entitlementsRepository } from "../repositories/entitlements.repository";
-import { uploadFile, createSignedUrl, buildStorageKey, type BucketName } from "../storage";
+import { uploadVideoAsset } from "../cloudinary/cloudinary-upload";
+import { resolveAssetUrl } from "../media/asset-resolver";
 import { ErrNotFound, ErrForbidden, ErrValidation, DomainError } from "../errors";
 import { log } from "../logger";
 
-const VIDEO_BUCKET: BucketName = "videos";
 const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set(["video/mp4", "video/webm"]);
 const ALLOWED_EXTENSIONS = new Set(["mp4", "webm"]);
@@ -86,18 +86,27 @@ export const candidateVideosService = {
 
     validateVideo(input.mimeType, input.filename, input.bytes.byteLength);
 
-    const ext = input.filename.split(".").pop()?.toLowerCase() ?? "mp4";
-    const storageKey = buildStorageKey(input.candidateProfileId, "video", ext);
-
-    await uploadFile(VIDEO_BUCKET, storageKey, input.bytes, input.mimeType);
+    const publicId = crypto.randomUUID();
+    const folder = `hr-assistant/videos/${input.candidateProfileId}`;
+    const cloudinaryResult = await uploadVideoAsset({
+      bytes: input.bytes,
+      mimeType: input.mimeType,
+      folder,
+      publicId,
+      userId: input.candidateUserId,
+      kind: input.kind,
+      sizeBytes: input.bytes.byteLength,
+    });
 
     const video = await candidateProfilesRepository.createVideo({
       profileId: input.candidateProfileId,
       kind: input.kind,
-      storageKey,
+      storageKey: null,
       language: input.language,
       durationSeconds: input.durationSeconds,
       sizeBytes: input.bytes.byteLength,
+      cloudinaryPublicId: cloudinaryResult.publicId,
+      cloudinaryUrl: cloudinaryResult.cdnUrl,
     });
 
     log.info("candidate_video.uploaded", {
@@ -127,7 +136,12 @@ export const candidateVideosService = {
       throw ErrNotFound;
     }
 
-    const url = await createSignedUrl(VIDEO_BUCKET, video.storage_key, 3600);
+    const url = await resolveAssetUrl({
+      cloudinaryUrl: video.cloudinary_url,
+      storageKey: video.storage_key,
+      bucket: "videos",
+      expiresInSeconds: 3600,
+    });
     return { url, video };
   },
 };

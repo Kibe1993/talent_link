@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import shell from "@/components/shell.module.css";
-import { DashboardShell } from "@/components/shared/DashboardShell";
-import { EMPLOYER_NAV } from "@/lib/dashboard-nav";
+import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
+import { EMPLOYER_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 import { EmptyState } from "@/components/ui/empty-state";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { getOptionalViewer, listJobs } from "@/lib/marketplace/queries";
@@ -15,8 +15,9 @@ export default async function EmployerJobsPage() {
   if (!access.ok) redirect(accessRedirect("employer", access.reason));
   const jobs = (await listJobs()).filter((job) => job.employerId === viewer!.id);
 
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer" };
   return (
-    <DashboardShell items={EMPLOYER_NAV} name={viewer!.name}>
+    <DashboardLayout nav={EMPLOYER_NAV_GROUPS} user={dashboardUser}>
       <div className={shell.page}>
         <h1 className={shell.title}>Job listings</h1>
         <p className={shell.lead}>Manage your posted opportunities and review applications.</p>
@@ -40,6 +41,6 @@ export default async function EmployerJobsPage() {
           </ul>
         )}
       </div>
-    </DashboardShell>
+    </DashboardLayout>
   );
 }

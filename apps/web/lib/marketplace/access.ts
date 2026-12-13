@@ -26,7 +26,7 @@ export function toCard(profile: Profile): TalentCardData {
     years: profile.years,
     availability: profile.availability,
     skills: profile.skills,
-    photoUrl: profile.photoFile ? `/media/photos/${profile.id}` : null,
+    photoUrl: `/media/photos/${profile.id}`,
   };
 }
 

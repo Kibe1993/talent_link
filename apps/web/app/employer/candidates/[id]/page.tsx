@@ -14,8 +14,8 @@ import { Card } from "@/components/ui/card";
 import { VerificationBadge } from "@/components/ui/verification-badge";
 import { PremiumChip } from "@/components/ui/premium-chip";
 import { Button } from "@/components/ui/button";
-import { DashboardShell } from "@/components/shared/DashboardShell";
-import { EMPLOYER_NAV } from "@/lib/dashboard-nav";
+import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
+import { EMPLOYER_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 
 export const dynamic = "force-dynamic";
 
@@ -45,8 +45,9 @@ export default async function EmployerCandidatePage({
 
   await recordProfileView(id);
 
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer" };
   return (
-    <DashboardShell items={EMPLOYER_NAV} name={viewer!.name}>
+    <DashboardLayout nav={EMPLOYER_NAV_GROUPS} user={dashboardUser}>
       <div className={shell.page}>
       <Link href="/employer/search" className={styles.backLink}>
         <ArrowLeft size={16} aria-hidden="true" />
@@ -179,6 +180,6 @@ export default async function EmployerCandidatePage({
         </aside>
       </div>
       </div>
-    </DashboardShell>
+    </DashboardLayout>
   );
 }

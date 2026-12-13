@@ -5,8 +5,8 @@ import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import styles from "./payments.module.css";
-import { DashboardShell } from "@/components/shared/DashboardShell";
-import { EMPLOYER_NAV } from "@/lib/dashboard-nav";
+import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
+import { EMPLOYER_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 
 export const dynamic = "force-dynamic";
 
@@ -16,8 +16,9 @@ export default async function EmployerPaymentsPage() {
   if (!access.ok) redirect(accessRedirect("employer", access.reason));
   const payments = await marketplace.paymentsFor(viewer!.id);
 
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer" };
   return (
-    <DashboardShell items={EMPLOYER_NAV} name={viewer!.name}>
+    <DashboardLayout nav={EMPLOYER_NAV_GROUPS} user={dashboardUser}>
       <div className={shell.page}>
       <h1 className={shell.title}>Payment history</h1>
       <p className={shell.lead}>Review package payments and their current status.</p>
@@ -40,6 +41,6 @@ export default async function EmployerPaymentsPage() {
       )}
       <p className={styles.actions}><Link href="/employer/pricing">View packages</Link><Link href="/employer/dashboard">Back to dashboard</Link></p>
       </div>
-    </DashboardShell>
+    </DashboardLayout>
   );
 }

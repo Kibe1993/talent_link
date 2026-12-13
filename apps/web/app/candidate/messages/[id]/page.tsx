@@ -6,9 +6,9 @@ import styles from "./page.module.css";
 import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
 import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { markMessageAsRead } from "@/lib/marketplace/actions";
-import { DashboardShell } from "@/components/shared/DashboardShell";
+import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
 import { Card } from "@/components/ui/card";
-import { CANDIDATE_NAV } from "@/lib/dashboard-nav";
+import { CANDIDATE_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 
 import type { MessageJson } from "@/lib/marketplace/api-client";
 
@@ -47,8 +47,9 @@ export default async function CandidateMessageViewPage({
     await markMessageAsRead(id);
   }
 
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "candidate" };
   return (
-    <DashboardShell items={CANDIDATE_NAV} name={viewer!.name}>
+    <DashboardLayout nav={CANDIDATE_NAV_GROUPS} user={dashboardUser}>
       <div className={styles.main}>
         <Link href="/candidate/messages" className={styles.backLink}>
           <ArrowLeft size={16} aria-hidden="true" />
@@ -68,6 +69,6 @@ export default async function CandidateMessageViewPage({
           </div>
         </Card>
       </div>
-    </DashboardShell>
+    </DashboardLayout>
   );
 }
