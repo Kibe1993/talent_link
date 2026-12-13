@@ -40,13 +40,24 @@ export const webhooksService = {
 
       let user;
       try {
+        await tx.query("SAVEPOINT upsert_user");
         user = await usersRepository.upsertFromWebhook(tx, event.clerkUserId, event.email);
       } catch (err) {
         if (err === ErrEmailConflict || (err instanceof DomainError && err.code === "email_conflict")) {
+          await tx.query("ROLLBACK TO SAVEPOINT upsert_user");
           log.warn("upsert.email_conflict", { clerkUserId: event.clerkUserId, email: event.email });
 
           if (event.email) {
             const conflictingUser = await usersRepository.findByEmail(event.email);
+            log.info("upsert.email_conflict_lookup", {
+              clerkUserId: event.clerkUserId,
+              email: event.email,
+              conflictingFound: !!conflictingUser,
+              conflictingClerkId: conflictingUser?.clerk_user_id ?? null,
+              conflictingStatus: conflictingUser?.status ?? null,
+              sameClerkId: conflictingUser?.clerk_user_id === event.clerkUserId,
+            });
+
             if (conflictingUser && conflictingUser.clerk_user_id !== event.clerkUserId) {
               if (conflictingUser.status === "deleted") {
                 log.info("upsert.email_reconcile_deleted", {
@@ -56,6 +67,10 @@ export const webhooksService = {
                 });
                 await usersRepository.clearEmail(tx, conflictingUser.id);
                 user = await usersRepository.upsertFromWebhook(tx, event.clerkUserId, event.email);
+                log.info("upsert.email_reconcile_success", {
+                  clerkUserId: event.clerkUserId,
+                  userId: user.id,
+                });
               } else {
                 log.error("upsert.email_conflict_active", {
                   clerkUserId: event.clerkUserId,
@@ -67,6 +82,10 @@ export const webhooksService = {
                 return;
               }
             } else {
+              log.warn("upsert.email_conflict_unhandled", {
+                clerkUserId: event.clerkUserId,
+                conflictingFound: !!conflictingUser,
+              });
               return;
             }
           } else {

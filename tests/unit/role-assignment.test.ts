@@ -76,7 +76,7 @@ function makeEvent(
 }
 
 function setupTransaction() {
-  mocks.withTransaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) => cb({}));
+  mocks.withTransaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) => cb({ query: vi.fn().mockResolvedValue(undefined) }));
   mocks.markProcessed.mockResolvedValue(true);
   mocks.findByClerkId.mockResolvedValue(null);
   mocks.upsertFromWebhook.mockResolvedValue({ id: "u1", status: "active" });

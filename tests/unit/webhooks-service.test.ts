@@ -67,7 +67,7 @@ function makeEvent(
 
 describe("Bug 1: user.deleted event handling", () => {
   beforeEach(() => {
-    mocks.withTransaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) => cb({}));
+    mocks.withTransaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) => cb({ query: vi.fn().mockResolvedValue(undefined) }));
     mocks.markProcessed.mockResolvedValue(true);
     mocks.findByClerkId.mockResolvedValue(null);
     mocks.upsertFromWebhook.mockResolvedValue({ id: "u1", status: "active" });
@@ -113,7 +113,7 @@ describe("Bug 1: user.deleted event handling", () => {
 
 describe("Bug: email conflict on webhook upsert", () => {
   beforeEach(() => {
-    mocks.withTransaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) => cb({}));
+    mocks.withTransaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) => cb({ query: vi.fn().mockResolvedValue(undefined) }));
     mocks.markProcessed.mockResolvedValue(true);
     mocks.findByClerkId.mockResolvedValue(null);
     mocks.findByUserId.mockResolvedValue([]);
