@@ -16,7 +16,7 @@ import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { counties } from "@/lib/marketplace/catalog";
 import { employerReadiness } from "@/lib/marketplace/onboarding";
 import { one } from "@/lib/marketplace/params";
-import { getOptionalViewer, listJobs, employerDashboardAggregate } from "@/lib/marketplace/queries";
+import { getOptionalViewer, getSupabaseUserId, listJobs, employerDashboardAggregate } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { employerProfilesRepository } from "@/lib/server/repositories/employer-profiles.repository";
 import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
@@ -41,12 +41,13 @@ export default async function EmployerDashboardPage({
   }
 
   const params = await searchParams;
+  const supabaseUserId = await getSupabaseUserId();
   const [profile, payments, jobs, aggregate, supabaseProfile] = await Promise.all([
     marketplace.employerProfile(viewer!.id),
     marketplace.paymentsFor(viewer!.id),
     listJobs(),
     employerDashboardAggregate(viewer!),
-    employerProfilesRepository.findByUserId(viewer!.id),
+    supabaseUserId ? employerProfilesRepository.findByUserId(supabaseUserId) : null,
   ]);
   const employerJobs = jobs.filter((job) => job.employerId === viewer!.id);
   const readiness = employerReadiness(profile ?? { organization: "", county: "", about: "" });

@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { EmployerProfileView } from "@/components/EmployerProfileView";
 import shell from "@/components/shell.module.css";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
-import { getOptionalViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer, getSupabaseUserId } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { employerProfilesRepository } from "@/lib/server/repositories/employer-profiles.repository";
 import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
@@ -16,9 +16,10 @@ export default async function EmployerProfilePage() {
   if (!access.ok) {
     redirect(accessRedirect("employer", access.reason));
   }
+  const supabaseUserId = await getSupabaseUserId();
   const [profile, supabaseProfile] = await Promise.all([
     marketplace.employerProfile(viewer!.id),
-    employerProfilesRepository.findByUserId(viewer!.id),
+    supabaseUserId ? employerProfilesRepository.findByUserId(supabaseUserId) : null,
   ]);
   const logoCloudinaryUrl = supabaseProfile?.logo_cloudinary_url ?? null;
   const dashboardUser: DashboardUser = {

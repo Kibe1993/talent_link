@@ -246,6 +246,16 @@ export async function getOptionalViewer(): Promise<Viewer | null> {
   return unwrapViewer(await getViewer());
 }
 
+export async function getSupabaseUserId(): Promise<string | null> {
+  if (!clerkConfigured) return null;
+  const { auth } = await import("@clerk/nextjs/server");
+  const { userId: clerkUserId } = await auth();
+  if (!clerkUserId) return null;
+  const user = await usersRepository.findByClerkId(clerkUserId);
+  if (!user || user.status === "deleted") return null;
+  return user.id;
+}
+
 function rowToCard(row: CandidateProfileRow): TalentCardData {
   return {
     id: row.id,
