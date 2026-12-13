@@ -4,7 +4,7 @@
 
 .headerLeft { display: flex; align-items: center; gap: 1rem; }
 
-.logo { border-radius: var(--radius-md); object-fit: cover; flex: none; }
+.logo { border-radius: var(--radius-md); object-fit: contain; flex: none; }
 
 .logoPlaceholder {
   display: grid; width: 80px; height: 80px; flex: none; place-items: center;

@@ -24,7 +24,7 @@
   height: 2.25rem;
   flex: none;
   border-radius: var(--radius-pill);
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .avatarFallback {
