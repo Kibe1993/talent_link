@@ -73,6 +73,7 @@ export const EMPLOYER_NAV_GROUPS: NavigationGroup[] = [
       { href: "/employer/payments", label: "Billing and Subscription", icon: "credit-card" },
       { href: "/employer/pricing", label: "Pricing", icon: "package" },
       { href: "/employer/notifications", label: "Notifications", icon: "bell" },
+      { href: "/employer/settings", label: "Settings", icon: "settings" },
     ],
   },
 ];
