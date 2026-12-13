@@ -18,13 +18,23 @@ const isAdminRoute = createRouteMatcher([
 type Role = "candidate" | "employer" | "admin" | "";
 
 function evaluateAccess(pathname: string, role: Role): { allowed: boolean; redirect?: string } {
+  // Admins bypass role-based redirects.
+  if (role === "admin") return { allowed: true };
+
   // Role-based redirects only apply when the role is definitively known
-  // (candidate or employer). Admins and unknown roles bypass middleware role
-  // checks — the user is already authenticated, so page-level
-  // requireCandidate/requireEmployer checks (which read the authoritative
-  // store) handle authorization. This prevents bouncing an authenticated user
-  // whose Clerk metadata role has not yet synced back to /sign-in.
-  if (role !== "candidate" && role !== "employer") return { allowed: true };
+  // (candidate or employer). When the role is empty/null — which happens
+  // before onboarding completes or after an account switch — authenticated
+  // users visiting role-specific routes are redirected to /get-started
+  // (safe pending state). Non-role-specific routes defer to page-level guards.
+  if (role !== "candidate" && role !== "employer") {
+    if (
+      isEmployerRoute({ nextUrl: { pathname } } as never) ||
+      isCandidateRoute({ nextUrl: { pathname } } as never)
+    ) {
+      return { allowed: false, redirect: "/get-started" };
+    }
+    return { allowed: true };
+  }
   if (isEmployerRoute({ nextUrl: { pathname } } as never) && role !== "employer") {
     return { allowed: false, redirect: "/candidate/dashboard" };
   }
@@ -86,12 +96,19 @@ describe("role middleware — DFX", () => {
     });
   });
 
-  describe("authenticated with unknown role defers to page", () => {
-    it("unknown role → allowed through middleware for employer route (page-level check handles auth)", () => {
-      expect(evaluateAccess("/hire", "").allowed).toBe(true);
+  describe("authenticated with unknown role redirects to role chooser", () => {
+    it("unknown role → redirected to /get-started for employer route", () => {
+      const result = evaluateAccess("/hire", "");
+      expect(result.allowed).toBe(false);
+      expect(result.redirect).toBe("/get-started");
     });
-    it("unknown role → allowed through middleware for candidate route (page-level check handles auth)", () => {
-      expect(evaluateAccess("/candidate/dashboard", "").allowed).toBe(true);
+    it("unknown role → redirected to /get-started for candidate route", () => {
+      const result = evaluateAccess("/candidate/dashboard", "");
+      expect(result.allowed).toBe(false);
+      expect(result.redirect).toBe("/get-started");
+    });
+    it("unknown role → allowed through for non-role-specific route (page-level check handles auth)", () => {
+      expect(evaluateAccess("/dashboard", "").allowed).toBe(true);
     });
   });
 

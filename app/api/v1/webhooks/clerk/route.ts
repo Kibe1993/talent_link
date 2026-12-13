@@ -32,15 +32,27 @@ export async function POST(request: Request) {
       "svix-id": svixId,
       "svix-signature": svixSignature,
       "svix-timestamp": svixTimestamp,
-    }) as unknown as { type: string; data: { id: string; email_addresses?: { email_address: string }[] } };
+    }) as unknown as {
+      type: string;
+      data: {
+        id: string;
+        email_addresses?: { email_address: string }[];
+        public_metadata?: { role?: unknown };
+        unsafe_metadata?: { role?: unknown };
+      };
+    };
 
     const email = evt.data.email_addresses?.[0]?.email_address ?? null;
+    const publicRole = evt.data.public_metadata?.role;
+    const unsafeRole = evt.data.unsafe_metadata?.role;
 
     await webhooksService.applyClerkEvent({
       svixId,
       eventType: evt.type,
       clerkUserId: evt.data.id,
       email,
+      publicRole,
+      unsafeRole,
     });
 
     return new Response(null, { status: 204 });

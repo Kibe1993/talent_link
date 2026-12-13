@@ -136,10 +136,18 @@ export const getViewer = cache(async (): Promise<ViewerResult> => {
               typeof metadata === "object" && metadata !== null
                 ? (metadata as { role?: unknown }).role
                 : undefined;
-            const role: "candidate" | "employer" = metadataRole === "employer" ? "employer" : "candidate";
+            const role: "candidate" | "employer" | null =
+              metadataRole === "employer" ? "employer" : metadataRole === "candidate" ? "candidate" : null;
             const created = await usersRepository.upsertFromWebhook(null, userId, email || null);
-            await userRolesRepository.insert(null, created.id, role);
-            log.info("viewer.created_in_supabase", { clerkUserId: userId, role });
+            if (role) {
+              await userRolesRepository.insert(null, created.id, role);
+              log.info("viewer.created_in_supabase", { clerkUserId: userId, role });
+            } else {
+              log.info("viewer.created_in_supabase.pending", {
+                clerkUserId: userId,
+                reason: "no_role_in_metadata",
+              });
+            }
             if (viewer.memberships.length > 0 || viewer.role !== null) {
               await marketplace.deleteUser(viewer.id);
               const freshViewer = await marketplace.syncClerk({ clerkId: userId, email, name });

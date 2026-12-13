@@ -96,7 +96,9 @@ export default clerkMiddleware(async (auth, request) => {
 
   const { userId, sessionClaims } = await auth();
   if (!userId) return;
-  const role = (sessionClaims as { publicMetadata?: { role?: string } } | null)?.publicMetadata?.role ?? "";
+  const claims = (sessionClaims as { publicMetadata?: { role?: string; adminRole?: string } } | null)?.publicMetadata ?? {};
+  const role = claims.role ?? "";
+  const adminRole = claims.adminRole ?? "";
 
   // Role-based redirects only apply when the role is definitively known in
   // Clerk session metadata (candidate or employer). Admins bypass role checks.
@@ -106,7 +108,16 @@ export default clerkMiddleware(async (auth, request) => {
   // to the page-level requireCandidate/requireEmployer checks, which read the
   // authoritative store where the role is always current. Redirecting to
   // /sign-in here would bounce an authenticated user back to login.
-  if (role !== "candidate" && role !== "employer") return;
+  if (role !== "candidate" && role !== "employer") {
+    if (adminRole) return;
+    // Authenticated user with no role visiting a role-specific route:
+    // redirect to the role chooser (safe pending state) instead of letting
+    // them through to page guards which may show a confusing error.
+    if (isEmployerRoute(request) || isCandidateRoute(request)) {
+      return NextResponse.redirect(new URL("/get-started", request.url));
+    }
+    return;
+  }
 
   if (isEmployerRoute(request) && role !== "employer") {
     return NextResponse.redirect(new URL("/candidate/dashboard", request.url));

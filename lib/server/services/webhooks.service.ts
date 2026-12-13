@@ -2,13 +2,22 @@ import { withTransaction } from "../db";
 import { webhookEventsRepository } from "../repositories/webhook-events.repository";
 import { usersRepository, type UserRow } from "../repositories/users.repository";
 import { userRolesRepository } from "../repositories/user-roles.repository";
+import { syncRoleMetadataBestEffort } from "../clerk";
 import { ErrDuplicateEvent } from "../errors";
+import { log } from "../logger";
 
 export interface ClerkEvent {
   svixId: string;
   eventType: string;
   clerkUserId: string;
   email: string | null;
+  publicRole: unknown;
+  unsafeRole: unknown;
+}
+
+function validateRole(value: unknown): "candidate" | "employer" | null {
+  if (value === "candidate" || value === "employer") return value;
+  return null;
 }
 
 export const webhooksService = {
@@ -33,8 +42,35 @@ export const webhooksService = {
 
       if (event.eventType === "user.created" || event.eventType === "user.updated") {
         const currentRoles = await userRolesRepository.findByUserId(user.id);
-        if (currentRoles.length === 0 && user.email) {
-          await userRolesRepository.insert(tx, user.id, "candidate");
+
+        const publicRole = validateRole(event.publicRole);
+        const unsafeRole = validateRole(event.unsafeRole);
+
+        const role = publicRole ?? unsafeRole;
+
+        if (role) {
+          if (currentRoles.length === 0) {
+            await userRolesRepository.insert(tx, user.id, role);
+            log.info("webhook.role.assigned", {
+              clerkUserId: event.clerkUserId,
+              role,
+              source: publicRole ? "public_metadata" : "unsafe_metadata",
+            });
+            if (!publicRole) {
+              await syncRoleMetadataBestEffort(event.clerkUserId, role);
+            }
+          } else if (!currentRoles.includes(role)) {
+            log.info("webhook.role.preserved", {
+              clerkUserId: event.clerkUserId,
+              existingRoles: currentRoles,
+              skippedRole: role,
+            });
+          }
+        } else if (currentRoles.length === 0) {
+          log.info("webhook.role.pending", {
+            clerkUserId: event.clerkUserId,
+            reason: "no_valid_role_in_metadata",
+          });
         }
       }
     });

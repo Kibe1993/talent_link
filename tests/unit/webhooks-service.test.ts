@@ -44,8 +44,14 @@ vi.mock("@/lib/server/errors", () => ({
 
 import { webhooksService, type ClerkEvent } from "@/lib/server/services/webhooks.service";
 
-function makeEvent(eventType: string, clerkUserId = "user_1", email = "u@x.com"): ClerkEvent {
-  return { svixId: "evt_1", eventType, clerkUserId, email };
+function makeEvent(
+  eventType: string,
+  clerkUserId = "user_1",
+  email = "u@x.com",
+  publicRole: unknown = undefined,
+  unsafeRole: unknown = undefined,
+): ClerkEvent {
+  return { svixId: "evt_1", eventType, clerkUserId, email, publicRole, unsafeRole };
 }
 
 describe("Bug 1: user.deleted event handling", () => {

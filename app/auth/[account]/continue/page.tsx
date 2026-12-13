@@ -10,6 +10,8 @@ import { clerkConfigured } from "@/lib/config";
 import { getOptionalViewer } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { syncRoleMetadataBestEffort } from "@/lib/server/clerk";
+import { usersRepository } from "@/lib/server/repositories/users.repository";
+import { userRolesRepository } from "@/lib/server/repositories/user-roles.repository";
 import { log } from "@/lib/server/logger";
 
 export default async function AuthContinuePage({ params }: { params: Promise<{ account: string }> }) {
@@ -17,6 +19,34 @@ export default async function AuthContinuePage({ params }: { params: Promise<{ a
   if (!isAccount(account)) {
     notFound();
   }
+  // Set role in Clerk metadata and DB BEFORE reading viewer, so getOptionalViewer
+  // sees the correct role instead of stale/null state from the first-request race.
+  if (clerkConfigured) {
+    try {
+      const { auth } = await import("@clerk/nextjs/server");
+      const { userId } = await auth();
+      if (userId) {
+        await syncRoleMetadataBestEffort(userId, account);
+        try {
+          const supabaseUser = await usersRepository.findByClerkId(userId);
+          if (supabaseUser && supabaseUser.status !== "deleted") {
+            await userRolesRepository.insert(null, supabaseUser.id, account);
+          }
+        } catch (err) {
+          log.warn("continue.role.db_upsert_failed", {
+            account,
+            err: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+    } catch (err) {
+      log.warn("continue.role.metadata_sync_failed", {
+        account,
+        err: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
   const viewer = await getOptionalViewer();
   if (!viewer) {
     if (clerkConfigured) {
@@ -33,15 +63,6 @@ export default async function AuthContinuePage({ params }: { params: Promise<{ a
   }
   if (viewer.role !== account) {
     await marketplace.setRole(viewer.id, account);
-  }
-  if (clerkConfigured) {
-    try {
-      const { auth } = await import("@clerk/nextjs/server");
-      const { userId } = await auth();
-      if (userId) await syncRoleMetadataBestEffort(userId, account);
-    } catch (err) {
-      log.warn("role.metadata.sync_failed", { role: account, err: String(err) });
-    }
   }
   if (viewer.memberships.includes(account)) {
     await marketplace.resolveAccount(viewer.id, account);
