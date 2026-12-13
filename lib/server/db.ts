@@ -151,7 +151,7 @@ export function classifyDbError(err: unknown): FailureCategory {
 export function operatorHintFor(category: FailureCategory): string {
   switch (category) {
     case "env_missing":
-      return "DATABASE_URL is not loaded; verify apps/web/.env.local and restart the server.";
+      return "DATABASE_URL is not loaded; verify .env.local and restart the server.";
     case "env_malformed":
       return "DATABASE_URL failed validation; expect postgres scheme and sslmode=require for remote hosts.";
     case "network_unreachable":

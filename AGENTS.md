@@ -44,7 +44,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ### Environment Variables
 - **Descriptive names with underscores** (`LMSTUDIO_BASE_URL`, `SUPABASE_DATABASE_URL`).
-- **Loaded from `apps/web/.env.local`** — Next.js does not load `.env` from the repo root.
+- **Loaded from `.env.local`** at the repo root.
 - **`SESSION_SECRET` fail-fast** in production without Clerk. Enforced by `tests/dfx/session-secret.test.ts`.
 
 ### Verification (run before declaring a task complete)
@@ -60,4 +60,4 @@ npm run build             # for route changes
 - **Origin:** https://github.com/Kibe1993/talent_link.git
 
 ### Production Readiness
-- See `apps/web/docs/PRODUCTION_READINESS.md` for the full checklist, manual steps, env vars, and migrations.
+- See `docs/PRODUCTION_READINESS.md` for the full checklist, manual steps, env vars, and migrations.

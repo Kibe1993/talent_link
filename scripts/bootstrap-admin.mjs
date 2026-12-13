@@ -35,7 +35,7 @@ if (!clerkUserId) {
   process.exit(1);
 }
 
-const requireFromWeb = createRequire(resolve("apps/web/package.json"));
+const requireFromWeb = createRequire(resolve("./package.json"));
 const { Client } = requireFromWeb("pg");
 
 async function main() {

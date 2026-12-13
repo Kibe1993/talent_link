@@ -134,7 +134,7 @@
     "continueCandidate": "Open the candidate dashboard",
     "continueEmployer": "Open the employer dashboard",
     "badCredentials": "Those details do not match an account.",
-    "setup": "Clerk is not configured yet. Add NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY to apps/web/.env.local.",
+    "setup": "Clerk is not configured yet. Add NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY to .env.local.",
     "staff": "Staff can also use the organization sign-in."
   },
   "dash": {
@@ -325,7 +325,7 @@
   "dashboard": {
     "title": "Your account",
     "lead": "This page calls the Next.js API with your Clerk session token. The browser does not choose your role.",
-    "setup": "Add the Clerk keys to apps/web/.env.local before this page can load your account.",
+    "setup": "Add the Clerk keys to .env.local before this page can load your account.",
     "missingToken": "Clerk did not provide a session token.",
     "unreachable": "The API could not be reached. Ensure the Next.js server is running.",
     "email": "Email",

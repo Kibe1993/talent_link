@@ -17,6 +17,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Standalone Node.js utility scripts (use CommonJS patterns intentionally)
+    "scripts/**",
+    // Spec-driven development temp files
+    ".codeartsdoer/**",
   ]),
 ]);
 

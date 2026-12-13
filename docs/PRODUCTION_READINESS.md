@@ -1,7 +1,7 @@
 # Production Readiness Checklist — Talent Link / HR Assistant
 
 **Last updated:** 2026-12-11
-**Application:** Next.js 16.4.4 (apps/web) — single-service after Go backend removal
+**Application:** Next.js 16.4.4 — single-service after Go backend removal
 **Production URL:** https://talentlink-six.vercel.app
 **Repository:** https://github.com/Kibe1993/talent_link.git
 **Source of truth:** Supabase PostgreSQL + Supabase Storage (no Redis, no MongoDB)
@@ -13,7 +13,7 @@
 
 ### 1.1 Database Migrations
 
-Run from `apps/web/` with `DATABASE_URL` set to the Supabase session pooler (IPv4):
+Run from the repo root with `DATABASE_URL` set to the Supabase session pooler (IPv4):
 
 ```bash
 npm run db:migrate
@@ -71,7 +71,7 @@ Already run once on 2026-12-10 — only re-run if data is missing.
 
 ## 2. Environment Variables
 
-All variables must be set in **`apps/web/.env.local`** for local dev, and in the **Vercel project settings** for production. Next.js loads `.env` only from `apps/web/`, not the repo root.
+All variables must be set in **`.env.local`** at the repo root for local dev, and in the **Vercel project settings** for production.
 
 | Variable | Purpose | Required in prod? |
 |----------|---------|-------------------|
@@ -96,7 +96,7 @@ All variables must be set in **`apps/web/.env.local`** for local dev, and in the
 ## 3. Vercel Configuration
 
 - **Framework preset:** Next.js
-- **Root directory:** `apps/web`
+- **Root directory:** `.` (repo root)
 - **Build command:** `next build` (default)
 - **Install command:** `npm install` (default)
 - **Node version:** 22.x
@@ -128,7 +128,7 @@ All variables must be set in **`apps/web/.env.local`** for local dev, and in the
 
 ## 5. Verification Commands
 
-Run from `apps/web/`:
+Run from the repo root:
 
 ```bash
 npx tsc --noEmit          # type-check
@@ -193,7 +193,7 @@ npm run lint              # eslint
 - [x] Query optimization confirmation + Redis production enforcement
 
 ### Phase 5 — Documentation
-- [x] This document (`apps/web/docs/PRODUCTION_READINESS.md`)
+- [x] This document (`docs/PRODUCTION_READINESS.md`)
 - [x] `AGENTS.md` updated with new conventions
 
 ---
