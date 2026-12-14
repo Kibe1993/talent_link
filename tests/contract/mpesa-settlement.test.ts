@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   findByProviderRef: vi.fn(),
   settlePayment: vi.fn(),
   applyProviderResult: vi.fn(),
+  publicationFindByProviderRef: vi.fn(),
+  publicationSettle: vi.fn(),
 }));
 
 vi.mock("@/lib/server/db", () => ({
@@ -27,6 +29,18 @@ vi.mock("@/lib/server/rate-limit", () => ({
 vi.mock("@/lib/server/repositories/payments.repository", () => ({
   paymentsRepository: {
     findByProviderRef: mocks.findByProviderRef,
+  },
+}));
+
+vi.mock("@/lib/server/repositories/publication-payments.repository", () => ({
+  publicationPaymentsRepository: {
+    findByProviderRef: mocks.publicationFindByProviderRef,
+  },
+}));
+
+vi.mock("@/lib/server/services/publication-payments.service", () => ({
+  publicationPaymentsService: {
+    settle: mocks.publicationSettle,
   },
 }));
 

@@ -2,7 +2,7 @@ import type { IconId } from "@/lib/nav-icons";
 
 export type DashboardRole = "candidate" | "employer" | "admin";
 
-export type VerificationStatus = "pending" | "approved" | "rejected";
+export type VerificationStatus = "unverified" | "pending" | "verified" | "approved" | "rejected";
 
 export type DashboardNavItem = {
   href: string;
@@ -44,8 +44,7 @@ export const CANDIDATE_NAV_GROUPS: NavigationGroup[] = [
       { href: "/candidate/documents", label: "Documents", icon: "file-text" },
       { href: "/candidate/videos", label: "Video Introduction", icon: "video" },
       { href: "/candidate/visibility", label: "Profile Visibility", icon: "eye" },
-      { href: "/candidate/verification", label: "Verification", icon: "shield-check" },
-      { href: "/candidate/pricing", label: "Packages", icon: "credit-card" },
+
       { href: "/candidate/notifications", label: "Notifications", icon: "bell" },
     ],
   },

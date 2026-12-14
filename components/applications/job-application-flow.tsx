@@ -34,42 +34,52 @@ export type JobApplicationFlowProps = {
     bio: string;
     skills: string[];
   } | null;
+  hasResumeOnFile: boolean;
+  prefilledCvContent: string | null;
   onSubmit: (data: {
     method: ApplicationMethod;
     structuredData: ApplicationStructuredData;
     coverLetter: string;
     resumeFile: File | null;
+    cvChoice: ApplicationMethod;
+    cvContent: string;
   }) => Promise<{ ok: boolean; error?: string; reference?: string }>;
 };
 
-export function JobApplicationFlow({ jobId, jobTitle, employerName, jobSkills, jobQualification, jobExperienceMinYears, candidateProfile, onSubmit }: JobApplicationFlowProps) {
+export function JobApplicationFlow({ jobId, jobTitle, employerName, jobSkills, jobQualification, jobExperienceMinYears, candidateProfile, hasResumeOnFile, prefilledCvContent, onSubmit }: JobApplicationFlowProps) {
   const [method, setMethod] = useState<ApplicationMethod | null>(null);
   const [step, setStep] = useState(0);
   const [data, setData] = useState<ApplicationStructuredData>(emptyApplicationData);
   const [fileEntries, setFileEntries] = useState<FileEntry[]>([]);
   const [resumeEntries, setResumeEntries] = useState<FileEntry[]>([]);
+  const [cvContent, setCvContent] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [pending, startTransition] = useTransition();
 
   function selectMethod(m: ApplicationMethod) {
     setMethod(m);
-    if (m === "profile" && candidateProfile) {
-      setData({
-        ...emptyApplicationData,
-        personal: {
-          fullName: candidateProfile.name,
-          email: candidateProfile.email,
-          phone: candidateProfile.phone,
-          location: candidateProfile.county,
-        },
-        professional: {
-          ...emptyApplicationData.professional,
-          title: candidateProfile.headline,
-          summary: candidateProfile.bio,
-          skills: candidateProfile.skills,
-        },
-      });
+    if (m === "prefilled") {
+      setCvContent(prefilledCvContent ?? "");
+      if (candidateProfile) {
+        setData({
+          ...emptyApplicationData,
+          personal: {
+            fullName: candidateProfile.name,
+            email: candidateProfile.email,
+            phone: candidateProfile.phone,
+            location: candidateProfile.county,
+          },
+          professional: {
+            ...emptyApplicationData.professional,
+            title: candidateProfile.headline,
+            summary: candidateProfile.bio,
+            skills: candidateProfile.skills,
+          },
+        });
+      }
+    } else {
+      setCvContent("");
     }
     setStep(1);
   }
@@ -83,17 +93,19 @@ export function JobApplicationFlow({ jobId, jobTitle, employerName, jobSkills, j
       setError(parsed.error.issues[0]?.message ?? "Please complete all required fields.");
       return;
     }
-    const resumeFile = resumeEntries.find((e) => !e.error)?.file ?? null;
-    if (method === "resume" && !resumeFile) {
-      setError("Please upload a resume.");
+    if (!cvContent.trim()) {
+      setError("Please provide your CV content.");
       return;
     }
+    const resumeFile = resumeEntries.find((e) => !e.error)?.file ?? null;
     startTransition(async () => {
       const result = await onSubmit({
-        method: method ?? "profile",
+        method: method ?? "written",
         structuredData: parsed.data,
         coverLetter: parsed.data.additional.coverLetter,
         resumeFile,
+        cvChoice: method ?? "written",
+        cvContent,
       });
       if (result.ok) {
         setSuccess(`Application submitted successfully. Reference: ${result.reference ?? "N/A"}`);
@@ -124,20 +136,34 @@ export function JobApplicationFlow({ jobId, jobTitle, employerName, jobSkills, j
       </div>
       {error ? <p className={styles.error}>{error}</p> : null}
       <div className={styles.body}>
-        {step === 0 ? <ApplicationMethodSelector method={method} onSelect={selectMethod} /> : null}
-        {step === 1 ? <PersonalSection data={data} onChange={setData} fromProfile={method === "profile"} /> : null}
-        {step === 2 ? <ProfessionalSection data={data} onChange={setData} fromProfile={method === "profile"} jobSkills={jobSkills} /> : null}
-        {step === 3 ? <EducationSection data={data} onChange={setData} fromProfile={method === "profile"} /> : null}
+        {step === 0 ? <ApplicationMethodSelector method={method} onSelect={selectMethod} hasResumeOnFile={hasResumeOnFile} /> : null}
+        {step === 1 ? <PersonalSection data={data} onChange={setData} fromProfile={method === "prefilled"} /> : null}
+        {step === 2 ? <ProfessionalSection data={data} onChange={setData} fromProfile={method === "prefilled"} jobSkills={jobSkills} /> : null}
+        {step === 3 ? <EducationSection data={data} onChange={setData} fromProfile={method === "prefilled"} /> : null}
         {step === 4 ? <CertificationsSection data={data} onChange={setData} /> : null}
         {step === 5 ? (
           <>
             <DocumentsSection data={data} onChange={setData} fileEntries={resumeEntries} onFileEntriesChange={setResumeEntries} />
             <div className={styles.extraFiles}>
-              <FileList label="Additional supporting documents" maxBytes={5_000_000} maxFiles={5} entries={fileEntries} onChange={setFileEntries} />
+              <FileList label="Additional supporting documents (optional)" maxBytes={5_000_000} maxFiles={5} entries={fileEntries} onChange={setFileEntries} />
             </div>
           </>
         ) : null}
-        {step === 6 ? <AdditionalSection data={data} onChange={setData} /> : null}
+        {step === 6 ? (
+          <div className={styles.section}>
+            <h3 className={styles.stepTitle}>CV Content</h3>
+            <textarea
+              className={styles.cvTextarea}
+              value={cvContent}
+              onChange={(e) => setCvContent(e.target.value)}
+              readOnly={method === "prefilled"}
+              placeholder={method === "prefilled" ? "Your CV content from your uploaded resume (read-only)" : "Write your CV content here..."}
+              rows={12}
+            />
+            {method === "prefilled" ? <p className={styles.cvLockNotice}>This CV is prefilled from your uploaded resume and cannot be edited during this application.</p> : null}
+            <AdditionalSection data={data} onChange={setData} />
+          </div>
+        ) : null}
         {step === 7 ? <ApplicationReviewStep data={data} onEdit={(s) => setStep(s)} /> : null}
       </div>
       {step > 0 && step < 8 ? (

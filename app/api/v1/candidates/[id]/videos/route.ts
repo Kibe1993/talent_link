@@ -1,7 +1,8 @@
 import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/server/auth/require-auth";
-import { candidateVideosService } from "@/lib/server/services/candidate-videos.service";
-import { json, toProblem } from "@/lib/server/errors";
+import { candidateVideosService, assertVideoKind, assertVideoLanguage } from "@/lib/server/services/candidate-videos.service";
+import { json, toProblem, ErrValidation, DomainError } from "@/lib/server/errors";
+import { log } from "@/lib/server/logger";
 
 export async function GET(
   _request: NextRequest,
@@ -21,19 +22,24 @@ export async function POST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
+  const { id } = await context.params;
   try {
     const principal = await requireAuth();
-    const { id } = await context.params;
 
     const formData = await request.formData();
     const file = formData.get("file");
-    const kind = formData.get("kind");
-    const language = formData.get("language");
+    const kindRaw = formData.get("kind");
+    const languageRaw = formData.get("language");
     const durationStr = formData.get("durationSeconds");
 
     if (!(file instanceof File)) {
       return json(400, { error: "Missing video file" });
     }
+    if (typeof kindRaw !== "string" || typeof languageRaw !== "string") {
+      throw ErrValidation;
+    }
+    assertVideoKind(kindRaw);
+    assertVideoLanguage(languageRaw);
 
     const bytes = Buffer.from(await file.arrayBuffer());
     const durationSeconds = durationStr ? parseInt(durationStr as string, 10) : null;
@@ -44,13 +50,20 @@ export async function POST(
       bytes,
       mimeType: file.type,
       filename: file.name,
-      kind: (kind as string) ?? "introduction",
-      language: (language as string) ?? "en",
+      kind: kindRaw,
+      language: languageRaw,
       durationSeconds: Number.isFinite(durationSeconds) ? durationSeconds : null,
     });
 
     return json(201, { video });
   } catch (err) {
+    if (!(err instanceof DomainError)) {
+      log.error("candidate_video.upload_failed", {
+        candidateProfileId: id,
+        err: err instanceof Error ? err.message : String(err),
+        stack: err instanceof Error ? err.stack : undefined,
+      });
+    }
     return toProblem(err);
   }
 }

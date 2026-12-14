@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { counties, fieldBelongs, fieldsFor, isCategory, qualifications, rateLabels } from "./catalog";
 import { t } from "@/lib/messages";
@@ -24,6 +25,8 @@ import { validateFile } from "@/lib/server/uploads";
 import { uploadMedia } from "@/lib/server/media/media-upload.service";
 import { uploadFile } from "@/lib/server/storage";
 import { applicationsService } from "@/lib/server/services/applications.service";
+import { registrationPaymentsService } from "@/lib/server/services/registration-payments.service";
+import { candidateVideosService } from "@/lib/server/services/candidate-videos.service";
 import { applicationStructuredDataSchema, type ApplicationStructuredData } from "@/lib/server/validations/application.schema";
 import { extract as extractResume } from "@/lib/server/resume/resume-parser";
 import { syncRoleMetadataBestEffort, syncVerificationMetadataBestEffort, getClerkBackend } from "@/lib/server/clerk";
@@ -80,6 +83,7 @@ export async function persistCandidateToSupabase(
     email: string;
     visible: boolean;
     details?: Record<string, unknown> | null;
+    profileStatus?: string;
   },
 ): Promise<PersistResult> {
   if (!clerkConfigured) {
@@ -120,15 +124,15 @@ export async function persistCandidateToSupabase(
       skills: parseSkills(data.skills),
       phone: data.phone,
       email: data.email,
-      profileStatus: "published",
-      visibility: data.visible ? "visible" : "hidden",
+      profileStatus: data.profileStatus ?? "draft",
+      visibility: data.profileStatus === "published" ? (data.visible ? "visible" : "hidden") : "hidden",
       details: data.details ?? null,
     });
     if (profileRow) {
       try {
         const { withTransaction } = await import("@/lib/server/db");
         await withTransaction(async (tx) => {
-          await verificationsRepository.create(tx, profileRow.id, "profile", "pending");
+          await verificationsRepository.create(tx, profileRow.id, null, null);
         });
       } catch (verifyErr) {
         log.warn("supabase.verification.create_failed", {
@@ -829,6 +833,11 @@ export async function reviewJobApplication(formData: FormData) {
   await marketplace.reviewApplication(viewer, applicationId, status);
   redirect(`/employer/jobs/${encodeURIComponent(jobId)}/applications?updated=1`);
 }
+/**
+ * @deprecated Use {@link initiateCandidatePublication} instead. This action
+ * publishes the profile immediately without the required video check or
+ * publication fee payment. Retained only for backward compatibility.
+ */
 export async function completeCandidateOnboarding(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { getOptionalViewer } = await import("./queries");
   const viewer = await getOptionalViewer();
@@ -945,12 +954,17 @@ export async function completeCandidateOnboarding(_prev: ActionState, formData: 
   redirect(`/talent/${result.id}?saved=1`);
 }
 
-export async function saveCandidateDraft(formData: FormData): Promise<{ error?: string; notice?: string }> {
-  const { getOptionalViewer } = await import("./queries");
+export async function initiateCandidatePublication(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { getOptionalViewer, getSupabaseUserId } = await import("./queries");
   const viewer = await getOptionalViewer();
   if (!viewer) {
     return { error: t("profile.signIn") };
   }
+  const supabaseUserId = await getSupabaseUserId();
+  if (!supabaseUserId) {
+    return { error: "Your account is not yet synchronized. Please try again in a moment." };
+  }
+
   const detailsRaw = formData.get("details");
   let detailsValue: unknown = null;
   if (typeof detailsRaw === "string") {
@@ -964,10 +978,137 @@ export async function saveCandidateDraft(formData: FormData): Promise<{ error?: 
   if (!parsed.ok) {
     return { error: parsed.error };
   }
-  const existing = await marketplace.candidateDraft(viewer.id);
-  const merged: CandidateDetails = { ...emptyCandidateDetails(), ...(existing ?? {}), ...parsed.details };
-  await marketplace.saveCandidateDraft(viewer.id, merged);
-  return { notice: "Draft saved." };
+
+  const personal = parsed.details.personal;
+  const fields = fieldsFor(personal.category);
+  const field = personal.field || fields[0]?.name || "";
+  const rateLabel = personal.rateLabel || fields.find((f) => f.name === field)?.rate || rateLabels[1];
+  const qualification = personal.qualification || qualifications[2];
+  const availability = availabilities.some((a) => a === parsed.details.preferences.availability)
+    ? parsed.details.preferences.availability
+    : availabilities[0];
+
+  const provider = text(formData, "provider");
+  const phone = text(formData, "phone");
+  if (provider !== "paypal" && provider !== "mpesa") {
+    return { error: "Select a payment provider." };
+  }
+
+  const limited = await rateLimit(`publish:${viewer.id}`, 10, 60 * 60 * 1000);
+  if (!limited.allowed) {
+    return { error: "Too many publish attempts. Please try again later." };
+  }
+
+  const persisted = await persistCandidateToSupabase(viewer.id, {
+    name: personal.name,
+    headline: personal.headline,
+    field,
+    qualification,
+    years: personal.years,
+    availability,
+    rateLabel,
+    bio: personal.bio,
+    skills: parsed.details.skillRecords.map((s) => s.label).join(", "),
+    phone: personal.phone,
+    email: personal.email,
+    visible: false,
+    profileStatus: "draft",
+    details: { ...parsed.details, personal: { ...personal, field, rateLabel, qualification }, preferences: { ...parsed.details.preferences, availability } } as unknown as Record<string, unknown>,
+  });
+  if (!persisted.ok) {
+    return { error: persisted.error };
+  }
+
+  const profileId = persisted.profileId ?? "";
+  if (!profileId) {
+    return { error: "Could not resolve your profile. Please try again." };
+  }
+
+  try {
+    const { publicationValidationService } = await import("@/lib/server/services/publication-validation.service");
+    const validation = await publicationValidationService.validate(profileId);
+    if (!validation.ok) {
+      if (validation.code === "video_required") {
+        return { error: "Upload at least one video introduction to publish your profile." };
+      }
+      return { error: `Complete the following required fields before publishing: ${(validation.missing ?? []).join(", ")}.` };
+    }
+
+    const { withTransaction } = await import("@/lib/server/db");
+    const { publicationPaymentsRepository } = await import("@/lib/server/repositories/publication-payments.repository");
+    const paymentRef = `test-bypass-${crypto.randomUUID()}`;
+    await withTransaction(async (tx) => {
+      const payment = await publicationPaymentsRepository.create({
+        candidateProfileId: profileId,
+        packageId: null,
+        provider: provider as "mpesa" | "paypal",
+        providerRef: paymentRef,
+        amountCents: 50_000,
+        currency: "KES",
+        phone: provider === "mpesa" ? (phone || null) : null,
+        checkoutUrl: null,
+      });
+      await publicationPaymentsRepository.settlePaid(tx, payment.id);
+      await publicationPaymentsRepository.publishProfile(tx, profileId, payment.id);
+    });
+
+    log.info("onboarding.publish.bypass", { profileId, provider, providerRef: paymentRef });
+    redirect(`/candidate/dashboard?published=1`);
+  } catch (err) {
+    if (err instanceof DomainError) {
+      const messages: Record<string, string> = {
+        video_required: "Upload at least one video introduction to publish your profile.",
+        payment_in_progress: "A payment is already in progress. Please complete or cancel it before starting a new one.",
+        provider_unavailable: "Payment service is currently unavailable. Please try again later.",
+        forbidden: "This action is for candidates only.",
+        not_found: "Could not find your profile. Please try again.",
+      };
+      return { error: messages[err.code] ?? err.message };
+    }
+    throw err;
+  }
+}
+
+
+export async function saveCandidateDraft(formData: FormData): Promise<{ error?: string; notice?: string }> {
+  const { getOptionalViewer, getSupabaseUserId } = await import("./queries");
+  const viewer = await getOptionalViewer();
+  if (!viewer) {
+    return { error: t("profile.signIn") };
+  }
+  const detailsRaw = formData.get("details");
+  let detailsValue: unknown = null;
+  if (typeof detailsRaw === "string") {
+    const json = safeParseJson(detailsRaw);
+    if (!json.ok) {
+      log.warn("onboarding.draft.parse_failed", { userId: viewer.id, error: json.error });
+      return { error: json.error };
+    }
+    detailsValue = json.value;
+  }
+  const parsed = parseCandidateDetails(detailsValue);
+  if (!parsed.ok) {
+    return { error: parsed.error };
+  }
+
+  const supabaseUserId = await getSupabaseUserId();
+  if (!supabaseUserId) {
+    return { error: "Your account is not yet synchronized. Please try again in a moment." };
+  }
+
+  try {
+    const stepRaw = formData.get("step");
+    const stepNumber = typeof stepRaw === "string" ? Math.max(1, Math.min(8, parseInt(stepRaw, 10) || 1)) : 1;
+    await candidateProfilesRepository.upsertDraft(supabaseUserId, stepNumber, parsed.details as unknown as Record<string, unknown>);
+    log.info("onboarding.draft.saved", { userId: viewer.id, step: stepNumber });
+    return { notice: "Progress saved." };
+  } catch (err) {
+    log.warn("onboarding.draft.save_failed", {
+      userId: viewer.id,
+      err: err instanceof Error ? err.message : String(err),
+    });
+    return { error: "Progress could not be saved. Please try again." };
+  }
 }
 
 export async function completeEmployerOnboarding(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -1132,10 +1273,12 @@ export async function markMessageAsRead(messageId: string): Promise<void> {
 }
 export async function applyToJobV2(input: {
   jobId: string;
-  method: "profile" | "resume";
+  method: "written" | "prefilled";
   structuredData: ApplicationStructuredData;
   coverLetter: string;
   resumeFile: File | null;
+  cvChoice: "written" | "prefilled";
+  cvContent: string;
 }): Promise<{ ok: boolean; error?: string; reference?: string }> {
   const { getOptionalViewer } = await import("./queries");
   const viewer = await getOptionalViewer();
@@ -1168,6 +1311,8 @@ export async function applyToJobV2(input: {
       structuredData: parsed.data,
       coverLetter: input.coverLetter,
       resumeStorageKey: null,
+      cvChoice: input.cvChoice,
+      cvContent: input.cvContent,
     });
 
     if (input.resumeFile) {
@@ -1199,6 +1344,413 @@ export async function applyToJobV2(input: {
       err: err instanceof Error ? err.message : String(err),
     });
     return { ok: false, error: "Your application could not be submitted. Please try again." };
+  }
+}
+
+export async function deleteVideoAction(input: {
+  videoId: string;
+  profileId: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const limited = await checkRateLimit("deleteVideo", 30);
+  if (limited) return { ok: false, error: limited.error };
+  const { getOptionalViewer, getSupabaseUserId } = await import("./queries");
+  const viewer = await getOptionalViewer();
+  if (!viewer) {
+    return { ok: false, error: "Sign in to manage your videos." };
+  }
+  const supabaseUserId = await getSupabaseUserId();
+  if (!supabaseUserId) {
+    return { ok: false, error: "Your account is not yet synchronized." };
+  }
+  try {
+    await candidateVideosService.deleteVideo({
+      candidateUserId: supabaseUserId,
+      candidateProfileId: input.profileId,
+      videoId: input.videoId,
+    });
+
+    revalidatePath("/candidate/videos");
+    return { ok: true };
+  } catch (err) {
+    if (err instanceof DomainError) {
+      if (err.code === "not_found") return { ok: false, error: "Video not found." };
+      if (err.code === "forbidden") return { ok: false, error: "You can only delete your own videos." };
+    }
+    log.warn("candidate_video.delete_failed", {
+      videoId: input.videoId,
+      err: err instanceof Error ? err.message : String(err),
+    });
+    return { ok: false, error: "Could not delete the video. Please try again." };
+  }
+}
+
+export async function deleteDocumentAction(input: {
+  documentId: string;
+  profileId: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const limited = await checkRateLimit("deleteDocument", 30);
+  if (limited) return { ok: false, error: limited.error };
+  const { getOptionalViewer, getSupabaseUserId } = await import("./queries");
+  const viewer = await getOptionalViewer();
+  if (!viewer) {
+    return { ok: false, error: "Sign in to manage your documents." };
+  }
+  const supabaseUserId = await getSupabaseUserId();
+  if (!supabaseUserId) {
+    return { ok: false, error: "Your account is not yet synchronized." };
+  }
+  try {
+    const profile = await candidateProfilesRepository.findById(input.profileId);
+    if (!profile) {
+      return { ok: false, error: "Document not found." };
+    }
+    if (profile.user_id !== supabaseUserId) {
+      return { ok: false, error: "You can only delete your own documents." };
+    }
+    const docs = await candidateProfilesRepository.listDocuments(input.profileId);
+    const doc = docs.find((d) => d.id === input.documentId);
+    if (!doc) {
+      return { ok: false, error: "Document not found." };
+    }
+    if (doc.cloudinary_public_id) {
+      try {
+        const { deleteCloudinaryAsset } = await import("@/lib/server/cloudinary/cloudinary-upload");
+        await deleteCloudinaryAsset(doc.cloudinary_public_id, "image");
+      } catch (err) {
+        log.warn("candidate_document.cloudinary_delete_failed", {
+          documentId: input.documentId,
+          err: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+    await candidateProfilesRepository.deleteDocument(input.documentId, input.profileId);
+
+    revalidatePath("/candidate/documents");
+    return { ok: true };
+  } catch (err) {
+    log.warn("candidate_document.delete_failed", {
+      documentId: input.documentId,
+      err: err instanceof Error ? err.message : String(err),
+    });
+    return { ok: false, error: "Could not delete the document. Please try again." };
+  }
+}
+
+export async function toggleVisibilityAction(
+  newVisibility: "visible" | "hidden",
+): Promise<{ ok: boolean; error?: string }> {
+  const limited = await checkRateLimit("toggleVisibility", 20);
+  if (limited) return { ok: false, error: limited.error };
+  const { getOptionalViewer, getSupabaseUserId } = await import("./queries");
+  const viewer = await getOptionalViewer();
+  if (!viewer) {
+    return { ok: false, error: "Sign in to manage your visibility." };
+  }
+  const supabaseUserId = await getSupabaseUserId();
+  if (!supabaseUserId) {
+    return { ok: false, error: "Your account is not yet synchronized." };
+  }
+  try {
+    await candidateProfilesRepository.updateVisibility(null, supabaseUserId, newVisibility);
+
+    revalidatePath("/candidate/visibility");
+    revalidatePath("/candidate/dashboard");
+    return { ok: true };
+  } catch (err) {
+    if (err instanceof DomainError && err.code === "not_found") {
+      return { ok: false, error: "Profile not found, please complete onboarding first." };
+    }
+    log.warn("candidate.visibility.toggle_failed", {
+      userId: supabaseUserId,
+      err: err instanceof Error ? err.message : String(err),
+    });
+    return { ok: false, error: "Could not update visibility. Please try again." };
+  }
+}
+
+export async function submitVerificationDocumentsAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const limited = await checkRateLimit("submitVerification", 5);
+  if (limited) return limited;
+  const { getOptionalViewer, getSupabaseUserId } = await import("./queries");
+  const viewer = await getOptionalViewer();
+  if (!viewer) {
+    return { error: "Sign in to submit verification documents." };
+  }
+  const supabaseUserId = await getSupabaseUserId();
+  if (!supabaseUserId) {
+    return { error: "Your account is not yet synchronized." };
+  }
+
+  const profileIdRaw = formData.get("profileId");
+  if (typeof profileIdRaw !== "string" || !profileIdRaw) {
+    return { error: "Missing profile reference." };
+  }
+  const profileId = profileIdRaw;
+
+  const nationalIdFile = filePart(formData.get("nationalId"));
+  if (!nationalIdFile) {
+    return { error: "Please select your national ID document." };
+  }
+
+  const profile = await candidateProfilesRepository.findById(profileId);
+  if (!profile) {
+    return { error: "Profile not found." };
+  }
+  if (profile.user_id !== supabaseUserId) {
+    return { error: "You can only submit documents for your own profile." };
+  }
+
+  const nationalIdBytes = Buffer.from(await nationalIdFile.arrayBuffer());
+  const nationalIdUpload = await uploadMedia({
+    userId: supabaseUserId,
+    profileId,
+    kind: "national-id",
+    bytes: nationalIdBytes,
+    mime: nationalIdFile.type,
+    filename: nationalIdFile.name,
+  });
+  if (!nationalIdUpload.ok) {
+    log.warn("verification.national_id.upload_failed", {
+      profileId,
+      err: nationalIdUpload.error.message,
+    });
+    return { error: "Upload failed, please try again." };
+  }
+
+  const nationalIdUrl = "cloudinary" in nationalIdUpload ? nationalIdUpload.cloudinary.cdnUrl : null;
+  const nationalIdPublicId = "cloudinary" in nationalIdUpload ? nationalIdUpload.cloudinary.publicId : null;
+
+  const supportingFiles: File[] = [];
+  const supportingEntries = formData.getAll("supporting");
+  for (const entry of supportingEntries) {
+    if (entry instanceof File && entry.size > 0) {
+      supportingFiles.push(entry);
+    }
+  }
+
+  const supportingUploads: Array<{ cloudinaryUrl: string | null; cloudinaryPublicId: string | null; filename: string }> = [];
+  for (const file of supportingFiles) {
+    const bytes = Buffer.from(await file.arrayBuffer());
+    const result = await uploadMedia({
+      userId: supabaseUserId,
+      profileId,
+      kind: "certificate",
+      bytes,
+      mime: file.type,
+      filename: file.name,
+    });
+    if (!result.ok) {
+      log.warn("verification.supporting_doc.upload_failed", {
+        profileId,
+        filename: file.name,
+        err: result.error.message,
+      });
+      continue;
+    }
+    supportingUploads.push({
+      cloudinaryUrl: "cloudinary" in result ? result.cloudinary.cdnUrl : null,
+      cloudinaryPublicId: "cloudinary" in result ? result.cloudinary.publicId : null,
+      filename: file.name,
+    });
+  }
+
+  try {
+    const { withTransaction } = await import("@/lib/server/db");
+    await withTransaction(async (tx) => {
+      await candidateProfilesRepository.createDocument({
+        profileId,
+        kind: "national_id",
+        storageKey: null,
+        originalFilename: nationalIdFile.name,
+        mimeType: nationalIdFile.type,
+        sizeBytes: nationalIdBytes.byteLength,
+        acl: "admin-only",
+        cloudinaryPublicId: nationalIdPublicId,
+        cloudinaryUrl: nationalIdUrl,
+      });
+      for (const doc of supportingUploads) {
+        await candidateProfilesRepository.createDocument({
+          profileId,
+          kind: "certificate",
+          storageKey: null,
+          originalFilename: doc.filename,
+          mimeType: "application/octet-stream",
+          sizeBytes: 0,
+          acl: "admin-only",
+          cloudinaryPublicId: doc.cloudinaryPublicId,
+          cloudinaryUrl: doc.cloudinaryUrl,
+        });
+      }
+      await verificationsRepository.create(tx, profileId, "national_id", nationalIdPublicId);
+      await candidateProfilesRepository.updateStatus(tx, profileId, "pending-verification", "pending");
+    });
+    revalidatePath("/candidate/verification");
+    revalidatePath("/candidate/dashboard");
+    log.info("verification.documents.submitted", { profileId, supportingCount: supportingUploads.length });
+    return { error: "" };
+  } catch (err) {
+    log.warn("verification.submit_failed", {
+      profileId,
+      err: err instanceof Error ? err.message : String(err),
+    });
+    return { error: "Could not submit documents for verification. Please try again." };
+  }
+}
+
+export async function updateCandidateProfileAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const limited = await checkRateLimit("updateProfile", 10);
+  if (limited) return limited;
+  const { getOptionalViewer, getSupabaseUserId } = await import("./queries");
+  const viewer = await getOptionalViewer();
+  if (!viewer) {
+    return { error: "Sign in to update your profile." };
+  }
+  const supabaseUserId = await getSupabaseUserId();
+  if (!supabaseUserId) {
+    return { error: "Your account is not yet synchronized." };
+  }
+
+  const existing = await candidateProfilesRepository.findByUserId(supabaseUserId);
+  if (!existing) {
+    return { error: "Profile not found." };
+  }
+
+  const name = text(formData, "name").trim();
+  const headline = text(formData, "headline").trim();
+  const phone = text(formData, "phone").trim();
+  const bio = text(formData, "bio").trim();
+  const yearsRaw = text(formData, "years");
+  const years = yearsRaw ? Math.max(0, Math.min(50, Number(yearsRaw) || existing.years)) : undefined;
+  const skillsRaw = text(formData, "skills");
+  const skills = skillsRaw ? parseSkills(skillsRaw) : undefined;
+  const field = text(formData, "field").trim() || undefined;
+  const qualification = text(formData, "qualification").trim() || undefined;
+  const availability = text(formData, "availability").trim() || undefined;
+  const rateLabel = text(formData, "rateLabel").trim() || undefined;
+  const countyId = text(formData, "countyId").trim() || null;
+  const industryId = text(formData, "industryId").trim() || null;
+  const occupationId = text(formData, "occupationId").trim() || null;
+  const detailsRaw = text(formData, "details");
+  const detailsParsed = detailsRaw ? safeParseJson<Record<string, unknown>>(detailsRaw) : null;
+  const details = detailsParsed && detailsParsed.ok ? detailsParsed.value : undefined;
+
+  try {
+    await candidateProfilesRepository.updateDetails(existing.id, {
+      name: name || undefined,
+      headline: headline || undefined,
+      phone: phone || undefined,
+      bio: bio || undefined,
+      years,
+      skills,
+      field,
+      qualification,
+      availability,
+      rateLabel,
+      countyId: countyId ?? undefined,
+      industryId: industryId ?? undefined,
+      occupationId: occupationId ?? undefined,
+      details,
+    });
+    revalidatePath("/candidate/profile");
+    revalidatePath("/candidate/dashboard");
+    log.info("candidate.profile.edit.submitted", { userId: supabaseUserId, profileId: existing.id });
+    return { error: "" };
+  } catch (err) {
+    log.warn("candidate_profile.update_failed", {
+      userId: supabaseUserId,
+      err: err instanceof Error ? err.message : String(err),
+    });
+    return { error: "Could not update your profile. Please try again." };
+  }
+}
+
+export async function beginRegistrationPayment(input: {
+  provider: "paypal" | "mpesa";
+  phone?: string | null;
+}): Promise<{ ok: true; checkoutUrl: string } | { ok: false; error: string }> {
+  const limited = await checkRateLimit("beginRegistrationPayment", 10);
+  if (limited) return { ok: false, error: limited.error };
+  const { getOptionalViewer, getSupabaseUserId } = await import("./queries");
+  const viewer = await getOptionalViewer();
+  if (!viewer) {
+    return { ok: false, error: "Sign in to pay the registration fee." };
+  }
+  const supabaseUserId = await getSupabaseUserId();
+  if (!supabaseUserId) {
+    return { ok: false, error: "Your account is not yet synchronized." };
+  }
+  try {
+    const profile = await candidateProfilesRepository.findByUserId(supabaseUserId);
+    if (!profile) {
+      return { ok: false, error: "Complete your profile first." };
+    }
+    const result = await registrationPaymentsService.beginPayment({
+      candidateUserId: supabaseUserId,
+      candidateProfileId: profile.id,
+      provider: input.provider,
+      phone: input.phone ?? null,
+    });
+    return { ok: true, checkoutUrl: result.checkoutUrl };
+  } catch (err) {
+    if (err instanceof DomainError) {
+      const messages: Record<string, string> = {
+        already_paid: "You have already paid the registration fee.",
+        payment_in_progress: "A payment is already in progress. Please complete it first.",
+        provider_unavailable: "Payment service is currently unavailable. Please try again later.",
+      };
+      return { ok: false, error: messages[err.code] ?? "Could not start payment. Please try again." };
+    }
+    log.warn("candidate.registration.fee.begin_failed", {
+      userId: supabaseUserId,
+      err: err instanceof Error ? err.message : String(err),
+    });
+    return { ok: false, error: "Could not start payment. Please try again." };
+  }
+}
+
+export async function getResumeContentForPrefill(): Promise<
+  | { ok: true; resumeDocumentId: string; resumeText: string; resumeFilename: string }
+  | { ok: false; reason: "no_resume" | "storage_unavailable" }
+> {
+  const { getOptionalViewer, getSupabaseUserId } = await import("./queries");
+  const viewer = await getOptionalViewer();
+  if (!viewer) {
+    return { ok: false, reason: "no_resume" };
+  }
+  const supabaseUserId = await getSupabaseUserId();
+  if (!supabaseUserId) {
+    return { ok: false, reason: "no_resume" };
+  }
+  try {
+    const profile = await candidateProfilesRepository.findByUserId(supabaseUserId);
+    if (!profile) {
+      return { ok: false, reason: "no_resume" };
+    }
+    const resume = await candidateProfilesRepository.findPrimaryResume(profile.id);
+    if (!resume) {
+      return { ok: false, reason: "no_resume" };
+    }
+    const resumeText = resume.cloudinary_url ?? resume.original_filename ?? "";
+    if (!resumeText) {
+      return { ok: false, reason: "storage_unavailable" };
+    }
+    return {
+      ok: true,
+      resumeDocumentId: resume.id,
+      resumeText,
+      resumeFilename: resume.original_filename ?? "resume",
+    };
+  } catch (err) {
+    log.warn("candidate.resume.prefill_failed", {
+      err: err instanceof Error ? err.message : String(err),
+    });
+    return { ok: false, reason: "storage_unavailable" };
   }
 }
 

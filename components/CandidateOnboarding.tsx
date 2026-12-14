@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, useRef, useMemo, useEffect } from "react";
-import { completeCandidateOnboarding, saveCandidateDraft, type ActionState } from "@/lib/marketplace/actions";
+import { initiateCandidatePublication, saveCandidateDraft, type ActionState } from "@/lib/marketplace/actions";
 import { categories, counties, fieldsFor, qualifications, rateLabels } from "@/lib/marketplace/catalog";
 import { emptyCandidateDetails, emptyPersonal } from "@/lib/marketplace/onboarding";
 import { availabilities } from "@/lib/marketplace/types";
@@ -10,6 +10,8 @@ import { Stepper, type Step, type StepStatus } from "@/components/ui/stepper";
 import { LocationInput } from "@/components/ui/location-input";
 import { FileList, type FileEntry } from "@/components/ui/file-list";
 import { RequiredLabel } from "@/components/ui/required-label";
+import { VideoUploader, type CandidateVideoRow, type VideoKind, type VideoLanguage } from "@/components/ui/video-uploader";
+import { PaymentProviderSelect, type PaymentProvider } from "@/components/ui/payment-provider-select";
 import styles from "./CandidateOnboarding.module.css";
 
 const stepLabels = [
@@ -31,22 +33,45 @@ const guidedQuestions = [
   "How would your strengths benefit an employer?",
 ];
 
+function validateStep(step: number, details: CandidateDetails, videoCount: number): string[] {
+  const errors: string[] = [];
+  const p = details.personal;
+  if (step === 0) {
+    if (!p.name.trim()) errors.push("Full name is required.");
+    if (!p.headline.trim()) errors.push("Professional headline is required.");
+    if (!p.email.trim()) errors.push("Email is required.");
+    if (!p.phone.trim()) errors.push("Phone is required.");
+    if (p.bio.trim().length < 20) errors.push("Professional summary must be at least 20 characters.");
+  }
+  if (step === 1) {
+    if (!p.years || Number.isNaN(Number(p.years))) errors.push("Years of experience is required.");
+  }
+  if (step === 5) {
+    if (videoCount < 1) errors.push("At least one video introduction is required.");
+  }
+  return errors;
+}
+
 export function CandidateOnboarding({
   name,
   email,
   draft,
+  profileId,
   headline = "",
   phone = "",
   bio = "",
   years = 1,
+  paymentError = false,
 }: {
   name: string;
   email: string;
   draft: CandidateDetails | null;
+  profileId: string | null;
   headline?: string;
   phone?: string;
   bio?: string;
   years?: number;
+  paymentError?: boolean;
 }) {
   const [state, setState] = useState<ActionState>({ error: "" });
   const [pending, startTransition] = useTransition();
@@ -71,7 +96,28 @@ export function CandidateOnboarding({
   const [category, setCategory] = useState<string>(details.personal.category || categories[0].id);
   const [photoEntries, setPhotoEntries] = useState<FileEntry[]>([]);
   const [resumeEntries, setResumeEntries] = useState<FileEntry[]>([]);
+  const [videos, setVideos] = useState<CandidateVideoRow[]>([]);
+  const [publishError, setPublishError] = useState<string | null>(paymentError ? "Your payment did not complete. Please try again." : null);
   const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (!profileId) return;
+    let cancelled = false;
+    fetch(`/api/v1/candidates/${profileId}/videos`)
+      .then((res) => (res.ok ? res.json() : Promise.resolve({ videos: [] })))
+      .then((body: { videos: CandidateVideoRow[] }) => {
+        if (!cancelled && Array.isArray(body.videos)) {
+          setVideos(body.videos);
+        }
+      })
+      .catch(() => { /* ignore load failure — empty state */ });
+    return () => { cancelled = true; };
+  }, [profileId]);
+
+  const videoCount = videos.length;
+  const educationQualification = details.education[0]?.qualification ?? "";
+  const requiresEnglish = ["diploma", "degree", "masters", "phd", "bachelors", "master", "doctorate"].includes(educationQualification.toLowerCase());
+  const videoLanguage: VideoLanguage = requiresEnglish ? "english" : "english";
 
   const stepperSteps: Step[] = stepLabels.map((label, index) => {
     const status: StepStatus = index < step ? "complete" : index === step ? "current" : "upcoming";
@@ -95,6 +141,11 @@ export function CandidateOnboarding({
   }
 
   function next() {
+    const errors = validateStep(step, details, videoCount);
+    if (errors.length > 0) {
+      setNotice(errors.join(" "));
+      return;
+    }
     if (step < stepLabels.length - 1) {
       setStep(step + 1);
       setNotice("");
@@ -113,15 +164,44 @@ export function CandidateOnboarding({
     setNotice("");
   }
 
-  function handlePublish() {
+  function handlePublish(provider: PaymentProvider, phone: string | null) {
     if (!formRef.current) return;
     const formData = new FormData(formRef.current);
     const photoFile = photoEntries.find((e) => !e.error)?.file;
     const resumeFile = resumeEntries.find((e) => !e.error)?.file;
     if (photoFile) formData.set("photo", photoFile);
     if (resumeFile) formData.set("resume", resumeFile);
+    formData.set("provider", provider);
+    if (phone) formData.set("phone", phone);
+
+    console.group("🔍 initiateCandidatePublication — submitted fields");
+    console.log("provider:", provider);
+    console.log("phone:", phone);
+    console.log("profileId:", profileId);
+    console.log("videoCount:", videoCount);
+    console.log("details (full object):", details);
+    console.log("details.personal:", details.personal);
+    console.log("details.personal.name:", details.personal.name);
+    console.log("details.personal.headline:", details.personal.headline);
+    console.log("details.personal.email:", details.personal.email);
+    console.log("details.personal.phone:", details.personal.phone);
+    console.log("details.personal.bio:", details.personal.bio);
+    console.log("details.personal.bio.length:", details.personal.bio?.length ?? 0);
+    console.log("details.personal.years:", details.personal.years);
+    console.log("details.skillRecords:", details.skillRecords);
+    console.log("details.skillRecords.length:", details.skillRecords.length);
+    console.log("details.experience:", details.experience);
+    console.log("details.education:", details.education);
+    console.log("details.certifications:", details.certifications);
+    console.log("details.preferences:", details.preferences);
+    console.log("details.socialProfiles:", details.socialProfiles);
+    console.log("photoFile:", photoFile?.name ?? "none");
+    console.log("resumeFile:", resumeFile?.name ?? "none");
+    console.log("formData entries:", Array.from(formData.entries()).map(([k, v]) => [k, v instanceof File ? `File(${v.name}, ${v.size} bytes)` : v]));
+    console.groupEnd();
+
     startTransition(async () => {
-      const result = await completeCandidateOnboarding(state, formData);
+      const result = await initiateCandidatePublication(state, formData);
       if (result.error) {
         setState(result);
       }
@@ -146,9 +226,9 @@ export function CandidateOnboarding({
         {step === 2 ? <ExperienceStep details={details} patch={patch} skipEmploymentHistory={skipEmploymentHistory} /> : null}
         {step === 3 ? <PreferencesStep details={details} patch={patch} skill={skill} setSkill={setSkill} /> : null}
         {step === 4 ? <DocumentsStep photoEntries={photoEntries} setPhotoEntries={setPhotoEntries} resumeEntries={resumeEntries} setResumeEntries={setResumeEntries} /> : null}
-        {step === 5 ? <VideoStep /> : null}
+        {step === 5 ? <VideoStep profileId={profileId} videos={videos} onUploaded={(v) => setVideos((prev) => [v, ...prev])} onDeleted={(vid) => setVideos((prev) => prev.filter((v) => v.id !== vid))} educationQualification={educationQualification} /> : null}
         {step === 6 ? <SocialStep details={details} patch={patch} /> : null}
-        {step === 7 ? <ReviewStep details={details} name={name} headline={headline} goTo={goTo} pending={pending} onPublish={handlePublish} /> : null}
+        {step === 7 ? <ReviewStep details={details} name={name} headline={headline} goTo={goTo} pending={pending} onPublish={handlePublish} videoCount={videoCount} profileId={profileId} publishError={publishError} onPublishErrorClear={() => setPublishError(null)} /> : null}
       </div>
       {step < 7 ? (
         <div className={styles.actions}>
@@ -437,16 +517,59 @@ function DocumentsStep({ photoEntries, setPhotoEntries, resumeEntries, setResume
   );
 }
 
-function VideoStep() {
+function VideoStep({ profileId, videos, onUploaded, onDeleted, educationQualification }: {
+  profileId: string | null;
+  videos: CandidateVideoRow[];
+  onUploaded: (video: CandidateVideoRow) => void;
+  onDeleted: (videoId: string) => void;
+  educationQualification: string;
+}) {
+  const requiresEnglish = ["diploma", "degree", "masters", "phd", "bachelors", "master", "doctorate"].includes(educationQualification.toLowerCase());
+  const languageNote = requiresEnglish
+    ? "English is required."
+    : "English or Kiswahili is accepted.";
+  const language: VideoLanguage = "english";
+
+  if (!profileId) {
+    return (
+      <>
+        <h3 className={styles.stepTitle}>Video introductions</h3>
+        <p className={styles.notice}>Save your profile first to start uploading video introductions.</p>
+      </>
+    );
+  }
+
   return (
     <>
       <h3 className={styles.stepTitle}>Video introductions</h3>
-      <p className={styles.notice}>Video introductions are coming soon. You&apos;ll be able to record a general introduction and a guided introduction with structured questions.</p>
-      <h4 className={styles.subTitle}>Guided questions (coming soon)</h4>
+      <p className={styles.notice}>A video introduction is required to publish your profile. Upload a general introduction and a guided introduction with structured questions.</p>
+      <div className={styles.grid}>
+        <div className={styles.full}>
+          <VideoUploader
+            kind="general"
+            profileId={profileId}
+            existingVideos={videos}
+            language={language}
+            onUploaded={onUploaded}
+            onDeleted={onDeleted}
+          />
+        </div>
+        <div className={styles.full}>
+          <VideoUploader
+            kind="guided"
+            profileId={profileId}
+            existingVideos={videos}
+            language={language}
+            onUploaded={onUploaded}
+            onDeleted={onDeleted}
+          />
+        </div>
+      </div>
+      <h4 className={styles.subTitle}>Guided questions</h4>
       <ol className={styles.questionList}>
         {guidedQuestions.map((question) => <li key={question}>{question}</li>)}
       </ol>
-      <p className={styles.notice}>Language requirements will be determined by your education level: diploma and above → English required; below diploma → English or Kiswahili accepted.</p>
+      <p className={styles.notice}>{languageNote}</p>
     </>
   );
 }
@@ -486,14 +609,22 @@ function SocialStep({ details, patch }: {
   );
 }
 
-function ReviewStep({ details, name, headline, goTo, pending, onPublish }: {
+function ReviewStep({ details, name, headline, goTo, pending, onPublish, videoCount, profileId, publishError, onPublishErrorClear }: {
   details: CandidateDetails;
   name: string;
   headline: string;
   goTo: (step: number) => void;
   pending: boolean;
-  onPublish: () => void;
+  onPublish: (provider: PaymentProvider, phone: string | null) => void;
+  videoCount: number;
+  profileId: string | null;
+  publishError: string | null;
+  onPublishErrorClear: () => void;
 }) {
+  const PUBLICATION_FEE_CENTS = 50_000;
+  const PUBLICATION_CURRENCY = "KES";
+  const videoMissing = videoCount < 1;
+
   return (
     <>
       <h3 className={styles.stepTitle}>Review your profile</h3>
@@ -526,7 +657,7 @@ function ReviewStep({ details, name, headline, goTo, pending, onPublish }: {
         </button>
         <button type="button" className={styles.reviewCard} onClick={() => goTo(5)}>
           <h4>Video introductions</h4>
-          <p>Coming soon</p>
+          <p>{videoCount} video{videoCount === 1 ? "" : "s"} uploaded</p>
           <span className={styles.editLink}>Edit</span>
         </button>
         <button type="button" className={styles.reviewCard} onClick={() => goTo(6)}>
@@ -536,8 +667,27 @@ function ReviewStep({ details, name, headline, goTo, pending, onPublish }: {
         </button>
       </div>
       <div className={styles.publishSection}>
-        <p className={styles.notice}>Publishing makes your profile visible to employers searching for talent. You can hide it at any time from your dashboard.</p>
-        <button type="button" className={styles.publishButton} disabled={pending} onClick={onPublish}>{pending ? "Publishing..." : "Publish profile"}</button>
+        {publishError ? (
+          <p className={styles.error}>{publishError}</p>
+        ) : null}
+        {videoMissing ? (
+          <>
+            <p className={styles.error}>Upload at least one video introduction to publish your profile.</p>
+            <button type="button" className={styles.publishButton} disabled onClick={() => goTo(5)}>Publish profile</button>
+          </>
+        ) : !profileId ? (
+          <p className={styles.notice}>Save your profile first to publish.</p>
+        ) : (
+          <>
+            <p className={styles.notice}>Publishing requires a one-time publication fee. Your profile becomes visible to employers after payment is confirmed.</p>
+            <PaymentProviderSelect
+              feeAmountCents={PUBLICATION_FEE_CENTS}
+              currency={PUBLICATION_CURRENCY}
+              onSubmit={(provider, phone) => { onPublishErrorClear(); onPublish(provider, phone); }}
+              disabled={pending}
+            />
+          </>
+        )}
       </div>
     </>
   );

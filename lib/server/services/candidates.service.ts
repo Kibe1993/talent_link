@@ -5,6 +5,9 @@ import { entitlementsRepository } from "../repositories/entitlements.repository"
 import { eventsRepository } from "../repositories/events.repository";
 import { messagesRepository } from "../repositories/messages.repository";
 import { ErrNotFound } from "../errors";
+import { log } from "../logger";
+import { parseCandidateDetails } from "../../marketplace/onboarding";
+import type { CandidateDetails } from "../../marketplace/types";
 
 const STALE_PROFILE_DAYS = 90;
 const TIER_BRONZE = "Bronze";
@@ -104,5 +107,63 @@ export const candidatesService = {
         unreadMessages,
       },
     };
+  },
+
+  async ensureDraftProfile(userId: string, seed: {
+    name: string;
+    email: string;
+    headline?: string;
+    phone?: string;
+    bio?: string;
+  }): Promise<CandidateProfileRow> {
+    const existing = await candidateProfilesRepository.findByUserId(userId);
+    if (existing) {
+      return existing;
+    }
+    return candidateProfilesRepository.upsert(null, {
+      userId,
+      countyId: null,
+      industryId: null,
+      occupationId: null,
+      name: seed.name || "Candidate",
+      headline: seed.headline ?? "",
+      field: "",
+      qualification: "",
+      years: 0,
+      availability: "full-time",
+      rateLabel: "",
+      bio: seed.bio ?? "",
+      skills: [],
+      phone: seed.phone ?? "",
+      email: seed.email,
+      profileStatus: "draft",
+      visibility: "hidden",
+      details: null,
+    });
+  },
+
+  async loadMergedDraft(userId: string): Promise<CandidateDetails | null> {
+    try {
+      const drafts = await candidateProfilesRepository.getDrafts(userId);
+      if (drafts.length === 0) {
+        return null;
+      }
+      let merged: Record<string, unknown> = {};
+      for (const draft of drafts) {
+        merged = { ...merged, ...draft.data };
+      }
+      const parsed = parseCandidateDetails(merged);
+      if (!parsed.ok) {
+        log.warn("onboarding.draft.load_parse_failed", { userId, error: parsed.error });
+        return null;
+      }
+      return parsed.details;
+    } catch (err) {
+      log.warn("onboarding.draft.load_failed", {
+        userId,
+        err: err instanceof Error ? err.message : String(err),
+      });
+      return null;
+    }
   },
 };

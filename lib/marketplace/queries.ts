@@ -256,6 +256,17 @@ export async function getSupabaseUserId(): Promise<string | null> {
   return user.id;
 }
 
+export const getCandidateAvatarUrl = cache(async (): Promise<string | null> => {
+  const supabaseUserId = await getSupabaseUserId();
+  if (!supabaseUserId) return null;
+  try {
+    const profile = await candidateProfilesRepository.findByUserId(supabaseUserId);
+    return profile?.photo_cloudinary_url ?? null;
+  } catch {
+    return null;
+  }
+});
+
 function rowToCard(row: CandidateProfileRow): TalentCardData {
   return {
     id: row.id,

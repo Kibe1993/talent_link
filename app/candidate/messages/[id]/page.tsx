@@ -3,8 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
 import styles from "./page.module.css";
-import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
-import { getOptionalViewer } from "@/lib/marketplace/queries";
+import { requireCandidateAsync, accessRedirect } from "@/lib/marketplace/accounts";
+import { getOptionalViewer, getCandidateAvatarUrl } from "@/lib/marketplace/queries";
 import { markMessageAsRead } from "@/lib/marketplace/actions";
 import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
 import { Card } from "@/components/ui/card";
@@ -32,7 +32,7 @@ export default async function CandidateMessageViewPage({
   params: Promise<{ id: string }>;
 }) {
   const viewer = await getOptionalViewer();
-  const access = requireCandidate(viewer);
+  const access = await requireCandidateAsync(viewer);
   if (!access.ok) {
     redirect(accessRedirect("candidate", access.reason));
   }
@@ -47,7 +47,8 @@ export default async function CandidateMessageViewPage({
     await markMessageAsRead(id);
   }
 
-  const dashboardUser: DashboardUser = { name: viewer!.name, role: "candidate" };
+  const avatarUrl = await getCandidateAvatarUrl();
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "candidate", avatarUrl: avatarUrl ?? undefined };
   return (
     <DashboardLayout nav={CANDIDATE_NAV_GROUPS} user={dashboardUser}>
       <div className={styles.main}>

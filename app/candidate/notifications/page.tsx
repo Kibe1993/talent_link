@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
-import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
-import { getOptionalViewer } from "@/lib/marketplace/queries";
+import { requireCandidateAsync, accessRedirect } from "@/lib/marketplace/accounts";
+import { getOptionalViewer, getCandidateAvatarUrl } from "@/lib/marketplace/queries";
 import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
 import { CANDIDATE_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 import { NotificationsList } from "@/components/notifications/NotificationsList";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function CandidateNotificationsPage() {
   const viewer = await getOptionalViewer();
-  const access = requireCandidate(viewer);
+  const access = await requireCandidateAsync(viewer);
   if (!access.ok) {
     redirect(accessRedirect("candidate", access.reason));
   }
@@ -20,7 +20,8 @@ export default async function CandidateNotificationsPage() {
     notificationsService.countUnread(viewer!.id),
   ]);
 
-  const dashboardUser: DashboardUser = { name: viewer!.name, role: "candidate" };
+  const avatarUrl = await getCandidateAvatarUrl();
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "candidate", avatarUrl: avatarUrl ?? undefined };
   return (
     <DashboardLayout nav={CANDIDATE_NAV_GROUPS} user={dashboardUser}>
       <NotificationsList

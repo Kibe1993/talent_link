@@ -5,23 +5,40 @@ const mpesaBase = process.env.MPESA_API_BASE ?? "https://sandbox.safaricom.co.ke
 
 type LiveCheckout = { ok: true; checkoutUrl: string; providerRef: string } | { ok: false; detail: string };
 
-export async function createLiveCheckout(input: {
+export interface LiveCheckoutInput {
   provider: PaymentProvider;
   amount: number;
   phone: string | null;
   paymentId: string;
   origin: string;
-}): Promise<LiveCheckout> {
+  paypalReturnUrl?: string;
+  paypalCancelUrl?: string;
+  description?: string;
+}
+
+export async function createLiveCheckout(input: LiveCheckoutInput): Promise<LiveCheckout> {
   if (input.provider === "paypal") {
-    return createPayPalOrder(input.amount, input.origin);
+    return createPayPalOrder(
+      input.amount,
+      input.origin,
+      input.paypalReturnUrl ?? `${input.origin}/checkout/paypal/return`,
+      input.paypalCancelUrl ?? `${input.origin}/pricing?error=cancelled`,
+      input.description ?? "Talent Link employer package",
+    );
   }
   if (!input.phone) {
     return { ok: false, detail: "M-Pesa needs a Safaricom number." };
   }
-  return createMpesaStk(input.phone, input.amount, input.paymentId, input.origin);
+  return createMpesaStk(input.phone, input.amount, input.paymentId, input.origin, input.description ?? "Talent Link package");
 }
 
-async function createPayPalOrder(amountKes: number, origin: string): Promise<LiveCheckout> {
+async function createPayPalOrder(
+  amountKes: number,
+  origin: string,
+  returnUrl: string,
+  cancelUrl: string,
+  description: string,
+): Promise<LiveCheckout> {
   const clientId = process.env.PAYPAL_CLIENT_ID;
   const secret = process.env.PAYPAL_CLIENT_SECRET;
   if (!clientId || !secret) {
@@ -51,10 +68,10 @@ async function createPayPalOrder(amountKes: number, origin: string): Promise<Liv
     },
     body: JSON.stringify({
       intent: "CAPTURE",
-      purchase_units: [{ amount: { currency_code: "USD", value: usd }, description: "Talent Link employer package" }],
+      purchase_units: [{ amount: { currency_code: "USD", value: usd }, description }],
       application_context: {
-        return_url: `${origin}/checkout/paypal/return`,
-        cancel_url: `${origin}/pricing?error=cancelled`,
+        return_url: returnUrl,
+        cancel_url: cancelUrl,
         user_action: "PAY_NOW",
       },
     }),
@@ -105,7 +122,7 @@ export async function capturePayPalOrder(orderId: string): Promise<"approved" | 
   return body.status === "COMPLETED" ? "approved" : "declined";
 }
 
-async function createMpesaStk(phone: string, amount: number, paymentId: string, origin: string): Promise<LiveCheckout> {
+async function createMpesaStk(phone: string, amount: number, paymentId: string, origin: string, description: string): Promise<LiveCheckout> {
   const key = process.env.MPESA_CONSUMER_KEY;
   const secret = process.env.MPESA_CONSUMER_SECRET;
   const shortcode = process.env.MPESA_SHORTCODE;
@@ -143,7 +160,7 @@ async function createMpesaStk(phone: string, amount: number, paymentId: string, 
       PhoneNumber: phone,
       CallBackURL: callback,
       AccountReference: paymentId.slice(0, 12),
-      TransactionDesc: "Talent Link package",
+      TransactionDesc: description,
     }),
   });
   if (!stk.ok) {

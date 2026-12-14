@@ -1,6 +1,6 @@
 # Production Readiness Checklist — Talent Link / HR Assistant
 
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-14
 **Application:** Next.js 16.4.4 — single-service after Go backend removal
 **Production URL:** https://talentlink-six.vercel.app
 **Repository:** https://github.com/Kibe1993/talent_link.git
@@ -28,6 +28,7 @@ Migrations to apply (in order):
 | `000012_applications.js` | Job applications table | Required for apply flow |
 | `000013_storage_buckets.sql` | Supabase Storage buckets + policies | **Run via Supabase dashboard SQL editor**, not node-pg-migrate |
 | `000014_drop_orphaned_tables.js` | Drop `legacy_id_map` if empty | Run `verify-orphaned-tables.ts` first |
+| `000023_candidate_publication_payments.js` | Candidate publication payments table, video constraint fix, candidate-publication package | Relaxes `packages.access_duration_days` CHECK to `>= 0` |
 
 Verify orphaned tables are safe to drop:
 
@@ -86,6 +87,7 @@ All variables must be set in **`.env.local`** at the repo root for local dev, an
 | `PROVISIONING_ADMIN_ALLOWLIST` | Comma-separated Clerk user IDs allowed to provision admins | ✅ Yes |
 | `WEB_ORIGIN` | Comma-separated allowed CORS origins | ✅ Yes |
 | `NEXT_PUBLIC_SITE_URL` | Public site URL (used for absolute URLs in emails) | ✅ Yes |
+| `CANDIDATE_PUBLICATION_FEE_CENTS` | Candidate profile publication fee in cents (default: `50000` = KES 500) | ⚠️ Optional — defaults to KES 500 if unset |
 
 ### Supabase connection gotcha
 
@@ -137,12 +139,12 @@ npm run build             # next build
 npm run lint              # eslint
 ```
 
-### Expected results (2026-12-11)
+### Expected results (2026-12-14)
 
 - `npx tsc --noEmit` — clean ✅
-- `npm run test` — 787 tests pass (48 test files) ✅
+- `npm run test` — 1013 tests pass (66 test files) ✅
 - `npm run build` — all pages generated ✅
-- `npm run lint` — 31 problems (3 pre-existing errors in `scripts/seed-dummy-employers.js`, 28 warnings) ✅
+- `npm run lint` — 0 errors (41 pre-existing warnings) ✅
 
 ---
 
@@ -196,6 +198,18 @@ npm run lint              # eslint
 - [x] This document (`docs/PRODUCTION_READINESS.md`)
 - [x] `AGENTS.md` updated with new conventions
 
+### Phase 6 — Candidate Onboarding & Pay-on-Publish
+- [x] Migration `000023` — `candidate_publication_payments` table, video constraint fix, candidate-publication package
+- [x] Video upload service — type-discriminated size limits (100 MB general / 150 MB guided), corrected `kind`/`language` domains, `deleteVideo` method
+- [x] Publication validation service — video count ≥ 1 + compulsory fields check
+- [x] Publication payment service — `initiate` (validation → pending check → checkout → persist) + `settle` (transactional with `FOR UPDATE` lock)
+- [x] PayPal return page + M-Pesa webhook routing for candidate publication payments
+- [x] Frontend — `VideoUploader` + `PaymentProviderSelect` components, `ReviewStep` publish gating
+- [x] Server action `initiateCandidatePublication` — validation → draft persist → payment initiate → redirect
+- [x] Draft persistence migrated to Supabase (`candidate_drafts` table via `upsertDraft`/`getDrafts`)
+- [x] `completeCandidateOnboarding` marked `@deprecated` (retained for backward compatibility)
+- [x] Rate limiting on publication payment initiation (10/hour per candidate)
+
 ---
 
 ## 7. Deferred Items (Not Blocking Production)
@@ -204,6 +218,7 @@ npm run lint              # eslint
 - **End-to-end (e2e) tests** — Playwright/Cypress suite not yet added; contract tests + DFX tests cover the critical paths
 - **Per-section React Query migration** — React Query fully removed; if a caching layer is needed later, evaluate SWR or a Supabase-backed cache
 - **Skill taxonomy import** — `taxonomyId` field exists on skill records but the taxonomy import pipeline is not yet wired
+- **`completeCandidateOnboarding` removal** — marked `@deprecated` in favor of `initiateCandidatePublication`; retained for backward compatibility, scheduled for removal in a follow-up cleanup
 
 ---
 

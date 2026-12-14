@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   pingDatabase: vi.fn(),
   uploadVideoAsset: vi.fn(),
   resolveAssetUrl: vi.fn(),
+  deleteCloudinaryAsset: vi.fn(),
 }));
 
 vi.mock("@clerk/nextjs/server", () => ({
@@ -27,7 +28,7 @@ vi.mock("@/lib/server/db", () => ({
 vi.mock("@/lib/server/cloudinary/cloudinary-upload", () => ({
   uploadVideoAsset: mocks.uploadVideoAsset,
   uploadImage: vi.fn(),
-  deleteCloudinaryAsset: vi.fn(),
+  deleteCloudinaryAsset: mocks.deleteCloudinaryAsset,
 }));
 
 vi.mock("@/lib/server/media/asset-resolver", () => ({
@@ -36,7 +37,7 @@ vi.mock("@/lib/server/media/asset-resolver", () => ({
   resolveLogoUrl: vi.fn(),
 }));
 
-import { candidateVideosService, validateVideo, MAX_VIDEO_SIZE, ALLOWED_MIME_TYPES } from "@/lib/server/services/candidate-videos.service";
+import { candidateVideosService, validateVideo, MAX_GENERAL_VIDEO_SIZE, MAX_GUIDED_VIDEO_SIZE, ALLOWED_MIME_TYPES } from "@/lib/server/services/candidate-videos.service";
 import { createFakePool, type FakePool } from "@/tests/helpers/mock-pool";
 import {
   candidatePrincipal,
@@ -98,13 +99,14 @@ function makeVideo(overrides: Partial<{
   language: string;
   duration_seconds: number | null;
   size_bytes: number;
+  cloudinary_public_id: string;
 }> = {}) {
   return {
     id: VIDEO_ID,
     candidate_profile_id: CANDIDATE_PROFILE_ID,
-    kind: "introduction",
+    kind: "general",
     storage_key: STORAGE_KEY,
-    language: "en",
+    language: "english",
     duration_seconds: 60,
     size_bytes: 5_000_000,
     created_at: new Date(),
@@ -115,27 +117,35 @@ function makeVideo(overrides: Partial<{
 
 describe("validateVideo", () => {
   it("accepts video/mp4 with .mp4 extension under size limit", () => {
-    expect(() => validateVideo("video/mp4", "intro.mp4", 1000)).not.toThrow();
+    expect(() => validateVideo("video/mp4", "intro.mp4", 1000, "general")).not.toThrow();
   });
 
   it("accepts video/webm with .webm extension under size limit", () => {
-    expect(() => validateVideo("video/webm", "intro.webm", 1000)).not.toThrow();
+    expect(() => validateVideo("video/webm", "intro.webm", 1000, "general")).not.toThrow();
   });
 
   it("rejects unsupported MIME type", () => {
-    expect(() => validateVideo("video/avi", "intro.avi", 1000)).toThrow();
+    expect(() => validateVideo("video/avi", "intro.avi", 1000, "general")).toThrow();
   });
 
   it("rejects unsupported extension even with valid MIME", () => {
-    expect(() => validateVideo("video/mp4", "intro.mov", 1000)).toThrow();
+    expect(() => validateVideo("video/mp4", "intro.mov", 1000, "general")).toThrow();
   });
 
-  it("rejects video over 50MB", () => {
-    expect(() => validateVideo("video/mp4", "intro.mp4", MAX_VIDEO_SIZE + 1)).toThrow();
+  it("rejects general video over 100MB", () => {
+    expect(() => validateVideo("video/mp4", "intro.mp4", MAX_GENERAL_VIDEO_SIZE + 1, "general")).toThrow();
+  });
+
+  it("accepts guided video up to 150MB", () => {
+    expect(() => validateVideo("video/mp4", "intro.mp4", MAX_GUIDED_VIDEO_SIZE, "guided")).not.toThrow();
+  });
+
+  it("rejects guided video over 150MB", () => {
+    expect(() => validateVideo("video/mp4", "intro.mp4", MAX_GUIDED_VIDEO_SIZE + 1, "guided")).toThrow();
   });
 
   it("rejects empty video", () => {
-    expect(() => validateVideo("video/mp4", "intro.mp4", 0)).toThrow();
+    expect(() => validateVideo("video/mp4", "intro.mp4", 0, "general")).toThrow();
   });
 
   it("exports ALLOWED_MIME_TYPES with video/mp4 and video/webm", () => {
@@ -171,8 +181,8 @@ describe("candidateVideosService — contract", () => {
         bytes: Buffer.alloc(5_000_000),
         mimeType: "video/mp4",
         filename: "intro.mp4",
-        kind: "introduction",
-        language: "en",
+        kind: "general",
+        language: "english",
         durationSeconds: 60,
       });
 
@@ -196,8 +206,8 @@ describe("candidateVideosService — contract", () => {
           bytes: Buffer.alloc(100),
           mimeType: "video/mp4",
           filename: "intro.mp4",
-          kind: "introduction",
-          language: "en",
+          kind: "general",
+          language: "english",
           durationSeconds: null,
         }),
       ).rejects.toMatchObject({ code: "not_found" });
@@ -216,8 +226,8 @@ describe("candidateVideosService — contract", () => {
           bytes: Buffer.alloc(100),
           mimeType: "video/mp4",
           filename: "intro.mp4",
-          kind: "introduction",
-          language: "en",
+          kind: "general",
+          language: "english",
           durationSeconds: null,
         }),
       ).rejects.toMatchObject({ code: "forbidden" });
@@ -236,8 +246,8 @@ describe("candidateVideosService — contract", () => {
           bytes: Buffer.alloc(100),
           mimeType: "video/avi",
           filename: "intro.avi",
-          kind: "introduction",
-          language: "en",
+          kind: "general",
+          language: "english",
           durationSeconds: null,
         }),
       ).rejects.toMatchObject({ code: "unsupported_video_format" });
@@ -253,11 +263,11 @@ describe("candidateVideosService — contract", () => {
         candidateVideosService.uploadVideo({
           candidateUserId: CANDIDATE_USER_ID,
           candidateProfileId: CANDIDATE_PROFILE_ID,
-          bytes: Buffer.alloc(MAX_VIDEO_SIZE + 1),
+          bytes: Buffer.alloc(MAX_GENERAL_VIDEO_SIZE + 1),
           mimeType: "video/mp4",
           filename: "intro.mp4",
-          kind: "introduction",
-          language: "en",
+          kind: "general",
+          language: "english",
           durationSeconds: null,
         }),
       ).rejects.toMatchObject({ code: "video_too_large" });
@@ -378,6 +388,134 @@ describe("candidateVideosService — contract", () => {
       await expect(
         candidateVideosService.getSignedVideoUrl(seed.clerkUserId, CANDIDATE_PROFILE_ID, VIDEO_ID),
       ).rejects.toMatchObject({ code: "forbidden" });
+    });
+  });
+
+  describe("uploadVideo — kind/language guards", () => {
+    it("rejects kind='introduction' with unsupported_video_kind", async () => {
+      const seed = candidatePrincipal();
+      setupAuth(seed);
+      setupPool(pool, seed);
+      seedCandidateProfile(pool);
+
+      await expect(
+        candidateVideosService.uploadVideo({
+          candidateUserId: CANDIDATE_USER_ID,
+          candidateProfileId: CANDIDATE_PROFILE_ID,
+          bytes: Buffer.alloc(100),
+          mimeType: "video/mp4",
+          filename: "intro.mp4",
+          kind: "introduction" as "general",
+          language: "english",
+          durationSeconds: null,
+        }),
+      ).rejects.toMatchObject({ code: "unsupported_video_kind" });
+    });
+
+    it("rejects language='en' with unsupported_video_language", async () => {
+      const seed = candidatePrincipal();
+      setupAuth(seed);
+      setupPool(pool, seed);
+      seedCandidateProfile(pool);
+
+      await expect(
+        candidateVideosService.uploadVideo({
+          candidateUserId: CANDIDATE_USER_ID,
+          candidateProfileId: CANDIDATE_PROFILE_ID,
+          bytes: Buffer.alloc(100),
+          mimeType: "video/mp4",
+          filename: "intro.mp4",
+          kind: "general",
+          language: "en" as "english",
+          durationSeconds: null,
+        }),
+      ).rejects.toMatchObject({ code: "unsupported_video_language" });
+    });
+  });
+
+  describe("deleteVideo", () => {
+    it("throws forbidden when the profile belongs to another user", async () => {
+      const seed = candidatePrincipal();
+      setupAuth(seed);
+      setupPool(pool, seed);
+      seedCandidateProfile(pool, "different-user-id");
+
+      await expect(
+        candidateVideosService.deleteVideo({
+          candidateUserId: CANDIDATE_USER_ID,
+          candidateProfileId: CANDIDATE_PROFILE_ID,
+          videoId: VIDEO_ID,
+        }),
+      ).rejects.toMatchObject({ code: "forbidden" });
+    });
+
+    it("throws not_found when the profile does not exist", async () => {
+      const seed = candidatePrincipal();
+      setupAuth(seed);
+      setupPool(pool, seed);
+      pool.when("FROM candidate_profiles WHERE id = $1", () => []);
+
+      await expect(
+        candidateVideosService.deleteVideo({
+          candidateUserId: CANDIDATE_USER_ID,
+          candidateProfileId: CANDIDATE_PROFILE_ID,
+          videoId: VIDEO_ID,
+        }),
+      ).rejects.toMatchObject({ code: "not_found" });
+    });
+
+    it("throws not_found when the video does not exist", async () => {
+      const seed = candidatePrincipal();
+      setupAuth(seed);
+      setupPool(pool, seed);
+      seedCandidateProfile(pool);
+      pool.when("FROM candidate_videos WHERE candidate_profile_id", () => []);
+
+      await expect(
+        candidateVideosService.deleteVideo({
+          candidateUserId: CANDIDATE_USER_ID,
+          candidateProfileId: CANDIDATE_PROFILE_ID,
+          videoId: VIDEO_ID,
+        }),
+      ).rejects.toMatchObject({ code: "not_found" });
+    });
+
+    it("destroys the Cloudinary asset and deletes the DB row on success", async () => {
+      const seed = candidatePrincipal();
+      setupAuth(seed);
+      setupPool(pool, seed);
+      seedCandidateProfile(pool);
+      const video = makeVideo({ cloudinary_public_id: "cloud-pid-1" });
+      pool.when("FROM candidate_videos WHERE candidate_profile_id", () => [video]);
+      pool.when("DELETE FROM candidate_videos WHERE id = $1", () => []);
+      mocks.deleteCloudinaryAsset.mockResolvedValue(undefined);
+
+      await candidateVideosService.deleteVideo({
+        candidateUserId: CANDIDATE_USER_ID,
+        candidateProfileId: CANDIDATE_PROFILE_ID,
+        videoId: VIDEO_ID,
+      });
+
+      expect(mocks.deleteCloudinaryAsset).toHaveBeenCalledWith("cloud-pid-1", "video");
+    });
+
+    it("proceeds with DB delete even when Cloudinary delete fails", async () => {
+      const seed = candidatePrincipal();
+      setupAuth(seed);
+      setupPool(pool, seed);
+      seedCandidateProfile(pool);
+      const video = makeVideo({ cloudinary_public_id: "cloud-pid-2" });
+      pool.when("FROM candidate_videos WHERE candidate_profile_id", () => [video]);
+      pool.when("DELETE FROM candidate_videos WHERE id = $1", () => []);
+      mocks.deleteCloudinaryAsset.mockRejectedValue(new Error("cloudinary down"));
+
+      await candidateVideosService.deleteVideo({
+        candidateUserId: CANDIDATE_USER_ID,
+        candidateProfileId: CANDIDATE_PROFILE_ID,
+        videoId: VIDEO_ID,
+      });
+
+      expect(mocks.deleteCloudinaryAsset).toHaveBeenCalled();
     });
   });
 });

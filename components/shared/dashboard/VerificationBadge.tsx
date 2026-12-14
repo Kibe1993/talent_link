@@ -2,7 +2,7 @@ import type { VerificationStatus } from "@/lib/dashboard-nav";
 import styles from "./VerificationBadge.module.css";
 
 export function VerificationBadge({ status }: { status?: VerificationStatus }) {
-  if (status === "approved") {
+  if (status === "verified" || status === "approved") {
     return <span className={`${styles.badge} ${styles.approved}`}>Verified</span>;
   }
   if (status === "pending") {

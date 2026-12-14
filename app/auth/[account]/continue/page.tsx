@@ -7,12 +7,14 @@ import shell from "@/components/shell.module.css";
 import styles from "./continue.module.css";
 import { dashboardPath, isAccount } from "@/lib/marketplace/accounts";
 import { clerkConfigured } from "@/lib/config";
-import { getOptionalViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer, getSupabaseUserId } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
+import { candidatesService } from "@/lib/server/services/candidates.service";
 import { syncRoleMetadataBestEffort } from "@/lib/server/clerk";
 import { usersRepository } from "@/lib/server/repositories/users.repository";
 import { userRolesRepository } from "@/lib/server/repositories/user-roles.repository";
 import { log } from "@/lib/server/logger";
+import type { CandidateDetails } from "@/lib/marketplace/types";
 
 export default async function AuthContinuePage({ params }: { params: Promise<{ account: string }> }) {
   const account = (await params).account;
@@ -78,6 +80,20 @@ export default async function AuthContinuePage({ params }: { params: Promise<{ a
     name = clerkUser?.fullName || clerkUser?.firstName || name;
   }
 
+  let candidateProfileId: string | null = null;
+  let candidateDraft: CandidateDetails | null = null;
+  if (account === "candidate") {
+    const supabaseUserId = await getSupabaseUserId();
+    if (supabaseUserId) {
+      const [draftProfile, mergedDraft] = await Promise.all([
+        candidatesService.ensureDraftProfile(supabaseUserId, { name, email }),
+        candidatesService.loadMergedDraft(supabaseUserId),
+      ]);
+      candidateProfileId = draftProfile.id;
+      candidateDraft = mergedDraft;
+    }
+  }
+
   return (
     <div className={styles.page}>
       <section className={styles.visual} aria-label="Talent Link community">
@@ -106,7 +122,12 @@ export default async function AuthContinuePage({ params }: { params: Promise<{ a
           </p>
         </div>
         {account === "candidate" ? (
-          <CandidateOnboarding name={name} email={email} draft={await marketplace.candidateDraft(viewer.id)} />
+          <CandidateOnboarding
+            name={name}
+            email={email}
+            profileId={candidateProfileId}
+            draft={candidateDraft}
+          />
         ) : (
           <EmployerOnboarding organization="" county="" about="" details={null} />
         )}

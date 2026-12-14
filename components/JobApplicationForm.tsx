@@ -19,6 +19,8 @@ export type JobApplicationFormProps = {
     bio: string;
     skills: string[];
   } | null;
+  hasResumeOnFile: boolean;
+  prefilledCvContent: string | null;
 };
 
 export function JobApplicationForm({
@@ -29,6 +31,8 @@ export function JobApplicationForm({
   jobQualification,
   jobExperienceMinYears,
   candidateProfile,
+  hasResumeOnFile,
+  prefilledCvContent,
 }: JobApplicationFormProps) {
   return (
     <JobApplicationFlow
@@ -39,6 +43,8 @@ export function JobApplicationForm({
       jobQualification={jobQualification}
       jobExperienceMinYears={jobExperienceMinYears}
       candidateProfile={candidateProfile}
+      hasResumeOnFile={hasResumeOnFile}
+      prefilledCvContent={prefilledCvContent}
       onSubmit={(data) =>
         applyToJobV2({
           jobId,
@@ -46,6 +52,8 @@ export function JobApplicationForm({
           structuredData: data.structuredData,
           coverLetter: data.coverLetter,
           resumeFile: data.resumeFile,
+          cvChoice: data.cvChoice,
+          cvContent: data.cvContent,
         })
       }
     />

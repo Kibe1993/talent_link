@@ -283,6 +283,69 @@ export const candidateProfilesRepository = {
     );
   },
 
+  async findPrimaryResume(profileId: string): Promise<CandidateDocumentRow | null> {
+    const rows = await (await getPool()).query<CandidateDocumentRow>(
+      `SELECT * FROM candidate_documents
+       WHERE candidate_profile_id = $1 AND kind = 'resume'
+       ORDER BY created_at DESC LIMIT 1`,
+      [profileId],
+    );
+    return rows[0] ?? null;
+  },
+
+  async updateDetails(profileId: string, updates: {
+    name?: string;
+    headline?: string;
+    phone?: string;
+    bio?: string;
+    years?: number;
+    skills?: string[];
+    field?: string;
+    qualification?: string;
+    availability?: string;
+    rateLabel?: string;
+    countyId?: string | null;
+    industryId?: string | null;
+    occupationId?: string | null;
+    details?: Record<string, unknown> | null;
+  }): Promise<CandidateProfileRow> {
+    const setClauses: string[] = [];
+    const params: unknown[] = [];
+    let paramIndex = 1;
+
+    const addField = (column: string, value: unknown) => {
+      setClauses.push(`${column} = $${paramIndex}`);
+      params.push(value);
+      paramIndex += 1;
+    };
+
+    if (updates.name !== undefined) addField("name", updates.name);
+    if (updates.headline !== undefined) addField("headline", updates.headline);
+    if (updates.phone !== undefined) addField("phone", updates.phone);
+    if (updates.bio !== undefined) addField("bio", updates.bio);
+    if (updates.years !== undefined) addField("years", updates.years);
+    if (updates.skills !== undefined) addField("skills", updates.skills);
+    if (updates.field !== undefined) addField("field", updates.field);
+    if (updates.qualification !== undefined) addField("qualification", updates.qualification);
+    if (updates.availability !== undefined) addField("availability", updates.availability);
+    if (updates.rateLabel !== undefined) addField("rate_label", updates.rateLabel);
+    if (updates.countyId !== undefined) addField("county_id", updates.countyId);
+    if (updates.industryId !== undefined) addField("industry_id", updates.industryId);
+    if (updates.occupationId !== undefined) addField("occupation_id", updates.occupationId);
+    if (updates.details !== undefined) addField("details", updates.details);
+
+    setClauses.push(`last_updated_at = now()`);
+    setClauses.push(`updated_at = now()`);
+
+    params.push(profileId);
+
+    const rows = await (await getPool()).query<CandidateProfileRow>(
+      `UPDATE candidate_profiles SET ${setClauses.join(", ")} WHERE id = $${paramIndex} RETURNING *`,
+      params,
+    );
+    return rows[0];
+  },
+
   async createDocument(doc: {
     profileId: string; kind: string; storageKey: string | null; originalFilename: string | null;
     mimeType: string; sizeBytes: number; acl: string;

@@ -4,6 +4,8 @@ import { json, toProblem } from "@/lib/server/errors";
 import { ErrUnauthenticated } from "@/lib/server/errors";
 import { log } from "@/lib/server/logger";
 import { paymentsRepository } from "@/lib/server/repositories/payments.repository";
+import { publicationPaymentsRepository } from "@/lib/server/repositories/publication-payments.repository";
+import { publicationPaymentsService } from "@/lib/server/services/publication-payments.service";
 import { settlementService } from "@/lib/server/services/settlement.service";
 
 export const dynamic = "force-dynamic";
@@ -63,8 +65,22 @@ export async function POST(request: Request) {
           code: result.ok ? undefined : result.code,
         });
       } else {
-        await marketplace.applyProviderResult(checkoutRequestId, approved ? "approved" : "declined");
-        log.info("webhook.mpesa.file_store_fallback", { checkoutRequestId, approved });
+        const candidatePayment = await publicationPaymentsRepository.findByProviderRef(checkoutRequestId);
+        if (candidatePayment) {
+          const settled = await publicationPaymentsService.settle({
+            providerRef: checkoutRequestId,
+            result: approved ? "approved" : "declined",
+          });
+          log.info("webhook.mpesa.candidate_publication.processed", {
+            checkoutRequestId,
+            approved,
+            paymentId: settled?.id ?? null,
+            candidateProfileId: settled?.candidate_profile_id ?? null,
+          });
+        } else {
+          await marketplace.applyProviderResult(checkoutRequestId, approved ? "approved" : "declined");
+          log.info("webhook.mpesa.file_store_fallback", { checkoutRequestId, approved });
+        }
       }
     }
 

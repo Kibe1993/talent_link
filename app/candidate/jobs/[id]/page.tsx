@@ -4,9 +4,11 @@ import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
 import { CANDIDATE_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 import { EmptyState } from "@/components/ui/empty-state";
 import { JobApplicationForm } from "@/components/JobApplicationForm";
-import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
-import { getOptionalViewer, listJobs, ownProfile } from "@/lib/marketplace/queries";
+import { requireCandidateAsync, accessRedirect } from "@/lib/marketplace/accounts";
+import { getOptionalViewer, listJobs, ownProfile, getCandidateAvatarUrl, getSupabaseUserId } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
+import { candidateProfilesRepository } from "@/lib/server/repositories/candidate-profiles.repository";
+import { registrationPaymentsService } from "@/lib/server/services/registration-payments.service";
 import shell from "@/components/shell.module.css";
 import styles from "./page.module.css";
 
@@ -24,10 +26,11 @@ const employmentLabels: Record<string, string> = {
 export default async function JobDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const viewer = await getOptionalViewer();
-  const access = requireCandidate(viewer);
+  const access = await requireCandidateAsync(viewer);
   if (!access.ok) redirect(accessRedirect("candidate", access.reason));
 
-  const dashboardUser: DashboardUser = { name: viewer!.name, role: "candidate" };
+  const avatarUrl = await getCandidateAvatarUrl();
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "candidate", avatarUrl: avatarUrl ?? undefined };
   const jobs = await listJobs();
   const job = jobs.find((j) => j.id === id);
   if (!job) {
@@ -54,6 +57,24 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
         skills: profile.skills,
       }
     : null;
+
+  const supabaseUserId = await getSupabaseUserId();
+  let hasResumeOnFile = false;
+  let prefilledCvContent: string | null = null;
+  let hasPaidRegistrationFee = false;
+  if (supabaseUserId) {
+    const candidateProfileRow = await candidateProfilesRepository.findByUserId(supabaseUserId);
+    if (candidateProfileRow) {
+      const primaryResume = await candidateProfilesRepository.findPrimaryResume(candidateProfileRow.id);
+      hasResumeOnFile = !!primaryResume;
+      if (primaryResume?.cloudinary_url) {
+        prefilledCvContent = primaryResume.cloudinary_url;
+      } else if (primaryResume?.original_filename) {
+        prefilledCvContent = primaryResume.original_filename;
+      }
+      hasPaidRegistrationFee = await registrationPaymentsService.hasPaidRegistrationFee(candidateProfileRow.id);
+    }
+  }
   const deadline = job.applicationDeadline
     ? new Date(job.applicationDeadline + "T23:59:59Z").toLocaleDateString("en-KE", { day: "numeric", month: "long", year: "numeric" })
     : null;
@@ -109,7 +130,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                   <FileText size={20} aria-hidden="true" />
                   <p>You have already applied for this position. The employer will review your application and respond.</p>
                 </div>
-              ) : viewer!.subscribed ? (
+              ) : hasPaidRegistrationFee ? (
                 <div className={styles.applyForm}>
                   <p className={styles.applyNote}>Send a message to {job.employerName} with your application. Your profile will be shared automatically.</p>
                   <JobApplicationForm
@@ -120,14 +141,16 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                     jobQualification={job.qualification}
                     jobExperienceMinYears={job.experienceMinYears}
                     candidateProfile={candidateProfile}
+                    hasResumeOnFile={hasResumeOnFile}
+                    prefilledCvContent={prefilledCvContent}
                   />
                 </div>
               ) : (
                 <div className={styles.paywall}>
                   <div className={styles.paywallIcon}><Award size={28} aria-hidden="true" /></div>
-                  <h3>Unlock direct applications</h3>
-                  <p>Subscribe to a package to apply for jobs and contact employers directly. Packages start at KES 1,000.</p>
-                  <a className={styles.paywallCta} href="/candidate/pricing">View packages</a>
+                  <h3>Pay the registration fee to apply</h3>
+                  <p>Candidates pay a one-time registration fee to apply for jobs. Visit your dashboard to complete the payment.</p>
+                  <a className={styles.paywallCta} href="/candidate/dashboard">Go to dashboard</a>
                 </div>
               )}
             </section>

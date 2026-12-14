@@ -90,7 +90,7 @@ export function MobileDashboardNavigation({
       >
         <div className={styles.brand}>
           <Logo />
-          {user.role === "employer" ? (
+          {user.role === "employer" || user.role === "candidate" ? (
             <div className={styles.badgeWrap}>
               <VerificationBadge status={user.verificationStatus} />
             </div>

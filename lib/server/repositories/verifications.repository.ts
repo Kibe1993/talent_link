@@ -50,7 +50,7 @@ async function query<T>(tx: TransactionClient | null, text: string, params: unkn
 }
 
 export const verificationsRepository = {
-  async create(tx: TransactionClient, candidateId: string, documentType: string, storageKey: string): Promise<VerificationRow> {
+  async create(tx: TransactionClient, candidateId: string, documentType: string | null, storageKey: string | null): Promise<VerificationRow> {
     const rows = await tx.query<VerificationRow>(
       `INSERT INTO verifications (subject_type, candidate_id, document_type, status, storage_key) VALUES ('candidate', $1, $2, 'pending', $3) RETURNING *`,
       [candidateId, documentType, storageKey],

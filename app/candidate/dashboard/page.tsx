@@ -14,15 +14,18 @@ import {
 import shell from "@/components/shell.module.css";
 import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
 import styles from "./page.module.css";
-import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
-import { getOptionalViewer, ownProfile, candidateDashboardAggregate } from "@/lib/marketplace/queries";
+import { requireCandidateAsync, accessRedirect } from "@/lib/marketplace/accounts";
+import { getOptionalViewer, ownProfile, candidateDashboardAggregate, getCandidateAvatarUrl, getSupabaseUserId } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { computeCompletion, isStale, daysSinceUpdate } from "@/lib/marketplace/completion";
 import { Card } from "@/components/ui/card";
 import { VerificationBadge } from "@/components/ui/verification-badge";
 import { PremiumChip } from "@/components/ui/premium-chip";
 import { EmptyState } from "@/components/ui/empty-state";
+import { RegistrationFeePrompt } from "@/components/registration-fee-prompt";
 import { CANDIDATE_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
+import { candidateProfilesRepository } from "@/lib/server/repositories/candidate-profiles.repository";
+import { registrationPaymentsService } from "@/lib/server/services/registration-payments.service";
 import type { ProfileStatus, VerificationStatus, PremiumCategory } from "@/lib/marketplace/types";
 
 export const dynamic = "force-dynamic";
@@ -38,15 +41,19 @@ const STATUS_LABELS: Record<ProfileStatus, string> = {
 
 export default async function CandidateDashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const viewer = await getOptionalViewer();
-  const access = requireCandidate(viewer);
+  const access = await requireCandidateAsync(viewer);
   if (!access.ok) {
     redirect(accessRedirect("candidate", access.reason));
   }
 
-  const profile = await ownProfile(viewer!);
-  const applications = await marketplace.applicationsForCandidate(viewer!.id);
+  return renderDashboard(viewer!, searchParams);
+}
+
+async function renderDashboard(viewer: NonNullable<Awaited<ReturnType<typeof getOptionalViewer>>>, searchParams: Promise<Record<string, string | string[] | undefined>>) {
+  const profile = await ownProfile(viewer);
+  const applications = await marketplace.applicationsForCandidate(viewer.id);
   const params = await searchParams;
-  const aggregate = await candidateDashboardAggregate(viewer!);
+  const aggregate = await candidateDashboardAggregate(viewer);
 
   const completion = computeCompletion(profile);
   const stale = isStale(profile);
@@ -57,7 +64,19 @@ export default async function CandidateDashboardPage({ searchParams }: { searchP
     ? "hidden-inactivity"
     : profile?.profileStatus ?? (profile ? "published" : "draft");
 
-  const dashboardUser: DashboardUser = { name: viewer!.name, role: "candidate" };
+  const avatarUrl = await getCandidateAvatarUrl();
+  const dashboardUser: DashboardUser = { name: viewer.name, role: "candidate", avatarUrl: avatarUrl ?? undefined, verificationStatus };
+
+  const supabaseUserId = await getSupabaseUserId();
+  let hasPaidRegistrationFee = true;
+  if (supabaseUserId) {
+    const profileRow = await candidateProfilesRepository.findByUserId(supabaseUserId);
+    if (profileRow) {
+      hasPaidRegistrationFee = await registrationPaymentsService.hasPaidRegistrationFee(profileRow.id);
+    }
+  }
+  const registrationFeeKes = Number(process.env.CANDIDATE_REGISTRATION_FEE_KES ?? "500");
+
   return (
     <DashboardLayout nav={CANDIDATE_NAV_GROUPS} user={dashboardUser}>
       <div className={styles.main}>
@@ -67,6 +86,10 @@ export default async function CandidateDashboardPage({ searchParams }: { searchP
             Welcome back, {viewer!.name}. Manage your profile, track activity, and pursue verification.
           </p>
         </div>
+
+        {!hasPaidRegistrationFee ? (
+          <RegistrationFeePrompt feeKes={registrationFeeKes} />
+        ) : null}
 
         {one(params.applied) === "1" ? (
           <p role="status" className={shell.status}>Your application has been submitted.</p>

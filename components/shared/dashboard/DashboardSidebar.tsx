@@ -20,7 +20,7 @@ export function DashboardSidebar({
     <aside id="dashboard-sidebar" className={styles.sidebar}>
       <div className={styles.brand}>
         <Logo />
-        {user.role === "employer" ? (
+        {user.role === "employer" || user.role === "candidate" ? (
           <div className={styles.badgeWrap}>
             <VerificationBadge status={user.verificationStatus} />
           </div>

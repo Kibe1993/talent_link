@@ -6,8 +6,8 @@ import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
 import { CANDIDATE_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 import { EmptyState } from "@/components/ui/empty-state";
 import { JobCard } from "@/components/ui/job-card";
-import { requireCandidate, accessRedirect } from "@/lib/marketplace/accounts";
-import { getOptionalViewer, listJobs } from "@/lib/marketplace/queries";
+import { requireCandidateAsync, accessRedirect } from "@/lib/marketplace/accounts";
+import { getOptionalViewer, listJobs, getCandidateAvatarUrl } from "@/lib/marketplace/queries";
 import { categories, counties } from "@/lib/marketplace/catalog";
 import { employmentTypes } from "@/lib/marketplace/types";
 import styles from "./page.module.css";
@@ -34,7 +34,7 @@ export default async function CandidateJobsPage({
 }) {
   const params = await searchParams;
   const viewer = await getOptionalViewer();
-  const access = requireCandidate(viewer);
+  const access = await requireCandidateAsync(viewer);
   if (!access.ok) redirect(accessRedirect("candidate", access.reason));
 
   const q = one(params.q)?.trim().toLowerCase() ?? "";
@@ -56,7 +56,8 @@ export default async function CandidateJobsPage({
 
   const hasFilters = Boolean(q || categoryFilter || countyFilter || typeFilter);
 
-  const dashboardUser: DashboardUser = { name: viewer!.name, role: "candidate" };
+  const avatarUrl = await getCandidateAvatarUrl();
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "candidate", avatarUrl: avatarUrl ?? undefined };
   return (
     <DashboardLayout nav={CANDIDATE_NAV_GROUPS} user={dashboardUser}>
       <div className={shell.page}>

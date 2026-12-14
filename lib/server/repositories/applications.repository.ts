@@ -1,5 +1,7 @@
 import { getPool, type TransactionClient, type QueryResult } from "../db";
 
+export type ApplicationMethod = "written" | "prefilled";
+
 export interface ApplicationRow {
   id: string;
   candidate_id: string;
@@ -7,6 +9,14 @@ export interface ApplicationRow {
   job_id: string;
   status: string;
   message: string | null;
+  method: ApplicationMethod | null;
+  structured_data: Record<string, unknown> | null;
+  snapshot: Record<string, unknown> | null;
+  resume_storage_key: string | null;
+  application_reference: string | null;
+  cv_choice: ApplicationMethod | null;
+  cv_content: string | null;
+  additional_resume_storage_key: string | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -97,16 +107,20 @@ export const applicationsRepository = {
     employerId: string;
     jobId: string;
     message: string | null;
-    method: "profile" | "resume";
+    method: ApplicationMethod;
     structuredData: Record<string, unknown>;
     snapshot: Record<string, unknown>;
     resumeStorageKey: string | null;
     applicationReference: string;
+    cvChoice: ApplicationMethod | null;
+    cvContent: string | null;
+    additionalResumeStorageKey: string | null;
   }): Promise<ApplicationRow> {
     const rows = await tx.query<ApplicationRow>(
       `INSERT INTO applications
-         (candidate_id, employer_id, job_id, message, method, structured_data, snapshot, resume_storage_key, application_reference)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+         (candidate_id, employer_id, job_id, message, method, structured_data, snapshot,
+          resume_storage_key, application_reference, cv_choice, cv_content, additional_resume_storage_key)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`,
       [
         input.candidateId,
         input.employerId,
@@ -117,6 +131,9 @@ export const applicationsRepository = {
         JSON.stringify(input.snapshot),
         input.resumeStorageKey,
         input.applicationReference,
+        input.cvChoice,
+        input.cvContent,
+        input.additionalResumeStorageKey,
       ],
     );
     return rows[0];

@@ -71,6 +71,27 @@ export function requireCandidate(viewer: Viewer | null) {
   return { ok: true as const };
 }
 
+export async function requireCandidateAsync(viewer: Viewer | null): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const result = requireCandidate(viewer);
+  if (result.ok) return result;
+  if (result.reason === "missing" && viewer) {
+    try {
+      const { getSupabaseUserId } = await import("./queries");
+      const { userRolesRepository } = await import("@/lib/server/repositories/user-roles.repository");
+      const supabaseUserId = await getSupabaseUserId();
+      if (supabaseUserId) {
+        const dbRoles = await userRolesRepository.findByUserId(supabaseUserId);
+        if (dbRoles.includes("candidate")) {
+          return { ok: true };
+        }
+      }
+    } catch {
+      // fall through to original result
+    }
+  }
+  return result;
+}
+
 export function requireEmployer(viewer: Viewer | null) {
   if (!viewer) {
     return { ok: false as const, reason: "signed-out" as const };

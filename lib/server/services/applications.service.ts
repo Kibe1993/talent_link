@@ -1,5 +1,5 @@
 import { withTransaction } from "../db";
-import { applicationsRepository, type ApplicationRow, type ApplicationWithDetailsRow } from "../repositories/applications.repository";
+import { applicationsRepository, type ApplicationRow, type ApplicationWithDetailsRow, type ApplicationMethod } from "../repositories/applications.repository";
 import { candidateProfilesRepository } from "../repositories/candidate-profiles.repository";
 import { employerProfilesRepository } from "../repositories/employer-profiles.repository";
 import { ErrNotFound, ErrForbidden, ErrConflict, ErrValidation } from "../errors";
@@ -157,10 +157,13 @@ export const applicationsService = {
 
   async applyForJobV2(userId: string, input: {
     jobId: string;
-    method: "profile" | "resume";
+    method: ApplicationMethod;
     structuredData: ApplicationStructuredData;
     coverLetter: string;
     resumeStorageKey?: string | null;
+    cvChoice?: ApplicationMethod | null;
+    cvContent?: string | null;
+    additionalResumeStorageKey?: string | null;
   }): Promise<{ application: ApplicationRow; applicationReference: string }> {
     const candidateProfile = await candidateProfilesRepository.findByUserId(userId);
     if (!candidateProfile) {
@@ -194,6 +197,9 @@ export const applicationsService = {
           snapshot: snapshot as unknown as Record<string, unknown>,
           resumeStorageKey: input.resumeStorageKey ?? null,
           applicationReference,
+          cvChoice: input.cvChoice ?? null,
+          cvContent: input.cvContent ?? null,
+          additionalResumeStorageKey: input.additionalResumeStorageKey ?? null,
         });
         log.info("application.created_v2", {
           applicationId: row.id,
