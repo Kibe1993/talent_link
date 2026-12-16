@@ -16,14 +16,14 @@ export interface UnlockedContactDetailRow extends UnlockedContactListRow {
 }
 
 export const unlockedContactsRepository = {
-  async listForEmployer(employerId: string): Promise<UnlockedContactListRow[]> {
+  async listForEmployer(employerId: string, limit = 50, offset = 0): Promise<UnlockedContactListRow[]> {
     return (await getPool()).query<UnlockedContactListRow>(
       `SELECT uc.id, uc.candidate_id, uc.unlocked_at, cp.name, cp.headline, cp.phone, cp.email
        FROM unlocked_contacts uc
        JOIN candidate_profiles cp ON uc.candidate_id = cp.id
        WHERE uc.employer_id = $1
-       ORDER BY uc.unlocked_at DESC`,
-      [employerId],
+       ORDER BY uc.unlocked_at DESC LIMIT $2 OFFSET $3`,
+      [employerId, limit, offset],
     );
   },
 

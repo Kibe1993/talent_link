@@ -38,8 +38,32 @@ if (!clerkUserId) {
 const requireFromWeb = createRequire(resolve("./package.json"));
 const { Client } = requireFromWeb("pg");
 
+function resolveSslConfig() {
+  const certPath = (env.DB_SSL_ROOT_CERT ?? "").trim();
+  if (!certPath) return { rejectUnauthorized: true };
+  if (!existsSync(certPath)) {
+    console.error(`DB_SSL_ROOT_CERT points to a file that could not be found: ${certPath}.`);
+    process.exit(1);
+  }
+  const ca = readFileSync(certPath, "utf8");
+  if (!/-----BEGIN CERTIFICATE-----/.test(ca)) {
+    console.error(`DB_SSL_ROOT_CERT file is not a valid PEM certificate: ${certPath}.`);
+    process.exit(1);
+  }
+  return { rejectUnauthorized: true, ca };
+}
+
 async function main() {
-  const client = new Client({ connectionString: env.DATABASE_URL });
+  const ssl = resolveSslConfig();
+  let cleaned = env.DATABASE_URL;
+  try {
+    const parsed = new URL(env.DATABASE_URL);
+    parsed.searchParams.delete("sslmode");
+    cleaned = parsed.toString();
+  } catch {
+    cleaned = env.DATABASE_URL;
+  }
+  const client = new Client({ connectionString: cleaned, ssl });
   await client.connect();
 
   try {

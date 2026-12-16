@@ -79,9 +79,10 @@ async function uploadToCloudinary(input: UploadMediaInput): Promise<UploadMediaR
       });
     }
   } catch (err) {
+    log.warn("cloudinary.upload.failed", { kind: input.kind, err: err instanceof Error ? err.message : String(err) });
     const error = err instanceof DomainError
       ? err
-      : new DomainError("cloudinary_upload_failed", 500, "Cloudinary upload failed", err instanceof Error ? err.message : String(err));
+      : new DomainError("cloudinary_upload_failed", 500, "Cloudinary upload failed", "Upload failed. Please try again.");
     return { ok: false, error };
   }
 
@@ -142,7 +143,7 @@ async function uploadToCloudinary(input: UploadMediaInput): Promise<UploadMediaR
     log.info("media.video.uploaded", { userId: input.userId, videoId: video.id, publicId: cloudinaryResult.publicId });
     return { ok: true, cloudinary: { publicId: cloudinaryResult.publicId, cdnUrl: cloudinaryResult.cdnUrl }, documentId: video.id };
   } catch (dbErr) {
-    log.warn("media.db_persist_failed", {
+    log.warn("db.persist.failed", {
       kind: input.kind,
       publicId: cloudinaryResult.publicId,
       err: dbErr instanceof Error ? dbErr.message : String(dbErr),
@@ -150,7 +151,7 @@ async function uploadToCloudinary(input: UploadMediaInput): Promise<UploadMediaR
     await deleteCloudinaryAsset(cloudinaryResult.publicId, resourceType);
     const error = dbErr instanceof DomainError
       ? dbErr
-      : new DomainError("db_persist_failed", 500, "DB persist failed", dbErr instanceof Error ? dbErr.message : String(dbErr));
+      : new DomainError("db_persist_failed", 500, "DB persist failed", "Failed to save upload. Please try again.");
     return { ok: false, error };
   }
 }
@@ -167,9 +168,10 @@ async function uploadToSupabase(input: UploadMediaInput): Promise<UploadMediaRes
     );
     return { ok: true, storage: { storageKey: result.storageKey }, documentId: result.documentId };
   } catch (err) {
+    log.warn("storage.upload.failed", { kind: input.kind, err: err instanceof Error ? err.message : String(err) });
     const error = err instanceof DomainError
       ? err
-      : new DomainError("storage_upload_failed", 500, "Storage upload failed", err instanceof Error ? err.message : String(err));
+      : new DomainError("storage_upload_failed", 500, "Storage upload failed", "Upload failed. Please try again.");
     return { ok: false, error };
   }
 }

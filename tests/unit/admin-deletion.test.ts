@@ -20,6 +20,7 @@ const {
   mockEmployerFindByUserId,
   mockVerificationsListForCandidate,
   mockVerificationsDecide,
+  mockVerificationsBatchApprove,
   mockVerificationsDeleteByCandidate,
   mockVerificationsDeleteByEmployer,
 } = vi.hoisted(() => ({
@@ -41,6 +42,7 @@ const {
   mockEmployerFindByUserId: vi.fn(),
   mockVerificationsListForCandidate: vi.fn(),
   mockVerificationsDecide: vi.fn(),
+  mockVerificationsBatchApprove: vi.fn(),
   mockVerificationsDeleteByCandidate: vi.fn(),
   mockVerificationsDeleteByEmployer: vi.fn(),
 }));
@@ -93,6 +95,7 @@ vi.mock("@/lib/server/repositories/verifications.repository", () => ({
   verificationsRepository: {
     listForCandidate: mockVerificationsListForCandidate,
     decide: mockVerificationsDecide,
+    batchApproveForCandidate: mockVerificationsBatchApprove,
     deleteByCandidateProfileId: mockVerificationsDeleteByCandidate,
     deleteByEmployerProfileId: mockVerificationsDeleteByEmployer,
   },
@@ -136,6 +139,7 @@ beforeEach(() => {
   mockCandidateUpdateStatus.mockResolvedValue({});
   mockEmployerFindByUserId.mockResolvedValue(null);
   mockVerificationsListForCandidate.mockResolvedValue([]);
+  mockVerificationsBatchApprove.mockResolvedValue(0);
   mockVerificationsDecide.mockResolvedValue({});
   mockVerificationsDeleteByCandidate.mockResolvedValue(undefined);
   mockVerificationsDeleteByEmployer.mockResolvedValue(undefined);
@@ -248,14 +252,11 @@ describe("verifyCandidate verification status update", () => {
   it("approves pending verification records when verifying a candidate", async () => {
     mockFindById.mockResolvedValue({ id: "user-1", status: "active" });
     mockCandidateFindByUserId.mockResolvedValue({ id: "profile-1", user_id: "user-1" });
-    mockVerificationsListForCandidate.mockResolvedValue([
-      { id: "v-1", status: "pending", candidate_id: "profile-1" },
-    ]);
+    mockVerificationsBatchApprove.mockResolvedValue(1);
     const { adminService } = await import("@/lib/server/services/admin.service");
     await adminService.verifyCandidate(principal(), "user-1");
-    expect(mockVerificationsDecide).toHaveBeenCalledWith(mockTx, {
-      id: "v-1",
-      status: "approved",
+    expect(mockVerificationsBatchApprove).toHaveBeenCalledWith(mockTx, {
+      candidateId: "profile-1",
       reviewerId: "admin-1",
       reviewNotes: "Approved via candidate list verify action",
       premiumCategoryAwarded: "bronze",

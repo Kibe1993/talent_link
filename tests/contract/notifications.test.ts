@@ -225,7 +225,6 @@ describe("notificationsService — contract", () => {
 
   describe("notify", () => {
     it("creates a notification when no duplicate exists", async () => {
-      pool.when("count(*)::bigint FROM notifications", () => [{ count: BigInt(0) }]);
       const row = makeNotification();
       pool.when("INSERT INTO notifications", () => [row]);
 
@@ -242,9 +241,8 @@ describe("notificationsService — contract", () => {
       expect(insertCalls).toHaveLength(1);
     });
 
-    it("skips creation when a duplicate exists within 24h", async () => {
-      pool.when("count(*)::bigint FROM notifications", () => [{ count: BigInt(1) }]);
-      pool.when("INSERT INTO notifications", () => [makeNotification()]);
+    it("skips creation when a duplicate exists (ON CONFLICT DO NOTHING)", async () => {
+      pool.when("INSERT INTO notifications", () => []);
 
       await notificationsService.notify({
         recipientId: USER_ID,
@@ -256,11 +254,11 @@ describe("notificationsService — contract", () => {
       });
 
       const insertCalls = pool.callsFor("INSERT INTO notifications");
-      expect(insertCalls).toHaveLength(0);
+      expect(insertCalls).toHaveLength(1);
     });
 
     it("never throws on repository error", async () => {
-      pool.when("count(*)::bigint FROM notifications", () => {
+      pool.when("INSERT INTO notifications", () => {
         throw new Error("DB connection lost");
       });
 
@@ -275,7 +273,6 @@ describe("notificationsService — contract", () => {
     });
 
     it("never throws on insert error", async () => {
-      pool.when("count(*)::bigint FROM notifications", () => [{ count: BigInt(0) }]);
       pool.when("INSERT INTO notifications", () => {
         throw new Error("Insert failed");
       });

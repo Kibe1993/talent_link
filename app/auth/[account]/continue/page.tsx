@@ -16,6 +16,8 @@ import { userRolesRepository } from "@/lib/server/repositories/user-roles.reposi
 import { log } from "@/lib/server/logger";
 import type { CandidateDetails } from "@/lib/marketplace/types";
 
+export const dynamic = "force-dynamic";
+
 export default async function AuthContinuePage({ params }: { params: Promise<{ account: string }> }) {
   const account = (await params).account;
   if (!isAccount(account)) {

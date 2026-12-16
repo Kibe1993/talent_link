@@ -22,24 +22,20 @@ export interface NotificationEvent {
 export const notificationsService = {
   async notify(event: NotificationEvent): Promise<void> {
     try {
-      const exists = await notificationsRepository.existsByEvent(
-        event.recipientId,
-        event.type,
-        event.entityId ?? null,
-      );
-      if (exists) {
-        log.info("notification.dedup", { type: event.type, recipientId: event.recipientId });
-        return;
-      }
-
-      await notificationsRepository.create(null, {
+      const inserted = await notificationsRepository.create(null, {
         recipientId: event.recipientId,
         type: event.type,
         title: event.title,
         body: event.body,
         entityType: event.entityType ?? null,
         entityId: event.entityId ?? null,
+        isAuditLegal: event.type === "verification_approved" || event.type === "verification_rejected",
       });
+
+      if (!inserted) {
+        log.info("notification.dedup", { type: event.type, recipientId: event.recipientId });
+        return;
+      }
 
       log.info("notification.created", { type: event.type, recipientId: event.recipientId });
 

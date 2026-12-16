@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { requireAdmin } from "@/lib/server/auth/require-admin";
 import { adminService } from "@/lib/server/services/admin.service";
 import { json, toProblem } from "@/lib/server/errors";
+import { checkApiRateLimit } from "@/lib/server/rate-limit-guard";
 
 export async function GET(
   _request: NextRequest,
@@ -17,11 +18,13 @@ export async function GET(
   }
 }
 export async function DELETE(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const principal = await requireAdmin();
+    const rateLimited = await checkApiRateLimit(request, principal, { tier: "sensitive", action: "api.admin.delete-employer" });
+    if (rateLimited) return rateLimited;
     const { id } = await params;
     await adminService.deleteEmployer(principal, id);
     return json(204, null);

@@ -69,11 +69,15 @@ export const ErrDuplicateCategory = new DomainError("duplicate_category", 409, "
 export const ErrInvalidBody = new DomainError("invalid_body", 400, "Invalid body", "The request body was invalid.");
 export const ErrBodyTooLong = new DomainError("body_too_long", 400, "Body too long", "The request body exceeded the maximum length.");
 export const ErrConfiguration = new DomainError("configuration_error", 500, "Configuration error", "A required configuration value is missing.");
+export const ErrLastAdminProtection = new DomainError("last_admin_protection", 409, "Last admin protection", "Cannot revoke the last admin — at least one admin must remain in the system.");
 
 export function toProblem(err: unknown): NextResponse {
   if (err instanceof DomainError) {
     if (err.httpStatus === 204) {
       return new NextResponse(null, { status: 204 });
+    }
+    if (err.httpStatus >= 500) {
+      return problem(err.httpStatus, err.code, err.title, err.title);
     }
     return problem(err.httpStatus, err.code, err.title, err.message);
   }

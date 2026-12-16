@@ -52,7 +52,7 @@ export const applicationsRepository = {
     return rows[0] ?? null;
   },
 
-  async listForCandidate(candidateId: string): Promise<ApplicationWithDetailsRow[]> {
+  async listForCandidate(candidateId: string, limit = 50, offset = 0): Promise<ApplicationWithDetailsRow[]> {
     return (await getPool()).query<ApplicationWithDetailsRow>(
       `SELECT a.*, cp.name AS candidate_name, j.title AS job_title, ep.organization AS employer_organization
        FROM applications a
@@ -60,12 +60,12 @@ export const applicationsRepository = {
        JOIN jobs j ON a.job_id = j.id
        JOIN employer_profiles ep ON a.employer_id = ep.id
        WHERE a.candidate_id = $1
-       ORDER BY a.created_at DESC`,
-      [candidateId],
+       ORDER BY a.created_at DESC LIMIT $2 OFFSET $3`,
+      [candidateId, limit, offset],
     );
   },
 
-  async listForJob(jobId: string): Promise<ApplicationWithDetailsRow[]> {
+  async listForJob(jobId: string, limit = 50, offset = 0): Promise<ApplicationWithDetailsRow[]> {
     return (await getPool()).query<ApplicationWithDetailsRow>(
       `SELECT a.*, cp.name AS candidate_name, j.title AS job_title, ep.organization AS employer_organization
        FROM applications a
@@ -73,14 +73,14 @@ export const applicationsRepository = {
        JOIN jobs j ON a.job_id = j.id
        JOIN employer_profiles ep ON a.employer_id = ep.id
        WHERE a.job_id = $1
-       ORDER BY a.created_at DESC`,
-      [jobId],
+       ORDER BY a.created_at DESC LIMIT $2 OFFSET $3`,
+      [jobId, limit, offset],
     );
   },
 
   async updateStatus(tx: TransactionClient, id: string, status: string): Promise<ApplicationRow | null> {
     const rows = await tx.query<ApplicationRow>(
-      `UPDATE applications SET status = $2, updated_at = now() WHERE id = $1 RETURNING *`,
+      `UPDATE applications SET status = $2, updated_at = now() WHERE id = $1 AND status = 'pending' RETURNING *`,
       [id, status],
     );
     return rows[0] ?? null;
@@ -139,11 +139,12 @@ export const applicationsRepository = {
     return rows[0];
   },
 
-  async nextReferenceSequence(): Promise<number> {
-    const rows = await (await getPool()).query<{ count: bigint }>(
-      `SELECT count(*)::bigint FROM applications WHERE method IS NOT NULL`,
+  async nextReferenceSequence(tx: TransactionClient | null = null): Promise<number> {
+    const rows = await query<{ nextval: bigint }>(
+      tx,
+      `SELECT nextval('application_ref_seq')::bigint AS nextval`,
       [],
     );
-    return Number(rows[0].count) + 1;
+    return Number(rows[0].nextval);
   },
 };

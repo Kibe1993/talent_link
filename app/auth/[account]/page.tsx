@@ -14,6 +14,8 @@ import { userRolesRepository } from "@/lib/server/repositories/user-roles.reposi
 import { log } from "@/lib/server/logger";
 import styles from "./auth.module.css";
 
+export const dynamic = "force-dynamic";
+
 export default async function AuthAccountPage({ params }: { params: Promise<{ account: string }> }) {
   const account = (await params).account;
   if (!isAccount(account)) {

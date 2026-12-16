@@ -18,6 +18,15 @@ export interface AdminUserRow {
   created_at: Date;
 }
 
+export interface UserListRow {
+  id: string;
+  clerk_user_id: string;
+  email: string | null;
+  status: string;
+  roles: string[];
+  created_at: Date;
+}
+
 async function query<T>(tx: TransactionClient | null, text: string, params: unknown[]): Promise<QueryResult<T>> {
   if (tx) return tx.query<T>(text, params);
   return (await getPool()).query<T>(text, params);
@@ -104,13 +113,55 @@ export const usersRepository = {
     );
   },
 
-  async listAdminUsers(): Promise<AdminUserRow[]> {
+  async listAdminUsers(limit = 50, offset = 0): Promise<AdminUserRow[]> {
     return (await getPool()).query<AdminUserRow>(
       `SELECT u.id, u.clerk_user_id, u.email, u.created_at
        FROM users u
        JOIN user_roles ur ON ur.user_id = u.id
        WHERE ur.role = 'admin'
-       ORDER BY u.created_at`,
+       ORDER BY u.created_at LIMIT $1 OFFSET $2`,
+      [limit, offset],
     );
+  },
+
+  async listForAdmin(search: string, role: string, status: string, limit: number, offset: number): Promise<UserListRow[]> {
+    return (await getPool()).query<UserListRow>(
+      `SELECT u.id, u.clerk_user_id, u.email, u.status, u.created_at,
+              COALESCE((
+                SELECT array_agg(ur.role ORDER BY ur.role)::text[]
+                FROM user_roles ur
+                WHERE ur.user_id = u.id
+              ), ARRAY[]::text[]) AS roles
+       FROM users u
+       WHERE ($1::text = '' OR u.email ILIKE '%' || $1 || '%' OR u.clerk_user_id ILIKE '%' || $1 || '%')
+         AND ($2::text = '' OR EXISTS (SELECT 1 FROM user_roles ur2 WHERE ur2.user_id = u.id AND ur2.role = $2))
+         AND ($3::text = '' OR u.status = $3)
+       ORDER BY u.created_at ASC
+       LIMIT $4 OFFSET $5`,
+      [search, role, status, limit, offset],
+    );
+  },
+
+  async countForAdmin(search: string, role: string, status: string): Promise<number> {
+    const rows = await (await getPool()).query<{ count: bigint }>(
+      `SELECT count(*)::bigint
+       FROM users u
+       WHERE ($1::text = '' OR u.email ILIKE '%' || $1 || '%' OR u.clerk_user_id ILIKE '%' || $1 || '%')
+         AND ($2::text = '' OR EXISTS (SELECT 1 FROM user_roles ur2 WHERE ur2.user_id = u.id AND ur2.role = $2))
+         AND ($3::text = '' OR u.status = $3)`,
+      [search, role, status],
+    );
+    return Number(rows[0].count);
+  },
+
+  async countAdmins(): Promise<number> {
+    const rows = await (await getPool()).query<{ count: bigint }>(
+      `SELECT count(*)::bigint
+       FROM user_roles ur
+       JOIN users u ON ur.user_id = u.id
+       WHERE ur.role = 'admin' AND u.status != 'deleted'`,
+      [],
+    );
+    return Number(rows[0].count);
   },
 };

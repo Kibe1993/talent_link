@@ -1,3 +1,14 @@
+/**
+ * File-store (dev-fallback only).
+ *
+ * Supabase PostgreSQL is the authoritative persistence layer.
+ * This module is a development fallback for environments without a database
+ * connection. The in-process `withLock` (below) is NOT safe for multi-instance
+ * production deployments.
+ *
+ * Production paths (`lib/server/`, `app/api/`) must NOT call `store.load` or
+ * `store.persist` directly — enforced by `tests/dfx/no-full-store-ops.test.ts`.
+ */
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";

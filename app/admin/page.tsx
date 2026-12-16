@@ -1,6 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
 import Link from "next/link";
-import { Users, Building2, FileCheck, CreditCard, Package, Tag, ScrollText } from "lucide-react";
+import { Users, Building2, FileCheck, CreditCard, Package, Tag, ScrollText, ShieldCheck } from "lucide-react";
 import { AdminAccessGuard } from "@/components/admin/admin-access-guard";
 import { AdminErrorState } from "@/components/admin/admin-error-state";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
@@ -92,6 +92,11 @@ async function AdminContent() {
       <div className={styles.section}>
         <h2 className={styles.heading}>Management</h2>
         <div className={styles.cards}>
+          <Link className={styles.card} href="/admin/users">
+            <ShieldCheck size={22} aria-hidden="true" />
+            <h3>Users</h3>
+            <p>Manage user accounts and admin roles.</p>
+          </Link>
           <Link className={styles.card} href="/admin/candidates">
             <Users size={22} aria-hidden="true" />
             <h3>Candidates</h3>

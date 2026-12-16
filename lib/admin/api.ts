@@ -10,6 +10,9 @@ import type {
   AdminPackage,
   AdminPaymentsResponse,
   AdminStats,
+  AdminUserDetail,
+  AdminUserListItem,
+  AdminUserListResponse,
   AuditLogEntry,
   PaginationEnvelope,
   VerificationQueueEntry,
@@ -234,4 +237,41 @@ export async function updateCategory(token: string, id: string, cat: { name?: st
 
 export async function deleteCategory(token: string, id: string): Promise<void> {
   await adminMutate(token, `/v1/admin/categories/${id}`, "DELETE");
+}
+export async function fetchAdminUsers(
+  token: string,
+  params: { search?: string; role?: string; status?: string; page?: number; pageSize?: number },
+): Promise<AdminUserListResponse> {
+  const query = new URLSearchParams();
+  if (params.search) query.set("search", params.search);
+  if (params.role) query.set("role", params.role);
+  if (params.status) query.set("status", params.status);
+  if (params.page) query.set("page", String(params.page));
+  if (params.pageSize) query.set("pageSize", String(params.pageSize));
+  const qs = query.toString();
+  return adminFetch<AdminUserListResponse>(token, `/v1/admin/users${qs ? "?" + qs : ""}`);
+}
+
+export async function fetchAdminUserDetail(token: string, id: string): Promise<AdminUserDetail> {
+  return adminFetch<AdminUserDetail>(token, `/v1/admin/users/${id}`);
+}
+
+export async function grantAdmin(token: string, id: string): Promise<void> {
+  await adminMutate(token, `/v1/admin/users/${id}/grant-admin`, "PATCH");
+}
+
+export async function revokeAdmin(token: string, id: string): Promise<void> {
+  await adminMutate(token, `/v1/admin/users/${id}/revoke-admin`, "PATCH");
+}
+
+export async function suspendUser(token: string, id: string): Promise<void> {
+  await adminMutate(token, `/v1/admin/users/${id}/suspend`, "PATCH");
+}
+
+export async function activateUser(token: string, id: string): Promise<void> {
+  await adminMutate(token, `/v1/admin/users/${id}/activate`, "PATCH");
+}
+
+export async function provisionAdmin(token: string, input: { clerkUserId: string; email?: string }): Promise<unknown> {
+  return adminMutate<unknown>(token, "/v1/admin/admins", "POST", input);
 }

@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/server/auth/require-admin";
 import { verificationsService } from "@/lib/server/services/verifications.service";
 import { decideVerificationSchema } from "@/lib/server/validations/verifications.schemas";
 import { json, toProblem } from "@/lib/server/errors";
+import { checkApiRateLimit } from "@/lib/server/rate-limit-guard";
 
 export async function PATCH(
   request: NextRequest,
@@ -11,6 +12,8 @@ export async function PATCH(
 ) {
   try {
     const principal = await requireAdmin();
+    const rateLimited = await checkApiRateLimit(request, principal, { tier: "sensitive", action: "api.admin.verification" });
+    if (rateLimited) return rateLimited;
     const { id } = await params;
     const body = await request.json();
     const parsed = decideVerificationSchema.parse(body);

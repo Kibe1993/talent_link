@@ -13,6 +13,7 @@ const SECRET_KEYS = new Set([
   "MPESA_PASSKEY",
   "MPESA_WEBHOOK_SECRET",
   "SESSION_SECRET",
+  "DB_SSL_ROOT_CERT",
 ]);
 
 const ALLOWED_CONTEXT_KEYS = new Set([
@@ -72,6 +73,9 @@ const ALLOWED_CONTEXT_KEYS = new Set([
   "providerRef",
   "provider",
   "detail",
+  "causeCode",
+  "diagnostic",
+  "diagnosticMessage",
 ]);
 
 function redact(context: LogContext): LogContext {

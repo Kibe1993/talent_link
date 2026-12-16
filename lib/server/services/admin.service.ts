@@ -1,15 +1,15 @@
 import { withTransaction } from "../db";
 import type { Principal } from "../auth/principal";
-import { usersRepository } from "../repositories/users.repository";
+import { usersRepository, type UserListRow } from "../repositories/users.repository";
 import { userRolesRepository } from "../repositories/user-roles.repository";
 import { candidateProfilesRepository } from "../repositories/candidate-profiles.repository";
 import { employerProfilesRepository } from "../repositories/employer-profiles.repository";
 import { verificationsRepository, type VerificationSubjectType } from "../repositories/verifications.repository";
 import { paymentsRepository, type RevenueSummaryRow } from "../repositories/payments.repository";
 import { entitlementsRepository } from "../repositories/entitlements.repository";
-import { auditLogRepository } from "../repositories/audit-log.repository";
+import { auditLogRepository, type AuditLogWithAdminRow } from "../repositories/audit-log.repository";
 import { eventsRepository } from "../repositories/events.repository";
-import { ErrCannotSuspendSelf, ErrCannotModifySelf, ErrNotFound, ErrAccountDeleted } from "../errors";
+import { ErrCannotSuspendSelf, ErrCannotModifySelf, ErrNotFound, ErrAccountDeleted, ErrLastAdminProtection } from "../errors";
 import { log } from "../logger";
 import { bucketForDocumentKind, type BucketName } from "../storage";
 
@@ -78,18 +78,12 @@ export const adminService = {
       const profile = await candidateProfilesRepository.findByUserId(id);
       if (profile) {
         await candidateProfilesRepository.updateStatus(tx, profile.id, "verified", "verified");
-        const pendingVerifications = await verificationsRepository.listForCandidate(profile.id);
-        for (const v of pendingVerifications) {
-          if (v.status === "pending") {
-            await verificationsRepository.decide(tx, {
-              id: v.id,
-              status: "approved",
-              reviewerId: principal.userId,
-              reviewNotes: "Approved via candidate list verify action",
-              premiumCategoryAwarded: "bronze",
-            });
-          }
-        }
+        await verificationsRepository.batchApproveForCandidate(tx, {
+          candidateId: profile.id,
+          reviewerId: principal.userId,
+          reviewNotes: "Approved via candidate list verify action",
+          premiumCategoryAwarded: "bronze",
+        });
       }
       await auditLogRepository.insertWithinTx(tx, principal.userId, "candidate.verify", "candidate", id, {});
     });
@@ -337,5 +331,83 @@ export const adminService = {
       auditLogRepository.countFiltered(actionType),
     ]);
     return { items, total };
+  },
+
+  async listUsers(search: string, role: string, status: string, limit: number, offset: number): Promise<{ items: UserListRow[]; total: number; adminCount: number }> {
+    const [items, total, adminCount] = await Promise.all([
+      usersRepository.listForAdmin(search, role, status, limit, offset),
+      usersRepository.countForAdmin(search, role, status),
+      usersRepository.countAdmins(),
+    ]);
+    return { items, total, adminCount };
+  },
+
+  async getUserDetail(id: string): Promise<{ user: import("../repositories/users.repository").UserRow; roles: string[]; auditLog: AuditLogWithAdminRow[] }> {
+    const user = await usersRepository.findById(id);
+    if (!user) throw ErrNotFound;
+    const [roles, auditLog] = await Promise.all([
+      userRolesRepository.findByUserId(id),
+      auditLogRepository.listByEntity("user", id, 20),
+    ]);
+    return { user, roles, auditLog };
+  },
+
+  async grantAdmin(principal: Principal, id: string): Promise<void> {
+    await assertNotDeleted(id);
+    const existingRoles = await userRolesRepository.findByUserId(id);
+    if (existingRoles.includes("admin")) {
+      log.info("admin.user.grant_admin.idempotent", { actorClerkId: principal.clerkUserId, targetUserId: id });
+      return;
+    }
+    const user = await usersRepository.findById(id);
+    await withTransaction(async (tx) => {
+      await userRolesRepository.insert(tx, id, "admin");
+      await auditLogRepository.insertWithinTx(tx, principal.userId, "user.grant_admin", "user", id, {
+        clerkUserId: user?.clerk_user_id ?? null,
+        role: "admin",
+      });
+    });
+    log.info("admin.user.grant_admin", { actorClerkId: principal.clerkUserId, targetUserId: id, outcome: "success" });
+  },
+
+  async revokeAdmin(principal: Principal, id: string): Promise<void> {
+    if (principal.userId === id) throw ErrCannotModifySelf;
+    const user = await usersRepository.findById(id);
+    if (!user) throw ErrNotFound;
+    const existingRoles = await userRolesRepository.findByUserId(id);
+    if (!existingRoles.includes("admin")) {
+      log.info("admin.user.revoke_admin.idempotent", { actorClerkId: principal.clerkUserId, targetUserId: id });
+      return;
+    }
+    const adminCount = await usersRepository.countAdmins();
+    if (adminCount <= 1) throw ErrLastAdminProtection;
+    await withTransaction(async (tx) => {
+      await userRolesRepository.delete(tx, id, "admin");
+      await auditLogRepository.insertWithinTx(tx, principal.userId, "user.revoke_admin", "user", id, {
+        clerkUserId: user.clerk_user_id,
+        role: "admin",
+      });
+    });
+    log.info("admin.user.revoke_admin", { actorClerkId: principal.clerkUserId, targetUserId: id, outcome: "success" });
+  },
+
+  async suspendUser(principal: Principal, id: string): Promise<void> {
+    if (principal.userId === id) throw ErrCannotModifySelf;
+    await assertNotDeleted(id);
+    await withTransaction(async (tx) => {
+      await usersRepository.updateStatus(tx, id, "suspended");
+      await auditLogRepository.insertWithinTx(tx, principal.userId, "user.suspend", "user", id, {});
+    });
+    log.info("admin.user.suspend", { actorClerkId: principal.clerkUserId, targetUserId: id, outcome: "success" });
+  },
+
+  async activateUser(principal: Principal, id: string): Promise<void> {
+    if (principal.userId === id) throw ErrCannotModifySelf;
+    await assertNotDeleted(id);
+    await withTransaction(async (tx) => {
+      await usersRepository.updateStatus(tx, id, "active");
+      await auditLogRepository.insertWithinTx(tx, principal.userId, "user.activate", "user", id, {});
+    });
+    log.info("admin.user.activate", { actorClerkId: principal.clerkUserId, targetUserId: id, outcome: "success" });
   },
 };

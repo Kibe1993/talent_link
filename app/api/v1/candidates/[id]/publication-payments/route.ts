@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/server/auth/require-role";
 import { publicationPaymentsService } from "@/lib/server/services/publication-payments.service";
 import { rateLimit } from "@/lib/server/rate-limit";
 import { json, toProblem, ErrValidation, DomainError } from "@/lib/server/errors";
+import { checkApiRateLimit } from "@/lib/server/rate-limit-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,8 @@ export async function POST(
 ) {
   try {
     const principal = await requireRole("candidate");
+    const rateLimited = await checkApiRateLimit(request, principal, { tier: "sensitive", action: "api.publication-payment" });
+    if (rateLimited) return rateLimited;
     const { id } = await context.params;
 
     const rateLimitResult = await rateLimit(`publish:${principal.userId}`, PUBLISH_LIMIT, PUBLISH_WINDOW_MS);

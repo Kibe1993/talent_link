@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/server/auth/require-role";
 import { publicationPaymentsService } from "@/lib/server/services/publication-payments.service";
 import { publicationPaymentsRepository } from "@/lib/server/repositories/publication-payments.repository";
 import { json, toProblem, ErrValidation, ErrNotFound, ErrForbidden } from "@/lib/server/errors";
+import { checkApiRateLimit } from "@/lib/server/rate-limit-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,8 @@ export async function POST(
     }
 
     const principal = await requireRole("candidate");
+    const rateLimited = await checkApiRateLimit(request, principal, { tier: "sensitive", action: "api.settle-payment" });
+    if (rateLimited) return rateLimited;
     const { id, paymentId } = await context.params;
 
     const body = (await request.json()) as { providerRef?: string; result?: string };

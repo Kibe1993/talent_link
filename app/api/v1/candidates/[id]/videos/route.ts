@@ -3,6 +3,7 @@ import { requireAuth } from "@/lib/server/auth/require-auth";
 import { candidateVideosService, assertVideoKind, assertVideoLanguage } from "@/lib/server/services/candidate-videos.service";
 import { json, toProblem, ErrValidation, DomainError } from "@/lib/server/errors";
 import { log } from "@/lib/server/logger";
+import { checkApiRateLimit } from "@/lib/server/rate-limit-guard";
 
 export async function GET(
   _request: NextRequest,
@@ -25,6 +26,8 @@ export async function POST(
   const { id } = await context.params;
   try {
     const principal = await requireAuth();
+    const rateLimited = await checkApiRateLimit(request, principal, { tier: "expensive", action: "api.video-upload" });
+    if (rateLimited) return rateLimited;
 
     const formData = await request.formData();
     const file = formData.get("file");

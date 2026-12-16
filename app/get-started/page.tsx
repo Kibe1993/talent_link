@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import shell from "@/components/shell.module.css";
 import { t } from "@/lib/messages";
 import { getOptionalViewer } from "@/lib/marketplace/queries";
@@ -7,6 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function GetStartedPage() {
   const viewer = await getOptionalViewer();
+  if (viewer?.isAdmin) redirect("/admin");
   const candidateDisabled = viewer?.role === "employer" && !viewer.isAdmin;
   const employerDisabled = viewer?.role === "candidate" && !viewer.isAdmin;
 

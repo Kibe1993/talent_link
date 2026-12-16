@@ -103,18 +103,19 @@ export const verificationsRepository = {
     return rows[0] ?? null;
   },
 
-  async listPending(): Promise<PendingVerificationRow[]> {
+  async listPending(limit = 50, offset = 0): Promise<PendingVerificationRow[]> {
     return (await getPool()).query<PendingVerificationRow>(
       `SELECT v.*, cp.name AS candidate_name
        FROM verifications v JOIN candidate_profiles cp ON v.candidate_id = cp.id
-       WHERE v.status = 'pending' AND v.subject_type = 'candidate' ORDER BY v.created_at ASC`,
+       WHERE v.status = 'pending' AND v.subject_type = 'candidate' ORDER BY v.created_at ASC LIMIT $1 OFFSET $2`,
+      [limit, offset],
     );
   },
 
-  async listForCandidate(candidateId: string): Promise<VerificationRow[]> {
+  async listForCandidate(candidateId: string, limit = 50, offset = 0): Promise<VerificationRow[]> {
     return (await getPool()).query<VerificationRow>(
-      `SELECT * FROM verifications WHERE candidate_id = $1 ORDER BY created_at DESC`,
-      [candidateId],
+      `SELECT * FROM verifications WHERE candidate_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
+      [candidateId, limit, offset],
     );
   },
 
@@ -129,6 +130,23 @@ export const verificationsRepository = {
       [params.id, params.status, params.reviewerId, params.reviewNotes, params.premiumCategoryAwarded],
     );
     return rows[0] ?? null;
+  },
+
+  async batchApproveForCandidate(tx: TransactionClient, params: {
+    candidateId: string; reviewerId: string; reviewNotes: string; premiumCategoryAwarded: string;
+  }): Promise<number> {
+    const rows = await tx.query<{ count: bigint }>(
+      `WITH updated AS (
+         UPDATE verifications
+         SET status = 'approved', reviewer_id = $2, review_date = now(), review_notes = $3,
+             premium_category_awarded = $4, updated_at = now()
+         WHERE candidate_id = $1 AND status = 'pending'
+         RETURNING 1
+       )
+       SELECT count(*)::bigint FROM updated`,
+      [params.candidateId, params.reviewerId, params.reviewNotes, params.premiumCategoryAwarded],
+    );
+    return Number(rows[0]?.count ?? 0);
   },
 
   async listForQueue(limit: number, offset: number): Promise<VerificationQueueRow[]> {
@@ -224,10 +242,10 @@ export const verificationsRepository = {
     return rows[0];
   },
 
-  async listScreeningRecords(verificationId: string): Promise<ScreeningRecordRow[]> {
+  async listScreeningRecords(verificationId: string, limit = 50, offset = 0): Promise<ScreeningRecordRow[]> {
     return (await getPool()).query<ScreeningRecordRow>(
-      `SELECT * FROM verification_screening_records WHERE verification_id = $1`,
-      [verificationId],
+      `SELECT * FROM verification_screening_records WHERE verification_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
+      [verificationId, limit, offset],
     );
   },
 };

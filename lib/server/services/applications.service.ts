@@ -97,14 +97,10 @@ export const applicationsService = {
       throw ErrForbidden;
     }
 
-    if (application.status !== "pending") {
-      throw ErrConflict;
-    }
-
     return withTransaction(async (tx) => {
       const updated = await applicationsRepository.updateStatus(tx, applicationId, status);
       if (!updated) {
-        throw ErrNotFound;
+        throw ErrConflict;
       }
       log.info("application.reviewed", { applicationId, status });
       return updated;
@@ -126,14 +122,10 @@ export const applicationsService = {
       throw ErrForbidden;
     }
 
-    if (application.status !== "pending") {
-      throw ErrConflict;
-    }
-
     return withTransaction(async (tx) => {
       const updated = await applicationsRepository.updateStatus(tx, applicationId, "withdrawn");
       if (!updated) {
-        throw ErrNotFound;
+        throw ErrConflict;
       }
       log.info("application.withdrawn", { applicationId });
       return updated;
@@ -233,17 +225,17 @@ export const applicationsService = {
     }
 
     const employerProfile = await employerProfilesRepository.findById(job.employer_id);
-    const sequence = await applicationsRepository.nextReferenceSequence();
-    const applicationReference = generateApplicationReference(sequence);
-    const snapshot = buildSnapshot({
-      structuredData: input.structuredData,
-      jobTitle: job.title,
-      employerName: employerProfile?.organization ?? "",
-      applicationReference,
-    });
 
-    const application = await withTransaction(async (tx) => {
+    const { application, applicationReference } = await withTransaction(async (tx) => {
       try {
+        const sequence = await applicationsRepository.nextReferenceSequence(tx);
+        const applicationReference = generateApplicationReference(sequence);
+        const snapshot = buildSnapshot({
+          structuredData: input.structuredData,
+          jobTitle: job.title,
+          employerName: employerProfile?.organization ?? "",
+          applicationReference,
+        });
         const row = await applicationsRepository.createWithSnapshot(tx, {
           candidateId: candidateProfile.id,
           employerId: job.employer_id,
@@ -265,7 +257,7 @@ export const applicationsService = {
           method: input.method,
           reference: applicationReference,
         });
-        return row;
+        return { application: row, applicationReference };
       } catch (err) {
         if (isUniqueViolation(err)) {
           throw ErrConflict;

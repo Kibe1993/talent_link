@@ -14,6 +14,11 @@ import {
   createCategory,
   updateCategory,
   deleteCategory,
+  grantAdmin,
+  revokeAdmin,
+  suspendUser,
+  activateUser,
+  provisionAdmin,
 } from "./api";
 
 export type AdminAction =
@@ -27,13 +32,18 @@ export type AdminAction =
   | { type: "verification.decide"; id: string; decision: string }
   | { type: "payment.refund"; id: string }
   | { type: "package.delete"; id: string }
-  | { type: "category.delete"; id: string };
+  | { type: "category.delete"; id: string }
+  | { type: "user.grant_admin"; id: string }
+  | { type: "user.revoke_admin"; id: string }
+  | { type: "user.suspend"; id: string }
+  | { type: "user.activate"; id: string };
 
 export type AdminFormAction =
   | { type: "package.create" }
   | { type: "package.update"; id: string }
   | { type: "category.create" }
-  | { type: "category.update"; id: string };
+  | { type: "category.update"; id: string }
+  | { type: "user.provision_admin" };
 
 export async function executeAdminAction(token: string, action: AdminAction, reason?: string): Promise<void> {
   switch (action.type) {
@@ -59,6 +69,14 @@ export async function executeAdminAction(token: string, action: AdminAction, rea
       return deletePackage(token, action.id);
     case "category.delete":
       return deleteCategory(token, action.id);
+    case "user.grant_admin":
+      return grantAdmin(token, action.id);
+    case "user.revoke_admin":
+      return revokeAdmin(token, action.id);
+    case "user.suspend":
+      return suspendUser(token, action.id);
+    case "user.activate":
+      return activateUser(token, action.id);
   }
 }
 
@@ -102,6 +120,9 @@ export async function executeAdminFormAction(
       return;
     case "category.update":
       await updateCategory(token, action.id, { name: values.name, type: values.type });
+      return;
+    case "user.provision_admin":
+      await provisionAdmin(token, { clerkUserId: values.clerkUserId, email: values.email || undefined });
       return;
   }
 }

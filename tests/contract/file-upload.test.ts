@@ -183,8 +183,9 @@ describe("validateFile — contract", () => {
     if (result.ok) expect(result.ext).toBe("webm");
   });
 
-  it("rejects oversize video (60MB > 50MB limit)", () => {
-    const huge = Buffer.alloc(60_000_000, 0x41);
+  it("rejects oversize video (over VIDEO_MAX_BYTES limit)", () => {
+    const huge = Buffer.alloc(151_000_000, 0x41);
+    Buffer.from("ftyp").copy(huge, 4);
     const result = validateFile("video", huge, "video/mp4", "big.mp4");
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.code).toBe("too_large");

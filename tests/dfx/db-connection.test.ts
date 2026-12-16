@@ -143,6 +143,14 @@ describe("classifyDbError + operatorHintFor", () => {
     expect(classifyDbError(null)).toBe("sql_error");
   });
 
+  it("classifies SELF_SIGNED_CERT_IN_CHAIN as tls_error", () => {
+    expect(classifyDbError(Object.assign(new Error("self signed"), { code: "SELF_SIGNED_CERT_IN_CHAIN" }))).toBe("tls_error");
+  });
+
+  it("classifies CERT_HAS_EXPIRED as tls_error", () => {
+    expect(classifyDbError(Object.assign(new Error("expired"), { code: "CERT_HAS_EXPIRED" }))).toBe("tls_error");
+  });
+
   it("operatorHintFor returns non-empty string for every category", () => {
     const categories: FailureCategory[] = [
       "env_missing",
@@ -150,6 +158,7 @@ describe("classifyDbError + operatorHintFor", () => {
       "network_unreachable",
       "sql_error",
       "timeout",
+      "tls_error",
     ];
     for (const category of categories) {
       const hint = operatorHintFor(category);

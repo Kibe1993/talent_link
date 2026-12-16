@@ -12,7 +12,7 @@ const faqGroups = [
       },
       {
         question: "What happens if I don't update my profile for a long time?",
-        answer: "Profiles that have not been updated for three months (90 days) are considered stale. Stale profiles are hidden from employer search until the candidate updates them. A scheduled backend check runs daily to identify and hide stale profiles, and affected candidates are notified to update their information. This ensures employers see current, active candidates.",
+        answer: "Profiles that have not been updated for three months (90 days) are considered stale. Stale profiles are hidden from employer search until the candidate updates them. A scheduled check runs daily to identify profiles inactive for over 90 days and hide them from employer search. This ensures employers see current, active candidates.",
       },
     ],
   },

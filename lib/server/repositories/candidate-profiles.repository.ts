@@ -298,10 +298,10 @@ export const candidateProfilesRepository = {
     await (await getPool()).query(`DELETE FROM candidate_drafts WHERE user_id = $1`, [userId]);
   },
 
-  async listDocuments(profileId: string): Promise<CandidateDocumentRow[]> {
+  async listDocuments(profileId: string, limit = 50, offset = 0): Promise<CandidateDocumentRow[]> {
     return (await getPool()).query<CandidateDocumentRow>(
-      `SELECT * FROM candidate_documents WHERE candidate_profile_id = $1 ORDER BY created_at DESC`,
-      [profileId],
+      `SELECT * FROM candidate_documents WHERE candidate_profile_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
+      [profileId, limit, offset],
     );
   },
 
@@ -386,10 +386,10 @@ export const candidateProfilesRepository = {
     );
   },
 
-  async listVideos(profileId: string): Promise<CandidateVideoRow[]> {
+  async listVideos(profileId: string, limit = 50, offset = 0): Promise<CandidateVideoRow[]> {
     return (await getPool()).query<CandidateVideoRow>(
-      `SELECT * FROM candidate_videos WHERE candidate_profile_id = $1 ORDER BY created_at DESC`,
-      [profileId],
+      `SELECT * FROM candidate_videos WHERE candidate_profile_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
+      [profileId, limit, offset],
     );
   },
 
@@ -411,6 +411,34 @@ export const candidateProfilesRepository = {
       `DELETE FROM candidate_videos WHERE id = $1 AND candidate_profile_id = $2`,
       [id, profileId],
     );
+  },
+
+  async createVideoAuthorization(profileId: string, kind: string, language: string, publicId: string): Promise<CandidateVideoRow> {
+    const rows = await (await getPool()).query<CandidateVideoRow>(
+      `INSERT INTO candidate_videos (candidate_profile_id, kind, language, cloudinary_public_id, parse_state, upload_authorized_at)
+       VALUES ($1, $2, $3, $4, 'pending_upload', now()) RETURNING *`,
+      [profileId, kind, language, publicId],
+    );
+    return rows[0];
+  },
+
+  async findVideoById(id: string): Promise<CandidateVideoRow | null> {
+    const rows = await (await getPool()).query<CandidateVideoRow>(
+      `SELECT * FROM candidate_videos WHERE id = $1`,
+      [id],
+    );
+    return rows[0] ?? null;
+  },
+
+  async completeVideoUpload(id: string, profileId: string, cloudinaryUrl: string, sizeBytes: number, durationSeconds: number | null): Promise<CandidateVideoRow | null> {
+    const rows = await (await getPool()).query<CandidateVideoRow>(
+      `UPDATE candidate_videos
+       SET cloudinary_url = $3, size_bytes = $4, duration_seconds = $5, parse_state = 'uploaded', updated_at = now()
+       WHERE id = $1 AND candidate_profile_id = $2 AND parse_state = 'pending_upload'
+       RETURNING *`,
+      [id, profileId, cloudinaryUrl, sizeBytes, durationSeconds],
+    );
+    return rows[0] ?? null;
   },
 
   async listIndustries(): Promise<IndustryRow[]> {

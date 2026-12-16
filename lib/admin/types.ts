@@ -152,3 +152,32 @@ export type AuditLogEntry = {
 };
 
 export type AdminActivityEntry = AuditLogEntry;
+export type AdminUserListItem = {
+  id: string;
+  clerkUserId: string;
+  email: string | null;
+  status: string;
+  roles: string[];
+  createdAt: string;
+};
+
+export type AdminUserDetail = {
+  user: {
+    id: string;
+    clerkUserId: string;
+    email: string | null;
+    status: string;
+    createdAt: string;
+    updatedAt: string;
+  };
+  roles: string[];
+  auditLog: AuditLogEntry[];
+};
+
+export type AdminUserListResponse = {
+  items: AdminUserListItem[];
+  page: number;
+  pageSize: number;
+  total: number;
+  adminCount: number;
+};

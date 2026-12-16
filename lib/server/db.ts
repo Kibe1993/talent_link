@@ -1,5 +1,7 @@
 import pg from "pg";
+import { promises as fsPromises } from "node:fs";
 import { DomainError } from "./errors";
+import { log } from "./logger";
 
 export type QueryResult<T = Record<string, unknown>> = T[];
 
@@ -26,10 +28,75 @@ class SupabaseTransactionClient implements TransactionClient {
   }
 }
 
+export type PgSslConfig =
+  | { rejectUnauthorized: true; ca: string }
+  | { rejectUnauthorized: true };
+
+export async function loadRootCert(path: string): Promise<string> {
+  let contents: string;
+  try {
+    contents = await fsPromises.readFile(path, "utf8");
+  } catch (err) {
+    const code = pgErrorCode(err);
+    const hint =
+      code === "ENOENT"
+        ? `DB_SSL_ROOT_CERT points to a file that could not be found: ${path}. Obtain the Supabase root CA from the Supabase dashboard → Settings → Database → SSL certificate.`
+        : code === "EACCES"
+          ? `DB_SSL_ROOT_CERT file could not be read (permission denied): ${path}. Check file permissions.`
+          : `DB_SSL_ROOT_CERT file could not be read: ${path}. Reason: ${code ?? "unknown"}.`;
+    throw categorizedDbError("env_malformed", err, hint);
+  }
+  if (!contents.includes("-----BEGIN CERTIFICATE-----")) {
+    throw categorizedDbError(
+      "env_malformed",
+      undefined,
+      `DB_SSL_ROOT_CERT file is not a valid PEM certificate: ${path}. Ensure the file is PEM-encoded.`,
+    );
+  }
+  return contents;
+}
+
+export async function resolveSslConfig(): Promise<PgSslConfig> {
+  const path = (process.env.DB_SSL_ROOT_CERT ?? "").trim();
+  if (!path) return { rejectUnauthorized: true };
+  const ca = await loadRootCert(path);
+  return { rejectUnauthorized: true, ca };
+}
+
+export function detectSslConflict(url: string, rootCertEnv: string | undefined): void {
+  if (!rootCertEnv) return;
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return;
+  }
+  if (parsed.searchParams.has("sslrootcert")) {
+    throw categorizedDbError(
+      "env_malformed",
+      undefined,
+      "Conflicting certificate sources: DATABASE_URL contains sslrootcert and DB_SSL_ROOT_CERT is also set. Remove one.",
+    );
+  }
+  const sslmode = parsed.searchParams.get("sslmode");
+  if (sslmode !== null && ["disable", "allow", "prefer", "no-verify"].includes(sslmode)) {
+    throw categorizedDbError(
+      "env_malformed",
+      undefined,
+      `DATABASE_URL sslmode=${sslmode} conflicts with strict TLS verification (DB_SSL_ROOT_CERT is set). Use sslmode=require or remove DB_SSL_ROOT_CERT.`,
+    );
+  }
+}
+
 class SupabaseDatabasePool implements DatabasePool {
   private readonly pgPool: pg.Pool;
 
-  constructor(connectionString: string) {
+  private constructor(pgPool: pg.Pool) {
+    this.pgPool = pgPool;
+  }
+
+  static async create(connectionString: string): Promise<SupabaseDatabasePool> {
+    detectSslConflict(connectionString, process.env.DB_SSL_ROOT_CERT);
     let cleaned = connectionString;
     try {
       const parsed = new URL(connectionString);
@@ -38,13 +105,16 @@ class SupabaseDatabasePool implements DatabasePool {
     } catch {
       cleaned = connectionString;
     }
-    this.pgPool = new pg.Pool({
+    const ssl = await resolveSslConfig();
+    const pgPool = new pg.Pool({
       connectionString: cleaned,
-      max: 10,
-      idleTimeoutMillis: 30000,
+      max: parseInt(process.env.DB_POOL_MAX ?? "15", 10),
+      idleTimeoutMillis: parseInt(process.env.DB_IDLE_TIMEOUT_MS ?? "30000", 10),
       connectionTimeoutMillis: getDbProbeTimeoutMs(),
-      ssl: { rejectUnauthorized: false },
+      statement_timeout: parseInt(process.env.DB_STATEMENT_TIMEOUT_MS ?? "30000", 10),
+      ssl,
     });
+    return new SupabaseDatabasePool(pgPool);
   }
 
   async query<T = Record<string, unknown>>(text: string, params?: unknown[]): Promise<QueryResult<T>> {
@@ -61,7 +131,11 @@ class SupabaseDatabasePool implements DatabasePool {
       await client.query("COMMIT");
       return result;
     } catch (err) {
-      await client.query("ROLLBACK");
+      try {
+        await client.query("ROLLBACK");
+      } catch {
+        // ROLLBACK failed — connection may be broken; release it anyway.
+      }
       throw err;
     } finally {
       client.release();
@@ -101,7 +175,8 @@ export type FailureCategory =
   | "env_malformed"
   | "network_unreachable"
   | "sql_error"
-  | "timeout";
+  | "timeout"
+  | "tls_error";
 
 const FAILURE_CATEGORIES: ReadonlySet<FailureCategory> = new Set<FailureCategory>([
   "env_missing",
@@ -109,6 +184,7 @@ const FAILURE_CATEGORIES: ReadonlySet<FailureCategory> = new Set<FailureCategory
   "network_unreachable",
   "sql_error",
   "timeout",
+  "tls_error",
 ]);
 
 const PG_NETWORK_CODES: ReadonlySet<string> = new Set<string>([
@@ -122,6 +198,22 @@ const PG_NETWORK_CODES: ReadonlySet<string> = new Set<string>([
   "ECONNRESET",
   "EPIPE",
 ]);
+
+const TLS_ERROR_CODES: ReadonlySet<string> = new Set<string>([
+  "SELF_SIGNED_CERT_IN_CHAIN",
+  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+  "CERT_HAS_EXPIRED",
+  "CERT_NOT_YET_VALID",
+  "DEPTH_ZERO_SELF_SIGNED_CERT",
+]);
+
+function isTlsErrorCode(code: string): boolean {
+  return TLS_ERROR_CODES.has(code) || code.startsWith("CERT_") || code.startsWith("ERR_TLS_");
+}
+
+function isTlsErrorMessage(message: string): boolean {
+  return /self[- ]signed/i.test(message) || /certificate chain/i.test(message);
+}
 
 export function pgErrorCode(err: unknown): string | undefined {
   if (err !== null && typeof err === "object" && "code" in err) {
@@ -142,6 +234,8 @@ export function classifyDbError(err: unknown): FailureCategory {
   if (err instanceof Error && err.message.includes("fetch failed")) return "network_unreachable";
   const code = pgErrorCode(err);
   if (code !== undefined && PG_NETWORK_CODES.has(code)) return "network_unreachable";
+  if (code !== undefined && isTlsErrorCode(code)) return "tls_error";
+  if (err instanceof Error && isTlsErrorMessage(err.message)) return "tls_error";
   if (code === "57014" || (err instanceof Error && err.message.includes("query_read_timeout"))) {
     return "timeout";
   }
@@ -160,6 +254,8 @@ export function operatorHintFor(category: FailureCategory): string {
       return "Database probe timed out; check Supabase latency or increase DB_PROBE_TIMEOUT_MS.";
     case "sql_error":
       return "Database rejected the probe; check Supabase project status, schema, and credentials.";
+    case "tls_error":
+      return "TLS certificate verification failed; set DB_SSL_ROOT_CERT to the Supabase root CA PEM (Supabase dashboard → Settings → Database → SSL certificate).";
   }
 }
 
@@ -171,12 +267,16 @@ export function getDbProbeTimeoutMs(): number {
   return parsed;
 }
 
-function categorizedDbError(failureCategory: FailureCategory): DomainError {
+export function categorizedDbError(
+  failureCategory: FailureCategory,
+  originalError?: unknown,
+  actionableMessage?: string,
+): DomainError {
   const err = new DomainError(
     "database_unavailable",
     503,
     "Database unavailable",
-    "The database could not be reached.",
+    actionableMessage ?? "The database could not be reached.",
   );
   Object.defineProperty(err, "failureCategory", {
     value: failureCategory,
@@ -184,6 +284,47 @@ function categorizedDbError(failureCategory: FailureCategory): DomainError {
     writable: false,
     configurable: false,
   });
+  const causeCode = pgErrorCode(originalError);
+  if (causeCode !== undefined) {
+    Object.defineProperty(err, "causeCode", {
+      value: causeCode,
+      enumerable: false,
+      writable: false,
+      configurable: false,
+    });
+  }
+  if (originalError !== undefined) {
+    Object.defineProperty(err, "cause", {
+      value: originalError,
+      enumerable: false,
+      writable: false,
+      configurable: false,
+    });
+  }
+  const diagnostic =
+    causeCode !== undefined
+      ? `pg error code ${causeCode} classified as ${failureCategory}`
+      : `uncoded error classified as ${failureCategory}`;
+  Object.defineProperty(err, "diagnostic", {
+    value: diagnostic,
+    enumerable: false,
+    writable: false,
+    configurable: false,
+  });
+  const logEvent =
+    failureCategory === "tls_error"
+      ? "db.tls.cert_verification_failed"
+      : failureCategory === "env_malformed" && (actionableMessage ?? "").includes("DB_SSL_ROOT_CERT")
+        ? "db.tls.ca_load_failed"
+        : "db.connection.failed";
+  if (originalError !== undefined) {
+    log.error(logEvent, {
+      failureCategory,
+      code: causeCode,
+      diagnostic,
+      diagnosticMessage: actionableMessage,
+    });
+  }
   return err;
 }
 
@@ -203,10 +344,11 @@ export async function getPool(): Promise<DatabasePool> {
     throw categorizedDbError("env_malformed");
   }
 
-  const candidate = new SupabaseDatabasePool(url);
+  const candidate = await SupabaseDatabasePool.create(url);
   const timeoutMs = getDbProbeTimeoutMs();
 
   let probeResult: "ok" | FailureCategory;
+  let probeError: unknown;
   try {
     await Promise.race([
       candidate.query("SELECT 1"),
@@ -216,24 +358,16 @@ export async function getPool(): Promise<DatabasePool> {
     ]);
     probeResult = "ok";
   } catch (err) {
+    probeError = err;
     if (err instanceof Error && err.message === "DB_PROBE_TIMEOUT") {
       probeResult = "timeout";
-    } else if (err instanceof TypeError || (err instanceof Error && err.message.includes("fetch failed"))) {
-      probeResult = "network_unreachable";
     } else {
-      const code = pgErrorCode(err);
-      if (code !== undefined && PG_NETWORK_CODES.has(code)) {
-        probeResult = "network_unreachable";
-      } else if (code === "57014" || (err instanceof Error && err.message.includes("query_read_timeout"))) {
-        probeResult = "timeout";
-      } else {
-        probeResult = "sql_error";
-      }
+      probeResult = classifyDbError(err);
     }
   }
 
   if (probeResult !== "ok") {
-    throw categorizedDbError(probeResult);
+    throw categorizedDbError(probeResult, probeError);
   }
 
   pool = candidate;

@@ -25,3 +25,12 @@ export const categoryUpdateSchema = z.object({
   type: z.enum(["industry", "occupation", "skill"]).optional(),
   active: z.boolean().optional(),
 });
+export const userListSchema = z.object({
+  search: z.string().trim().default(""),
+  role: z.union([z.enum(["candidate", "employer", "staff", "admin"]), z.literal("")]).default(""),
+  status: z.union([z.enum(["active", "suspended", "deleted"]), z.literal("")]).default(""),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export type UserListQuery = z.infer<typeof userListSchema>;

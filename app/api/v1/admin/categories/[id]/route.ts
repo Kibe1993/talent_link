@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/server/auth/require-admin";
 import { categoriesService } from "@/lib/server/services/categories.service";
 import { categoryUpdateSchema } from "@/lib/server/validations/admin.schemas";
 import { json, toProblem } from "@/lib/server/errors";
+import { checkApiRateLimit } from "@/lib/server/rate-limit-guard";
 
 export async function PATCH(
   request: NextRequest,
@@ -10,6 +11,8 @@ export async function PATCH(
 ) {
   try {
     const principal = await requireAdmin();
+    const rateLimited = await checkApiRateLimit(request, principal, { tier: "sensitive", action: "api.admin.category" });
+    if (rateLimited) return rateLimited;
     const { id } = await params;
     const body = await request.json();
     const parsed = categoryUpdateSchema.parse(body);
@@ -25,11 +28,13 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const principal = await requireAdmin();
+    const rateLimited = await checkApiRateLimit(request, principal, { tier: "sensitive", action: "api.admin.category" });
+    if (rateLimited) return rateLimited;
     const { id } = await params;
     await categoriesService.delete(principal, id);
     return json(204, null);

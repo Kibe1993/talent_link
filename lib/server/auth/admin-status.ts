@@ -26,14 +26,15 @@ export function resolveAdminStatus(
   clerkUser: Awaited<ReturnType<typeof currentUser>> | null,
   principal?: Principal | null,
 ): AdminStatus {
-  const metadata = readMetadata(clerkUser);
-  if (!metadata) {
-    if (principal && principal.roles.includes("admin")) {
+  if (principal) {
+    if (principal.roles.includes("admin")) {
       return { kind: "admin", source: "db_user_roles" };
     }
-    if (principal) {
-      return { kind: "not_admin", source: "db_user_roles" };
-    }
+    return { kind: "not_admin", source: "db_user_roles" };
+  }
+
+  const metadata = readMetadata(clerkUser);
+  if (!metadata) {
     return { kind: "indeterminate", reason: "no_clerk_user" };
   }
 
@@ -42,13 +43,6 @@ export function resolveAdminStatus(
 
   if (metadata.adminRole === "admin") return { kind: "admin", source: "clerk_metadata_admin_role" };
   if (metadata.adminRole === "not_admin") return { kind: "not_admin", source: "clerk_metadata_admin_role" };
-
-  if (principal) {
-    if (principal.roles.includes("admin")) {
-      return { kind: "admin", source: "db_user_roles" };
-    }
-    return { kind: "not_admin", source: "db_user_roles" };
-  }
 
   return { kind: "indeterminate", reason: "no_metadata" };
 }

@@ -49,4 +49,10 @@ describe("supabase host validation", () => {
       validateDatabaseUrl("postgres://user:pass@db.abcdefghijklmno.supabase.co:5432/postgres?sslmode=verify-full"),
     ).not.toThrow();
   });
+
+  it("rejects sslmode=disable on a remote host", () => {
+    expect(() =>
+      validateDatabaseUrl("postgres://user:pass@db.abcdefghijklmno.supabase.co:5432/postgres?sslmode=disable"),
+    ).toThrow(/sslmode/);
+  });
 });

@@ -5,6 +5,8 @@ import { DomainError } from "./errors";
 
 export type DocumentKind = "resume" | "photo" | "certificate" | "national-id" | "video";
 
+export const VIDEO_MAX_BYTES = parseInt(process.env.VIDEO_MAX_BYTES ?? "150000000", 10);
+
 export interface FileValidationSuccess {
   ok: true;
   ext: string;
@@ -24,7 +26,7 @@ const LIMITS: Record<DocumentKind, { maxBytes: number; bucket: BucketName }> = {
   photo: { maxBytes: 2_000_000, bucket: "candidate-photos" },
   certificate: { maxBytes: 5_000_000, bucket: "certificates" },
   "national-id": { maxBytes: 5_000_000, bucket: "national-ids" },
-  video: { maxBytes: 50_000_000, bucket: "videos" },
+  video: { maxBytes: VIDEO_MAX_BYTES, bucket: "videos" },
 };
 
 interface TypeCheck {

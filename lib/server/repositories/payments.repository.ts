@@ -81,12 +81,12 @@ export const paymentsRepository = {
     return rows[0] ?? null;
   },
 
-  async findByEmployer(employerId: string): Promise<EmployerPaymentRow[]> {
+  async findByEmployer(employerId: string, limit = 50, offset = 0): Promise<EmployerPaymentRow[]> {
     return (await getPool()).query<EmployerPaymentRow>(
       `SELECT p.*, pkg.name AS package_name
        FROM payments p JOIN packages pkg ON p.package_id = pkg.id
-       WHERE p.employer_id = $1 ORDER BY p.created_at DESC`,
-      [employerId],
+       WHERE p.employer_id = $1 ORDER BY p.created_at DESC LIMIT $2 OFFSET $3`,
+      [employerId, limit, offset],
     );
   },
 

@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/server/auth/require-admin";
 import { categoriesService } from "@/lib/server/services/categories.service";
 import { categoryCreateSchema } from "@/lib/server/validations/admin.schemas";
 import { json, toProblem } from "@/lib/server/errors";
+import { checkApiRateLimit } from "@/lib/server/rate-limit-guard";
 
 export async function GET() {
   try {
@@ -17,6 +18,8 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     const principal = await requireAdmin();
+    const rateLimited = await checkApiRateLimit(request, principal, { tier: "sensitive", action: "api.admin.create-category" });
+    if (rateLimited) return rateLimited;
     const body = await request.json();
     const parsed = categoryCreateSchema.parse(body);
     const category = await categoriesService.create(principal, {

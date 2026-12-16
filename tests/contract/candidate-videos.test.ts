@@ -37,7 +37,7 @@ vi.mock("@/lib/server/media/asset-resolver", () => ({
   resolveLogoUrl: vi.fn(),
 }));
 
-import { candidateVideosService, validateVideo, MAX_GENERAL_VIDEO_SIZE, MAX_GUIDED_VIDEO_SIZE, ALLOWED_MIME_TYPES } from "@/lib/server/services/candidate-videos.service";
+import { candidateVideosService, validateVideo, VIDEO_MAX_BYTES, ALLOWED_MIME_TYPES } from "@/lib/server/services/candidate-videos.service";
 import { createFakePool, type FakePool } from "@/tests/helpers/mock-pool";
 import {
   candidatePrincipal,
@@ -52,6 +52,10 @@ const CANDIDATE_PROFILE_ID = "00000000-0000-1000-8000-0000000000c1";
 const CANDIDATE_USER_ID = "00000000-0000-0000-0000-000000000002";
 const VIDEO_ID = "00000000-0000-1000-8000-0000000000v1";
 const STORAGE_KEY = "c1/video/abc.mp4";
+
+const MP4_BYTES = Buffer.alloc(12);
+Buffer.from("ftyp").copy(MP4_BYTES, 4);
+const WEBM_BYTES = Buffer.from([0x1a, 0x45, 0xdf, 0xa3]);
 
 function setupAuth(seed: PrincipalSeed | null): void {
   if (seed === null) {
@@ -117,35 +121,35 @@ function makeVideo(overrides: Partial<{
 
 describe("validateVideo", () => {
   it("accepts video/mp4 with .mp4 extension under size limit", () => {
-    expect(() => validateVideo("video/mp4", "intro.mp4", 1000, "general")).not.toThrow();
+    expect(() => validateVideo("video/mp4", "intro.mp4", 1000, "general", MP4_BYTES)).not.toThrow();
   });
 
   it("accepts video/webm with .webm extension under size limit", () => {
-    expect(() => validateVideo("video/webm", "intro.webm", 1000, "general")).not.toThrow();
+    expect(() => validateVideo("video/webm", "intro.webm", 1000, "general", WEBM_BYTES)).not.toThrow();
   });
 
   it("rejects unsupported MIME type", () => {
-    expect(() => validateVideo("video/avi", "intro.avi", 1000, "general")).toThrow();
+    expect(() => validateVideo("video/avi", "intro.avi", 1000, "general", MP4_BYTES)).toThrow();
   });
 
   it("rejects unsupported extension even with valid MIME", () => {
-    expect(() => validateVideo("video/mp4", "intro.mov", 1000, "general")).toThrow();
+    expect(() => validateVideo("video/mp4", "intro.mov", 1000, "general", MP4_BYTES)).toThrow();
   });
 
-  it("rejects general video over 100MB", () => {
-    expect(() => validateVideo("video/mp4", "intro.mp4", MAX_GENERAL_VIDEO_SIZE + 1, "general")).toThrow();
+  it("rejects invalid magic bytes", () => {
+    expect(() => validateVideo("video/mp4", "intro.mp4", 1000, "general", Buffer.from([0, 0, 0, 0]))).toThrow();
   });
 
-  it("accepts guided video up to 150MB", () => {
-    expect(() => validateVideo("video/mp4", "intro.mp4", MAX_GUIDED_VIDEO_SIZE, "guided")).not.toThrow();
+  it("rejects video over size limit", () => {
+    expect(() => validateVideo("video/mp4", "intro.mp4", VIDEO_MAX_BYTES + 1, "general", MP4_BYTES)).toThrow();
   });
 
-  it("rejects guided video over 150MB", () => {
-    expect(() => validateVideo("video/mp4", "intro.mp4", MAX_GUIDED_VIDEO_SIZE + 1, "guided")).toThrow();
+  it("accepts video up to size limit", () => {
+    expect(() => validateVideo("video/mp4", "intro.mp4", VIDEO_MAX_BYTES, "general", MP4_BYTES)).not.toThrow();
   });
 
   it("rejects empty video", () => {
-    expect(() => validateVideo("video/mp4", "intro.mp4", 0, "general")).toThrow();
+    expect(() => validateVideo("video/mp4", "intro.mp4", 0, "general", MP4_BYTES)).toThrow();
   });
 
   it("exports ALLOWED_MIME_TYPES with video/mp4 and video/webm", () => {
@@ -178,7 +182,7 @@ describe("candidateVideosService — contract", () => {
       const video = await candidateVideosService.uploadVideo({
         candidateUserId: CANDIDATE_USER_ID,
         candidateProfileId: CANDIDATE_PROFILE_ID,
-        bytes: Buffer.alloc(5_000_000),
+        bytes: (() => { const b = Buffer.alloc(5_000_000); Buffer.from("ftyp").copy(b, 4); return b; })(),
         mimeType: "video/mp4",
         filename: "intro.mp4",
         kind: "general",
@@ -263,7 +267,7 @@ describe("candidateVideosService — contract", () => {
         candidateVideosService.uploadVideo({
           candidateUserId: CANDIDATE_USER_ID,
           candidateProfileId: CANDIDATE_PROFILE_ID,
-          bytes: Buffer.alloc(MAX_GENERAL_VIDEO_SIZE + 1),
+          bytes: (() => { const b = Buffer.alloc(VIDEO_MAX_BYTES + 1); Buffer.from("ftyp").copy(b, 4); return b; })(),
           mimeType: "video/mp4",
           filename: "intro.mp4",
           kind: "general",

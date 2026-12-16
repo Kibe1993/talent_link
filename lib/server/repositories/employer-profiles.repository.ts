@@ -189,14 +189,14 @@ export const employerProfilesRepository = {
     );
   },
 
-  async listSavedCandidates(employerId: string): Promise<SavedCandidateRow[]> {
+  async listSavedCandidates(employerId: string, limit = 50, offset = 0): Promise<SavedCandidateRow[]> {
     return (await getPool()).query<SavedCandidateRow>(
       `SELECT sc.*, cp.name, cp.headline, cp.field, cp.county_id
        FROM saved_candidates sc
        JOIN candidate_profiles cp ON sc.candidate_id = cp.id
        WHERE sc.employer_id = $1
-       ORDER BY sc.created_at DESC`,
-      [employerId],
+       ORDER BY sc.created_at DESC LIMIT $2 OFFSET $3`,
+      [employerId, limit, offset],
     );
   },
 

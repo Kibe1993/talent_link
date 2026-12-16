@@ -25,14 +25,15 @@ export const notificationsRepository = {
     body: string;
     entityType?: string | null;
     entityId?: string | null;
-  }): Promise<NotificationRow> {
+    isAuditLegal?: boolean;
+  }): Promise<NotificationRow | null> {
     const rows = await query<NotificationRow>(
       tx,
-      `INSERT INTO notifications (recipient_id, type, title, body, entity_type, entity_id)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [notification.recipientId, notification.type, notification.title, notification.body, notification.entityType ?? null, notification.entityId ?? null],
+      `INSERT INTO notifications (recipient_id, type, title, body, entity_type, entity_id, is_audit_legal)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING RETURNING *`,
+      [notification.recipientId, notification.type, notification.title, notification.body, notification.entityType ?? null, notification.entityId ?? null, notification.isAuditLegal ?? false],
     );
-    return rows[0];
+    return rows[0] ?? null;
   },
 
   async listForUser(userId: string, limit: number, offset: number): Promise<NotificationRow[]> {

@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/server/auth/require-role";
 import { applicationsService } from "@/lib/server/services/applications.service";
 import { json, toProblem } from "@/lib/server/errors";
 import { z } from "zod";
+import { checkApiRateLimit } from "@/lib/server/rate-limit-guard";
 
 const applyForJobSchema = z.object({
   jobId: z.string().uuid(),
@@ -12,6 +13,8 @@ const applyForJobSchema = z.object({
 export async function POST(request: NextRequest) {
   try {
     const principal = await requireRole("candidate");
+    const rateLimited = await checkApiRateLimit(request, principal, { tier: "moderate", action: "api.apply" });
+    if (rateLimited) return rateLimited;
     const body = await request.json();
     const parsed = applyForJobSchema.parse(body);
     const application = await applicationsService.applyForJob(principal.userId, {

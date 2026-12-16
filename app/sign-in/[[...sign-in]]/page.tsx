@@ -29,6 +29,7 @@ export default async function SignInPage({
       const viewer = await getOptionalViewer();
       if (viewer?.role === "candidate") redirect("/candidate/dashboard");
       if (viewer?.role === "employer") redirect("/employer/dashboard");
+      if (viewer?.isAdmin) redirect(redirectUrl ?? "/admin");
       if (viewer && !viewer.role) redirect("/get-started");
       if (!viewer && clerkConfigured) {
         const { auth } = await import("@clerk/nextjs/server");

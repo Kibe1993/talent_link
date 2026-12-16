@@ -5,12 +5,11 @@ import { uploadVideoAsset, deleteCloudinaryAsset } from "../cloudinary/cloudinar
 import { resolveAssetUrl } from "../media/asset-resolver";
 import { ErrNotFound, ErrForbidden, ErrValidation, DomainError } from "../errors";
 import { log } from "../logger";
+import { VIDEO_MAX_BYTES } from "../uploads";
 
 export type VideoKind = "general" | "guided";
 export type VideoLanguage = "english" | "kiswahili";
 
-const MAX_GENERAL_VIDEO_SIZE = 100_000_000;
-const MAX_GUIDED_VIDEO_SIZE = 150_000_000;
 const ALLOWED_MIME_TYPES = new Set(["video/mp4", "video/webm"]);
 const ALLOWED_EXTENSIONS = new Set(["mp4", "webm"]);
 
@@ -28,11 +27,18 @@ export interface VideoUploadInput {
   durationSeconds: number | null;
 }
 
-function sizeLimitFor(kind: VideoKind): number {
-  return kind === "guided" ? MAX_GUIDED_VIDEO_SIZE : MAX_GENERAL_VIDEO_SIZE;
+function sizeLimitFor(_kind: VideoKind): number {
+  return VIDEO_MAX_BYTES;
 }
 
-function validateVideo(mimeType: string, filename: string, sizeBytes: number, kind: VideoKind): void {
+function checkVideoMagicBytes(bytes: Buffer | Uint8Array): boolean {
+  const buf = Buffer.from(bytes);
+  if (buf.length >= 12 && buf.subarray(4, 8).toString() === "ftyp") return true;
+  if (buf.length >= 4 && buf.subarray(0, 4).toString("hex") === "1a45dfa3") return true;
+  return false;
+}
+
+function validateVideo(mimeType: string, filename: string, sizeBytes: number, kind: VideoKind, bytes: Buffer | Uint8Array): void {
   if (!ALLOWED_MIME_TYPES.has(mimeType)) {
     throw new DomainError(
       "unsupported_video_format",
@@ -50,13 +56,17 @@ function validateVideo(mimeType: string, filename: string, sizeBytes: number, ki
       `File extension must be one of: ${Array.from(ALLOWED_EXTENSIONS).join(", ")}`,
     );
   }
+  if (!checkVideoMagicBytes(bytes)) {
+    throw new DomainError(
+      "invalid_video_content",
+      400,
+      "Invalid video content",
+      "The file content does not match a valid MP4 or WebM video.",
+    );
+  }
   const limit = sizeLimitFor(kind);
   if (sizeBytes > limit) {
-    const message =
-      kind === "guided"
-        ? "Guided introduction video must be 150 MB or smaller."
-        : "General introduction video must be 100 MB or smaller.";
-    throw new DomainError("video_too_large", 413, "Video too large", message);
+    throw new DomainError("video_too_large", 413, "Video too large", `Video must be ${Math.round(VIDEO_MAX_BYTES / 1_000_000)} MB or smaller.`);
   }
   if (sizeBytes === 0) {
     throw ErrValidation;
@@ -120,7 +130,7 @@ export const candidateVideosService = {
       throw ErrForbidden;
     }
 
-    validateVideo(input.mimeType, input.filename, input.bytes.byteLength, input.kind);
+    validateVideo(input.mimeType, input.filename, input.bytes.byteLength, input.kind, input.bytes);
 
     const publicId = crypto.randomUUID();
     const folder = `hr-assistant/videos/${input.candidateProfileId}`;
@@ -228,8 +238,7 @@ export {
   validateVideo,
   assertKind as assertVideoKind,
   assertLanguage as assertVideoLanguage,
-  MAX_GENERAL_VIDEO_SIZE,
-  MAX_GUIDED_VIDEO_SIZE,
+  VIDEO_MAX_BYTES,
   ALLOWED_MIME_TYPES,
   ALLOWED_EXTENSIONS,
 };

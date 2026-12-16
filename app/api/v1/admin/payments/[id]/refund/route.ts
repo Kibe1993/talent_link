@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/server/auth/require-admin";
 import { paymentsService } from "@/lib/server/services/payments.service";
 import { refundSchema } from "@/lib/server/validations/payments.schemas";
 import { json, toProblem } from "@/lib/server/errors";
+import { checkApiRateLimit } from "@/lib/server/rate-limit-guard";
 
 export async function POST(
   request: NextRequest,
@@ -10,6 +11,8 @@ export async function POST(
 ) {
   try {
     const principal = await requireAdmin();
+    const rateLimited = await checkApiRateLimit(request, principal, { tier: "sensitive", action: "api.admin.refund" });
+    if (rateLimited) return rateLimited;
     const { id } = await params;
     const body = await request.json();
     const parsed = refundSchema.parse(body);

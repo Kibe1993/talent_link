@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/server/auth/require-admin";
 import { packagesService } from "@/lib/server/services/packages.service";
 import { packageCreateSchema } from "@/lib/server/validations/packages.schemas";
 import { json, toProblem } from "@/lib/server/errors";
+import { checkApiRateLimit } from "@/lib/server/rate-limit-guard";
 
 export async function GET() {
   try {
@@ -17,6 +18,8 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     const principal = await requireAdmin();
+    const rateLimited = await checkApiRateLimit(request, principal, { tier: "sensitive", action: "api.admin.create-package" });
+    if (rateLimited) return rateLimited;
     const body = await request.json();
     const parsed = packageCreateSchema.parse(body);
     const pkg = await packagesService.create(principal, {

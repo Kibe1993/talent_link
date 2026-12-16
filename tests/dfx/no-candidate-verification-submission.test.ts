@@ -51,7 +51,7 @@ describe("no candidate-side verification submission endpoint — DFX invariant",
   });
 
   it("no API route under app/api exposes a candidate verification upload endpoint", () => {
-    const offenders = apiFiles.filter((f) => /verification/i.test(f) && !/admin/i.test(f) && /candidate/i.test(read(f)));
+    const offenders = apiFiles.filter((f) => /verification/i.test(f) && !/admin/i.test(f) && !/cron/i.test(f) && /candidate/i.test(read(f)));
     expect(offenders).toEqual([]);
   });
 

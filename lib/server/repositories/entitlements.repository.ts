@@ -74,8 +74,9 @@ export const entitlementsRepository = {
     return rows[0] ?? null;
   },
 
-  async checkAlreadyUnlocked(employerId: string, candidateId: string): Promise<boolean> {
-    const rows = await (await getPool()).query<{ "?column?": number }>(
+  async checkAlreadyUnlocked(employerId: string, candidateId: string, tx: TransactionClient | null = null): Promise<boolean> {
+    const rows = await query<{ "?column?": number }>(
+      tx,
       `SELECT 1 FROM unlocked_contacts WHERE employer_id = $1 AND candidate_id = $2`,
       [employerId, candidateId],
     );
@@ -111,14 +112,14 @@ export const entitlementsRepository = {
     return Number(rows[0].count);
   },
 
-  async listUnlocked(employerId: string): Promise<UnlockedContactWithCandidateRow[]> {
+  async listUnlocked(employerId: string, limit = 50, offset = 0): Promise<UnlockedContactWithCandidateRow[]> {
     return (await getPool()).query<UnlockedContactWithCandidateRow>(
       `SELECT uc.id, uc.candidate_id, uc.unlocked_at, cp.name, cp.headline, cp.phone, cp.email
        FROM unlocked_contacts uc
        JOIN candidate_profiles cp ON uc.candidate_id = cp.id
        WHERE uc.employer_id = $1
-       ORDER BY uc.unlocked_at DESC`,
-      [employerId],
+       ORDER BY uc.unlocked_at DESC LIMIT $2 OFFSET $3`,
+      [employerId, limit, offset],
     );
   },
 

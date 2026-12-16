@@ -82,6 +82,7 @@ export const ADMIN_NAV_GROUPS: NavigationGroup[] = [
     order: 0,
     items: [
       { href: "/admin", label: "Overview", icon: "layout-dashboard", exactMatch: true },
+      { href: "/admin/users", label: "Users", icon: "shield-check" },
       { href: "/admin/candidates", label: "Candidates", icon: "users" },
       { href: "/admin/employers", label: "Employers", icon: "building-2" },
       { href: "/admin/verification", label: "Employer Verifications", icon: "file-check" },

@@ -380,6 +380,8 @@ export async function signOut() {
 }
 
 export async function deleteAccount(): Promise<ActionState> {
+  const limited = await checkRateLimit("deleteAccount", 10);
+  if (limited) return limited;
   const { getOptionalViewer, getSupabaseUserId } = await import("./queries");
   const viewer = await getOptionalViewer();
   if (!viewer) {
@@ -520,6 +522,8 @@ export async function deleteAccount(): Promise<ActionState> {
 }
 
 export async function saveProfile(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const limited = await checkRateLimit("saveProfile", 30);
+  if (limited) return limited;
   const { getOptionalViewer } = await import("./queries");
   const viewer = await getOptionalViewer();
   if (!viewer) {
@@ -702,6 +706,8 @@ export async function sendContact(_prev: ActionState, formData: FormData): Promi
 }
 
 export async function saveEmployerProfile(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const limited = await checkRateLimit("saveEmployerProfile", 30);
+  if (limited) return limited;
   const { getOptionalViewer } = await import("./queries");
   const viewer = await getOptionalViewer();
   if (!viewer) {
@@ -738,6 +744,8 @@ export async function saveEmployerProfile(_prev: ActionState, formData: FormData
 }
 
 export async function setCandidateSaved(formData: FormData) {
+  const limited = await checkRateLimit("setCandidateSaved", 60);
+  if (limited) return;
   const { getOptionalViewer } = await import("./queries");
   const viewer = await getOptionalViewer();
   if (!viewer) {
@@ -776,6 +784,8 @@ export async function setCandidateSaved(formData: FormData) {
 }
 
 export async function unlockCandidate(formData: FormData) {
+  const limited = await checkRateLimit("unlockCandidate", 10);
+  if (limited) return;
   const { getOptionalViewer, getSupabaseUserId } = await import("./queries");
   const viewer = await getOptionalViewer();
   if (!viewer) {
@@ -820,6 +830,8 @@ export async function unlockCandidate(formData: FormData) {
 }
 
 export async function postJob(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const limited = await checkRateLimit("postJob", 30);
+  if (limited) return limited;
   const { getOptionalViewer } = await import("./queries");
   let viewer = await getOptionalViewer();
   if (!viewer && clerkConfigured) {
@@ -885,6 +897,8 @@ export async function postJob(_prev: ActionState, formData: FormData): Promise<A
 }
 
 export async function applyToJob(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const limited = await checkRateLimit("applyToJob", 30);
+  if (limited) return limited;
   const { getOptionalViewer } = await import("./queries");
   const viewer = await getOptionalViewer();
   if (!viewer) redirect("/sign-in/candidate");
@@ -902,6 +916,8 @@ export async function applyToJob(_prev: ActionState, formData: FormData): Promis
 }
 
 export async function reviewJobApplication(formData: FormData) {
+  const limited = await checkRateLimit("reviewJobApplication", 10);
+  if (limited) return;
   const { getOptionalViewer } = await import("./queries");
   const viewer = await getOptionalViewer();
   if (!viewer) redirect("/sign-in/employer");
@@ -918,6 +934,8 @@ export async function reviewJobApplication(formData: FormData) {
  * publication fee payment. Retained only for backward compatibility.
  */
 export async function completeCandidateOnboarding(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const limited = await checkRateLimit("completeCandidateOnboarding", 30);
+  if (limited) return limited;
   const { getOptionalViewer } = await import("./queries");
   const viewer = await getOptionalViewer();
   if (!viewer) {
@@ -1034,6 +1052,8 @@ export async function completeCandidateOnboarding(_prev: ActionState, formData: 
 }
 
 export async function initiateCandidatePublication(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const limited = await checkRateLimit("initiateCandidatePublication", 10);
+  if (limited) return limited;
   const { getOptionalViewer, getSupabaseUserId } = await import("./queries");
   const viewer = await getOptionalViewer();
   if (!viewer) {
@@ -1073,8 +1093,8 @@ export async function initiateCandidatePublication(_prev: ActionState, formData:
     return { error: "Select a payment provider." };
   }
 
-  const limited = await rateLimit(`publish:${viewer.id}`, 10, 60 * 60 * 1000);
-  if (!limited.allowed) {
+  const publishLimited = await rateLimit(`publish:${viewer.id}`, 10, 60 * 60 * 1000);
+  if (!publishLimited.allowed) {
     return { error: "Too many publish attempts. Please try again later." };
   }
 
@@ -1148,6 +1168,12 @@ export async function initiateCandidatePublication(_prev: ActionState, formData:
 
     const { withTransaction } = await import("@/lib/server/db");
     const { publicationPaymentsRepository } = await import("@/lib/server/repositories/publication-payments.repository");
+
+    if (process.env.NODE_ENV === "production") {
+      log.warn("onboarding.publish.provider_unavailable", { profileId, provider });
+      return { error: "Payment provider is not configured. Please try again later." };
+    }
+
     const paymentRef = `test-bypass-${crypto.randomUUID()}`;
     await withTransaction(async (tx) => {
       const payment = await publicationPaymentsRepository.create({
@@ -1183,6 +1209,8 @@ export async function initiateCandidatePublication(_prev: ActionState, formData:
 
 
 export async function saveCandidateDraft(formData: FormData): Promise<{ error?: string; notice?: string }> {
+  const limited = await checkRateLimit("saveCandidateDraft", 60);
+  if (limited) return { error: limited.error };
   const { getOptionalViewer, getSupabaseUserId } = await import("./queries");
   const viewer = await getOptionalViewer();
   if (!viewer) {
@@ -1224,6 +1252,8 @@ export async function saveCandidateDraft(formData: FormData): Promise<{ error?: 
 }
 
 export async function completeEmployerOnboarding(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const limited = await checkRateLimit("completeEmployerOnboarding", 30);
+  if (limited) return limited;
   const { getOptionalViewer } = await import("./queries");
   const viewer = await getOptionalViewer();
   if (!viewer) {
@@ -1392,6 +1422,8 @@ export async function applyToJobV2(input: {
   cvChoice: "written" | "prefilled";
   cvContent: string;
 }): Promise<{ ok: boolean; error?: string; reference?: string }> {
+  const limited = await checkRateLimit("applyToJobV2", 30);
+  if (limited) return { ok: false, error: limited.error };
   const { getOptionalViewer } = await import("./queries");
   const viewer = await getOptionalViewer();
   if (!viewer) {
@@ -1967,6 +1999,8 @@ export async function parseResume(file: File): Promise<{
   error?: string;
   fields?: Partial<ApplicationStructuredData>;
 }> {
+  const limited = await checkRateLimit("parseResume", 5);
+  if (limited) return { ok: false, error: limited.error };
   const bytes = Buffer.from(await file.arrayBuffer());
   const validation = validateFile("resume", bytes, file.type, file.name);
   if (!validation.ok) {

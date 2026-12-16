@@ -47,4 +47,17 @@ export const auditLogRepository = {
     );
     return Number(rows[0].count);
   },
+
+  async listByEntity(entityType: string, entityId: string, limit: number): Promise<AuditLogWithAdminRow[]> {
+    return (await getPool()).query<AuditLogWithAdminRow>(
+      `SELECT a.id, a.admin_id, a.action_type, a.entity_type, a.entity_id, a.details, a.created_at,
+              u.email AS admin_email
+       FROM audit_log a
+       JOIN users u ON a.admin_id = u.id
+       WHERE a.entity_type = $1 AND a.entity_id = $2
+       ORDER BY a.created_at DESC
+       LIMIT $3`,
+      [entityType, entityId, limit],
+    );
+  },
 };

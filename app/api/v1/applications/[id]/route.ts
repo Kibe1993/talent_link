@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/server/auth/require-role";
 import { applicationsService } from "@/lib/server/services/applications.service";
 import { json, toProblem } from "@/lib/server/errors";
 import { z } from "zod";
+import { checkApiRateLimit } from "@/lib/server/rate-limit-guard";
 
 const reviewSchema = z.object({
   status: z.enum(["reviewed", "declined", "withdrawn"]),
@@ -37,11 +38,15 @@ export async function PATCH(
 
     if (parsed.status === "withdrawn") {
       const principal = await requireRole("candidate");
+      const rateLimited = await checkApiRateLimit(request, principal, { tier: "moderate", action: "api.review" });
+      if (rateLimited) return rateLimited;
       const application = await applicationsService.withdrawApplication(principal.userId, id);
       return json(200, application);
     }
 
     const principal = await requireRole("employer");
+    const rateLimited = await checkApiRateLimit(request, principal, { tier: "moderate", action: "api.review" });
+    if (rateLimited) return rateLimited;
     const application = await applicationsService.reviewApplication(principal.userId, id, parsed.status);
     return json(200, application);
   } catch (err) {

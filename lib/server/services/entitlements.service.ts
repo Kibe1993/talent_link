@@ -47,6 +47,7 @@ export const entitlementsService = {
       const alreadyUnlocked = await entitlementsRepository.checkAlreadyUnlocked(
         employerProfile.id,
         candidateId,
+        tx,
       );
       if (alreadyUnlocked) {
         const contact = await entitlementsRepository.getCandidateContact(candidateId);
@@ -56,12 +57,20 @@ export const entitlementsService = {
         };
       }
 
-      await entitlementsRepository.insertUnlockedContact(
+      const inserted = await entitlementsRepository.insertUnlockedContact(
         tx,
         employerProfile.id,
         candidateId,
         entitlement.id,
       );
+
+      if (!inserted) {
+        const contact = await entitlementsRepository.getCandidateContact(candidateId);
+        return {
+          contact: contact ?? { phone: "", email: "" },
+          remaining: computeRemaining(entitlement.unlock_limit, entitlement.unlocks_used),
+        };
+      }
 
       if (entitlement.unlock_limit !== UNLIMITED_SENTINEL) {
         await entitlementsRepository.incrementUnlocksUsed(tx, entitlement.id);
