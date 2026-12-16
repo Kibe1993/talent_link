@@ -43,11 +43,36 @@ export async function uploadFile(
   mimeType: string,
 ): Promise<UploadResult> {
   const supabase = getClient();
+
   const { error } = await supabase.storage
     .from(bucket)
     .upload(key, bytes, { contentType: mimeType, upsert: false });
 
   if (error) {
+    if (error.message.toLowerCase().includes("bucket") || error.message.toLowerCase().includes("not found")) {
+      log.warn("storage.bucket_missing", { bucket, error: error.message, attemptingCreate: true });
+      try {
+        const { error: createError } = await supabase.storage.createBucket(bucket, {
+          public: bucket === "candidate-photos",
+        });
+        if (!createError) {
+          log.info("storage.bucket_created", { bucket });
+          const { error: retryError } = await supabase.storage
+            .from(bucket)
+            .upload(key, bytes, { contentType: mimeType, upsert: false });
+          if (!retryError) {
+            log.info("storage.upload.completed", { bucket, key, mimeType });
+            return { storageKey: key };
+          }
+          log.warn("storage.upload.retry_failed", { bucket, key, error: retryError.message });
+          throw new DomainError("storage_upload_failed", 500, "Storage upload failed", retryError.message);
+        }
+        log.warn("storage.bucket_create_failed", { bucket, error: createError.message });
+      } catch (createErr) {
+        log.warn("storage.bucket_create_exception", { bucket, err: createErr instanceof Error ? createErr.message : String(createErr) });
+      }
+    }
+
     log.warn("storage.upload.failed", { bucket, key, error: error.message });
     throw new DomainError(
       "storage_upload_failed",
@@ -122,6 +147,16 @@ export function getPublicUrl(bucket: BucketName, key: string): string {
     );
   }
   return `${url}/storage/v1/object/public/${bucket}/${key}`;
+}
+
+export function bucketForDocumentKind(kind: string): BucketName | null {
+  switch (kind) {
+    case "resume": return "resumes";
+    case "photo": return "candidate-photos";
+    case "certificate": return "certificates";
+    case "national-id": return "national-ids";
+    default: return null;
+  }
 }
 
 export function __resetStorageClient(): void {

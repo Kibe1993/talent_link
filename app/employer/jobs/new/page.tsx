@@ -4,7 +4,7 @@ import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
 import { EMPLOYER_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 import { JobForm } from "@/components/JobForm";
 import { requireEmployer } from "@/lib/marketplace/accounts";
-import { getOptionalViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer, getEmployerAvatarUrl } from "@/lib/marketplace/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +12,8 @@ export default async function NewEmployerJobPage() {
   const viewer = await getOptionalViewer();
   const access = requireEmployer(viewer);
 
-  const dashboardUser: DashboardUser = { name: viewer?.name ?? "Employer", role: "employer" };
+  const avatarUrl = viewer ? await getEmployerAvatarUrl(viewer.id) : null;
+  const dashboardUser: DashboardUser = { name: viewer?.name ?? "Employer", role: "employer", avatarUrl: avatarUrl ?? undefined };
   return (
     <DashboardLayout nav={EMPLOYER_NAV_GROUPS} user={dashboardUser}>
       <div className={shell.page}>

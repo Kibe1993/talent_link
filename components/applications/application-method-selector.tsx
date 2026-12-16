@@ -1,13 +1,16 @@
 "use client";
 
 import styles from "./job-application-flow.module.css";
+import { logCvChoice } from "@/lib/marketplace/actions";
 
 export type ApplicationMethod = "written" | "prefilled";
 
-export function ApplicationMethodSelector({ method, onSelect, hasResumeOnFile }: {
+export function ApplicationMethodSelector({ method, onSelect, hasResumeOnFile, jobId, resumeDocumentId }: {
   method: ApplicationMethod | null;
   onSelect: (method: ApplicationMethod) => void;
   hasResumeOnFile: boolean;
+  jobId: string;
+  resumeDocumentId?: string | null;
 }) {
   return (
     <div className={styles.methodSelector}>
@@ -16,7 +19,10 @@ export function ApplicationMethodSelector({ method, onSelect, hasResumeOnFile }:
         <button
           type="button"
           className={`${styles.methodCard} ${method === "written" ? styles.methodCardActive : ""}`}
-          onClick={() => onSelect("written")}
+          onClick={() => {
+            void logCvChoice({ jobId, cvChoice: "written" });
+            onSelect("written");
+          }}
         >
           <h4>Write a new CV</h4>
           <p>Write your CV from scratch in the application form.</p>
@@ -24,7 +30,11 @@ export function ApplicationMethodSelector({ method, onSelect, hasResumeOnFile }:
         <button
           type="button"
           className={`${styles.methodCard} ${method === "prefilled" ? styles.methodCardActive : ""}`}
-          onClick={() => hasResumeOnFile && onSelect("prefilled")}
+          onClick={() => {
+            if (!hasResumeOnFile) return;
+            void logCvChoice({ jobId, cvChoice: "prefilled", resumeDocumentId });
+            onSelect("prefilled");
+          }}
           disabled={!hasResumeOnFile}
           title={!hasResumeOnFile ? "No resume on file" : undefined}
         >

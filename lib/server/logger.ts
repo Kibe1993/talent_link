@@ -60,6 +60,18 @@ const ALLOWED_CONTEXT_KEYS = new Set([
   "bucket",
   "key",
   "mimeType",
+  "cvChoice",
+  "resumeDocumentId",
+  "photoUrl",
+  "surface",
+  "convertedAt",
+  "amountCents",
+  "candidateProfileId",
+  "applicationId",
+  "jobId",
+  "providerRef",
+  "provider",
+  "detail",
 ]);
 
 function redact(context: LogContext): LogContext {

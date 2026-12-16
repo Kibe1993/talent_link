@@ -51,16 +51,22 @@ export const verificationsService = {
         if (input.decision === "approved") {
           await employerProfilesRepository.updateAccountStatus(tx, profile.id, "active");
         }
-      } else if (input.decision === "approved") {
-        if (!verification.candidate_id) {
-          throw ErrNotFound;
+      } else if (verification.candidate_id) {
+        if (input.decision === "approved") {
+          await candidateProfilesRepository.updateStatus(
+            tx,
+            verification.candidate_id,
+            "verified",
+            "verified",
+          );
+        } else {
+          await candidateProfilesRepository.updateStatus(
+            tx,
+            verification.candidate_id,
+            "requires-attention",
+            "rejected",
+          );
         }
-        await candidateProfilesRepository.updateStatus(
-          tx,
-          verification.candidate_id,
-          "verified",
-          "verified",
-        );
       }
 
       await auditLogRepository.insertWithinTx(tx, principal.userId, "verification.decide", "verification", verificationId, {

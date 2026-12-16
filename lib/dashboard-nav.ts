@@ -43,9 +43,8 @@ export const CANDIDATE_NAV_GROUPS: NavigationGroup[] = [
     items: [
       { href: "/candidate/documents", label: "Documents", icon: "file-text" },
       { href: "/candidate/videos", label: "Video Introduction", icon: "video" },
-      { href: "/candidate/visibility", label: "Profile Visibility", icon: "eye" },
-
       { href: "/candidate/notifications", label: "Notifications", icon: "bell" },
+      { href: "/candidate/settings", label: "Settings", icon: "settings" },
     ],
   },
 ];

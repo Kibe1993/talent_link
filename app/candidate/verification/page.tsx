@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import type { VerificationStatus, PremiumCategory } from "@/lib/marketplace/types";
 import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
 import { CANDIDATE_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
+import { logSurfaceRemoved } from "@/lib/marketplace/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,8 @@ export default async function CandidateVerificationPage() {
   if (!access.ok) {
     redirect(accessRedirect("candidate", access.reason));
   }
+
+  await logSurfaceRemoved({ surface: "verification" });
 
   const profile = await ownProfile(viewer!);
   const verificationStatus: VerificationStatus = profile?.verificationStatus ?? "unverified";

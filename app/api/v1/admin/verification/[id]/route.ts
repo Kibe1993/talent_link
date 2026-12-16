@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/server/auth/require-admin";
 import { verificationsService } from "@/lib/server/services/verifications.service";
 import { decideVerificationSchema } from "@/lib/server/validations/verifications.schemas";
@@ -17,6 +18,8 @@ export async function PATCH(
       decision: parsed.decision,
       reason: parsed.reason,
     });
+    revalidatePath("/admin/verification");
+    revalidatePath("/admin");
     return json(200, { status: verification.status });
   } catch (err) {
     return toProblem(err);

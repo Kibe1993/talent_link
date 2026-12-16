@@ -36,6 +36,7 @@ export type JobApplicationFlowProps = {
   } | null;
   hasResumeOnFile: boolean;
   prefilledCvContent: string | null;
+  resumeDocumentId?: string | null;
   onSubmit: (data: {
     method: ApplicationMethod;
     structuredData: ApplicationStructuredData;
@@ -46,7 +47,7 @@ export type JobApplicationFlowProps = {
   }) => Promise<{ ok: boolean; error?: string; reference?: string }>;
 };
 
-export function JobApplicationFlow({ jobId, jobTitle, employerName, jobSkills, jobQualification, jobExperienceMinYears, candidateProfile, hasResumeOnFile, prefilledCvContent, onSubmit }: JobApplicationFlowProps) {
+export function JobApplicationFlow({ jobId, jobTitle, employerName, jobSkills, jobQualification, jobExperienceMinYears, candidateProfile, hasResumeOnFile, prefilledCvContent, resumeDocumentId, onSubmit }: JobApplicationFlowProps) {
   const [method, setMethod] = useState<ApplicationMethod | null>(null);
   const [step, setStep] = useState(0);
   const [data, setData] = useState<ApplicationStructuredData>(emptyApplicationData);
@@ -136,7 +137,7 @@ export function JobApplicationFlow({ jobId, jobTitle, employerName, jobSkills, j
       </div>
       {error ? <p className={styles.error}>{error}</p> : null}
       <div className={styles.body}>
-        {step === 0 ? <ApplicationMethodSelector method={method} onSelect={selectMethod} hasResumeOnFile={hasResumeOnFile} /> : null}
+        {step === 0 ? <ApplicationMethodSelector method={method} onSelect={selectMethod} hasResumeOnFile={hasResumeOnFile} jobId={jobId} resumeDocumentId={resumeDocumentId} /> : null}
         {step === 1 ? <PersonalSection data={data} onChange={setData} fromProfile={method === "prefilled"} /> : null}
         {step === 2 ? <ProfessionalSection data={data} onChange={setData} fromProfile={method === "prefilled"} jobSkills={jobSkills} /> : null}
         {step === 3 ? <EducationSection data={data} onChange={setData} fromProfile={method === "prefilled"} /> : null}

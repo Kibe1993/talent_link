@@ -15,7 +15,7 @@ import {
 import shell from "@/components/shell.module.css";
 import styles from "./page.module.css";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
-import { getOptionalViewer, listJobs, employerAnalyticsAggregate, employerTrendsAggregate } from "@/lib/marketplace/queries";
+import { getOptionalViewer, listJobs, employerAnalyticsAggregate, employerTrendsAggregate, getEmployerAvatarUrl } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { planContactUnlockLimit, planDays } from "@/lib/marketplace/payments";
 import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
@@ -56,7 +56,8 @@ export default async function EmployerAnalyticsPage() {
   const unlocksRemaining = analytics.accessUsage?.unlocksRemaining ?? (unlockLimit === -1 ? null : unlockLimit !== null ? Math.max(0, unlockLimit - unlocksUsed) : null);
   const hasTrends = trends.searches.length > 0 || trends.saves.length > 0 || trends.unlocks.length > 0;
 
-  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer" };
+  const avatarUrl = await getEmployerAvatarUrl(viewer!.id);
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer", avatarUrl: avatarUrl ?? undefined };
   return (
     <DashboardLayout nav={EMPLOYER_NAV_GROUPS} user={dashboardUser}>
       <div className={styles.main}>

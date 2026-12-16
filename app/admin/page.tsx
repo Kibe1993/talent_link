@@ -69,7 +69,9 @@ async function AdminContent() {
 
   const totalCandidates = Number(stats?.candidates ?? 0);
   const totalEmployers = Number(stats?.employers ?? 0);
-  const pendingVerifications = Number(stats?.pendingVerifications ?? 0);
+  const pendingCandidateVerifications = Number(stats?.pendingCandidateVerifications ?? 0);
+  const pendingEmployerVerifications = Number(stats?.pendingEmployerVerifications ?? 0);
+
   const revenue = stats?.revenue as Record<string, unknown> | null | undefined;
   const revenueCents = Number(revenue?.totalRevenueCents ?? 0);
 
@@ -79,7 +81,8 @@ async function AdminContent() {
       <div className={styles.stats}>
         <StatTile icon={<Users size={20} aria-hidden="true" />} label="Candidates" value={totalCandidates} />
         <StatTile icon={<Building2 size={20} aria-hidden="true" />} label="Employers" value={totalEmployers} />
-        <StatTile icon={<FileCheck size={20} aria-hidden="true" />} label="Pending verifications" value={pendingVerifications} />
+        <StatTile icon={<FileCheck size={20} aria-hidden="true" />} label="Pending candidate verifications" value={pendingCandidateVerifications} />
+        <StatTile icon={<FileCheck size={20} aria-hidden="true" />} label="Pending employer verifications" value={pendingEmployerVerifications} />
         <StatTile icon={<CreditCard size={20} aria-hidden="true" />} label="Revenue" value={formatCurrency(revenueCents)} />
       </div>
       <div className={styles.section}>

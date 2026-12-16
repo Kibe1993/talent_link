@@ -2,9 +2,10 @@ import { withTransaction } from "../db";
 import { applicationsRepository, type ApplicationRow, type ApplicationWithDetailsRow, type ApplicationMethod } from "../repositories/applications.repository";
 import { candidateProfilesRepository } from "../repositories/candidate-profiles.repository";
 import { employerProfilesRepository } from "../repositories/employer-profiles.repository";
-import { ErrNotFound, ErrForbidden, ErrConflict, ErrValidation } from "../errors";
+import { ErrNotFound, ErrForbidden, ErrConflict, ErrValidation, DomainError } from "../errors";
 import { log } from "../logger";
 import { notificationsService } from "./notifications.service";
+import { registrationPaymentsService } from "./registration-payments.service";
 import { buildSnapshot, generateApplicationReference } from "@/lib/marketplace/application-snapshot";
 import type { ApplicationStructuredData } from "@/lib/server/validations/application.schema";
 
@@ -175,6 +176,62 @@ export const applicationsService = {
       throw ErrNotFound;
     }
 
+    const feePaid = await registrationPaymentsService.hasPaidRegistrationFee(candidateProfile.id);
+    if (!feePaid) {
+      throw new DomainError(
+        "registration_fee_not_paid",
+        402,
+        "Registration fee not paid",
+        "Pay the one-time registration fee to unlock job applications.",
+      );
+    }
+
+    if (input.cvChoice && input.cvChoice !== input.method) {
+      throw new DomainError(
+        "invalid_request",
+        400,
+        "CV choice mismatch",
+        "CV choice and method must match.",
+      );
+    }
+
+    if (input.method === "written") {
+      const content = input.cvContent ?? "";
+      if (content.trim().length === 0) {
+        throw new DomainError(
+          "cv_content_required",
+          400,
+          "CV content required",
+          "Please write your CV content before submitting.",
+        );
+      }
+    }
+
+    if (input.method === "prefilled") {
+      const resume = await candidateProfilesRepository.findPrimaryResume(candidateProfile.id);
+      if (!resume) {
+        throw new DomainError(
+          "resume_required_for_prefill",
+          400,
+          "Resume required",
+          "You have no resume on file to prefill from. Please write a new CV or upload a resume.",
+        );
+      }
+      const expectedContent = resume.cloudinary_url ?? resume.original_filename ?? "";
+      if (input.cvContent !== expectedContent) {
+        log.warn("candidate.application.cv.tamper_rejected", {
+          candidateId: candidateProfile.id,
+          jobId: input.jobId,
+        });
+        throw new DomainError(
+          "cv_prefill_unavailable",
+          400,
+          "CV prefill unavailable",
+          "Your uploaded CV could not be verified. Please try again or write a new CV.",
+        );
+      }
+    }
+
     const employerProfile = await employerProfilesRepository.findById(job.employer_id);
     const sequence = await applicationsRepository.nextReferenceSequence();
     const applicationReference = generateApplicationReference(sequence);
@@ -215,6 +272,13 @@ export const applicationsService = {
         }
         throw err;
       }
+    });
+
+    log.info("candidate.application.submitted", {
+      applicationId: application.id,
+      candidateId: candidateProfile.id,
+      jobId: input.jobId,
+      cvChoice: input.cvChoice ?? input.method,
     });
 
     try {

@@ -163,6 +163,7 @@ async function uploadToSupabase(input: UploadMediaInput): Promise<UploadMediaRes
       input.bytes,
       input.mime,
       input.filename,
+      input.profileId,
     );
     return { ok: true, storage: { storageKey: result.storageKey }, documentId: result.documentId };
   } catch (err) {

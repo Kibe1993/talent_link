@@ -22,6 +22,7 @@ import { candidatesService } from "@/lib/server/services/candidates.service";
 import { paymentsRepository } from "@/lib/server/repositories/payments.repository";
 import { verificationsRepository } from "@/lib/server/repositories/verifications.repository";
 import { candidateProfilesRepository, type SearchFilters, type CandidateProfileRow } from "@/lib/server/repositories/candidate-profiles.repository";
+import { employerProfilesRepository } from "@/lib/server/repositories/employer-profiles.repository";
 import { usersRepository } from "@/lib/server/repositories/users.repository";
 
 import { countiesRepository } from "@/lib/server/repositories/counties.repository";
@@ -262,7 +263,26 @@ export const getCandidateAvatarUrl = cache(async (): Promise<string | null> => {
   try {
     const profile = await candidateProfilesRepository.findByUserId(supabaseUserId);
     return profile?.photo_cloudinary_url ?? null;
-  } catch {
+  } catch (err) {
+    log.warn("getCandidateAvatarUrl failed", { error: String(err), route: await readRouteBestEffort() });
+    return null;
+  }
+});
+
+export const getEmployerAvatarUrl = cache(async (viewerId: string): Promise<string | null> => {
+  const supabaseUserId = await getSupabaseUserId();
+  if (!supabaseUserId) return null;
+  try {
+    const [supabaseProfile, fileProfile] = await Promise.all([
+      employerProfilesRepository.findByUserId(supabaseUserId),
+      marketplace.employerProfile(viewerId),
+    ]);
+    return (
+      supabaseProfile?.logo_cloudinary_url ??
+      (fileProfile?.details?.logoFile ? `/media/logos/${viewerId}` : null)
+    );
+  } catch (err) {
+    log.warn("getEmployerAvatarUrl failed", { error: String(err), route: await readRouteBestEffort() });
     return null;
   }
 });
@@ -424,18 +444,24 @@ async function mapRecentPayments(employerId: string): Promise<RecentPayment[]> {
   }));
 }
 
-export async function employerDashboardAggregate(viewer: Viewer): Promise<EmployerDashboardApiResponse> {
-  const dashboard = await employersService.getDashboard(viewer.id) as {
+export async function employerDashboardAggregate(
+  viewer: Viewer,
+  supabaseUserId: string | null,
+  employerProfileId: string | null,
+): Promise<EmployerDashboardApiResponse> {
+  const dashboard = await employersService.getDashboard(supabaseUserId ?? viewer.id) as {
     stats?: { savedCount?: number; unlockedCount?: number; activeEntitlement?: EntitlementRow | null };
   };
   const stats = dashboard.stats;
-  const latestVerification = await verificationsRepository.findLatestForEmployer(viewer.id);
+  const latestVerification = employerProfileId
+    ? await verificationsRepository.findLatestForEmployer(employerProfileId)
+    : null;
   return {
     savedCandidatesCount: stats?.savedCount ?? 0,
     unlockedContactsCount: stats?.unlockedCount ?? 0,
     jobListingsCount: 0, // TODO Phase 2: wire jobsRepository.countByEmployer when repository exists
     activeEntitlement: mapEntitlementSummary(stats?.activeEntitlement),
-    recentPayments: await mapRecentPayments(viewer.id),
+    recentPayments: employerProfileId ? await mapRecentPayments(employerProfileId) : [],
     verificationStatus: latestVerification?.status as "approved" | "pending" | "rejected" | null ?? null,
   };
 }

@@ -1,0 +1,46 @@
+.section { background: var(--color-white); border: var(--border-1); border-radius: var(--radius-xl); padding: var(--space-5); box-shadow: var(--shadow-sm); }
+.sectionTitle { margin: 0 0 1rem; color: var(--color-forest); font-family: var(--font-serif); font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); }
+.sectionDescription { margin: 0 0 1.25rem; color: var(--color-charcoal-soft); font-size: var(--font-size-sm); line-height: 1.55; max-width: 70ch; }
+
+.formRow { display: grid; grid-template-columns: 1fr; gap: 0.5rem; margin-bottom: 1rem; }
+.label { font-weight: var(--font-weight-bold); color: var(--color-charcoal-soft); font-size: var(--font-size-sm); }
+.input { width: 100%; padding: 0.5rem 0.75rem; border: var(--border-1); border-radius: var(--radius-md); font-size: var(--font-size-sm); color: var(--color-forest); background: var(--color-white); }
+.input:focus { outline: 2px solid var(--color-forest); outline-offset: 1px; }
+.inputReadonly { background: var(--color-cloud); color: var(--color-charcoal-soft); cursor: not-allowed; }
+.hint { font-size: var(--font-size-xs); color: var(--color-charcoal-soft); }
+.errorText { color: #b91c1c; font-size: var(--font-size-sm); margin-top: 0.5rem; }
+.successText { color: #15803d; font-size: var(--font-size-sm); margin-top: 0.5rem; }
+.buttonRow { display: flex; gap: 0.75rem; margin-top: 0.5rem; }
+
+.toggleRow { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 0; border-bottom: 1px solid var(--color-cloud); }
+.toggleRow:last-child { border-bottom: none; }
+.toggleLabel { font-size: var(--font-size-sm); color: var(--color-forest); font-weight: var(--font-weight-medium); }
+.toggleDescription { font-size: var(--font-size-xs); color: var(--color-charcoal-soft); margin-top: 0.125rem; }
+.switch { position: relative; display: inline-block; width: 2.75rem; height: 1.5rem; flex-shrink: 0; }
+.switchInput { opacity: 0; width: 0; height: 0; }
+.switchSlider { position: absolute; cursor: pointer; inset: 0; background: var(--color-cloud); border-radius: 1.5rem; transition: 0.2s; }
+.switchSlider::before { content: ""; position: absolute; height: 1.125rem; width: 1.125rem; left: 0.1875rem; bottom: 0.1875rem; background: var(--color-white); border-radius: 50%; transition: 0.2s; }
+.switchInput:checked + .switchSlider { background: var(--color-forest); }
+.switchInput:checked + .switchSlider::before { transform: translateX(1.25rem); }
+.switchInput:disabled + .switchSlider { opacity: 0.5; cursor: not-allowed; }
+
+.completionBar { width: 100%; height: 0.5rem; background: var(--color-cloud); border-radius: 0.25rem; overflow: hidden; margin-top: 0.5rem; }
+.completionFill { height: 100%; background: var(--color-forest); border-radius: 0.25rem; transition: width 0.3s ease; }
+.completionLabel { font-size: var(--font-size-sm); color: var(--color-charcoal-soft); margin-top: 0.25rem; }
+
+.statusRow { display: grid; grid-template-columns: 10rem 1fr; gap: 1rem; align-items: baseline; margin-bottom: 0.75rem; }
+.statusRow dt { font-weight: var(--font-weight-bold); color: var(--color-charcoal-soft); font-size: var(--font-size-sm); }
+.statusRow dd { margin: 0; color: var(--color-forest); font-size: var(--font-size-sm); }
+.editLink { display: inline-block; margin-top: 0.75rem; font-size: var(--font-size-sm); color: var(--color-forest); text-decoration: underline; }
+.staleNotice { padding: 0.75rem; background: #fef3c7; border: 1px solid #fcd34d; border-radius: var(--radius-md); margin-top: 0.75rem; font-size: var(--font-size-sm); color: #92400e; }
+
+.securityLink { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem; border: var(--border-1); border-radius: var(--radius-md); font-size: var(--font-size-sm); color: var(--color-forest); text-decoration: none; background: var(--color-white); }
+.securityLink:hover { background: var(--color-cloud); }
+.unavailableNotice { padding: 0.75rem; background: var(--color-cloud); border-radius: var(--radius-md); font-size: var(--font-size-sm); color: var(--color-charcoal-soft); }
+
+.exportButtons { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.pendingNotice { font-size: var(--font-size-sm); color: var(--color-charcoal-soft); margin-top: 0.75rem; }
+
+@media (max-width: 40rem) {
+  .statusRow { grid-template-columns: 1fr; gap: 0.25rem; }
+}

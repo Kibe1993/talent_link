@@ -5,7 +5,7 @@ import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
 import { EMPLOYER_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 import { EmptyState } from "@/components/ui/empty-state";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
-import { getOptionalViewer, listJobs } from "@/lib/marketplace/queries";
+import { getOptionalViewer, listJobs, getEmployerAvatarUrl } from "@/lib/marketplace/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +15,8 @@ export default async function EmployerJobsPage() {
   if (!access.ok) redirect(accessRedirect("employer", access.reason));
   const jobs = (await listJobs()).filter((job) => job.employerId === viewer!.id);
 
-  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer" };
+  const avatarUrl = await getEmployerAvatarUrl(viewer!.id);
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer", avatarUrl: avatarUrl ?? undefined };
   return (
     <DashboardLayout nav={EMPLOYER_NAV_GROUPS} user={dashboardUser}>
       <div className={shell.page}>

@@ -21,6 +21,7 @@ export type JobApplicationFormProps = {
   } | null;
   hasResumeOnFile: boolean;
   prefilledCvContent: string | null;
+  resumeDocumentId?: string | null;
 };
 
 export function JobApplicationForm({
@@ -33,6 +34,7 @@ export function JobApplicationForm({
   candidateProfile,
   hasResumeOnFile,
   prefilledCvContent,
+  resumeDocumentId,
 }: JobApplicationFormProps) {
   return (
     <JobApplicationFlow
@@ -45,6 +47,7 @@ export function JobApplicationForm({
       candidateProfile={candidateProfile}
       hasResumeOnFile={hasResumeOnFile}
       prefilledCvContent={prefilledCvContent}
+      resumeDocumentId={resumeDocumentId}
       onSubmit={(data) =>
         applyToJobV2({
           jobId,

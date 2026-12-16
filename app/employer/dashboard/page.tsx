@@ -42,12 +42,12 @@ export default async function EmployerDashboardPage({
 
   const params = await searchParams;
   const supabaseUserId = await getSupabaseUserId();
-  const [profile, payments, jobs, aggregate, supabaseProfile] = await Promise.all([
+  const supabaseProfile = supabaseUserId ? await employerProfilesRepository.findByUserId(supabaseUserId) : null;
+  const [profile, payments, jobs, aggregate] = await Promise.all([
     marketplace.employerProfile(viewer!.id),
     marketplace.paymentsFor(viewer!.id),
     listJobs(),
-    employerDashboardAggregate(viewer!),
-    supabaseUserId ? employerProfilesRepository.findByUserId(supabaseUserId) : null,
+    employerDashboardAggregate(viewer!, supabaseUserId, supabaseProfile?.id ?? null),
   ]);
   const employerJobs = jobs.filter((job) => job.employerId === viewer!.id);
   const readiness = employerReadiness(profile ?? { organization: "", county: "", about: "" });

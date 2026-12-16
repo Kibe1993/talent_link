@@ -73,9 +73,16 @@ export function AdminActionButton({
 
   if (!confirmPrompt && !requiresReason) {
     return (
-      <Button variant={variant} onClick={handleClick} disabled={disabled || loading} loading={loading}>
-        {label}
-      </Button>
+      <>
+        <Button variant={variant} onClick={handleClick} disabled={disabled || loading} loading={loading}>
+          {label}
+        </Button>
+        {error ? (
+          <span style={{ color: "var(--color-danger, #c00)", fontSize: "var(--font-size-sm, 0.75rem)", display: "block", marginTop: "0.25rem" }}>
+            {error}
+          </span>
+        ) : null}
+      </>
     );
   }
 

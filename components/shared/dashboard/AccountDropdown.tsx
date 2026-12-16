@@ -19,10 +19,26 @@ const roleLabel: Record<DashboardUser["role"], string> = {
   admin: "Administrator",
 };
 
+function Avatar({ url, initials }: { url: string; initials: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return <span className={styles.avatarFallback}>{initials || "TL"}</span>;
+  }
+  return (
+    <img
+      className={styles.avatar}
+      src={url}
+      alt=""
+      width={36}
+      height={36}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 export function AccountDropdown({ user }: { user: DashboardUser }) {
   const [open, setOpen] = useState(false);
   const [signOutError, setSignOutError] = useState(false);
-  const [avatarFailed, setAvatarFailed] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const clerk = useClerk();
@@ -30,6 +46,7 @@ export function AccountDropdown({ user }: { user: DashboardUser }) {
   const initials = user.name.trim().split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase();
 
   useEffect(() => {
+
     if (!open) return;
     const menu = menuRef.current;
     if (!menu) return;
@@ -93,15 +110,8 @@ export function AccountDropdown({ user }: { user: DashboardUser }) {
         aria-haspopup="menu"
         onClick={toggle}
       >
-        {user.avatarUrl && !avatarFailed ? (
-          <img
-            className={styles.avatar}
-            src={user.avatarUrl}
-            alt=""
-            width={36}
-            height={36}
-            onError={() => setAvatarFailed(true)}
-          />
+        {user.avatarUrl ? (
+          <Avatar key={user.avatarUrl} url={user.avatarUrl} initials={initials} />
         ) : (
           <span className={styles.avatarFallback}>{initials || "TL"}</span>
         )}

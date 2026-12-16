@@ -1,4 +1,5 @@
 import { createClerkClient, type ClerkClient } from "@clerk/backend";
+import { clerkConfigured } from "@/lib/config";
 import { log } from "./logger";
 
 let clerkClient: ClerkClient | null = null;
@@ -67,5 +68,18 @@ export async function syncVerificationMetadataBestEffort(
       verificationStatus,
       err: err instanceof Error ? err.message : String(err),
     });
+  }
+}
+export async function resolveClerkAccountUrl(): Promise<string | null> {
+  if (!clerkConfigured) return null;
+  try {
+    const frontendApiUrl = process.env.NEXT_PUBLIC_CLERK_JS_URL;
+    if (!frontendApiUrl) return null;
+    return `${frontendApiUrl}/user`;
+  } catch (err) {
+    log.warn("candidate.settings.clerk_url_failed", {
+      err: err instanceof Error ? err.message : String(err),
+    });
+    return null;
   }
 }

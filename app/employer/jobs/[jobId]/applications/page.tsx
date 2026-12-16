@@ -3,7 +3,7 @@ import shell from "@/components/shell.module.css";
 import { reviewJobApplication } from "@/lib/marketplace/actions";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { one } from "@/lib/marketplace/params";
-import { getOptionalViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer, getEmployerAvatarUrl } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import styles from "./applications.module.css";
 import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
@@ -27,7 +27,8 @@ export default async function EmployerJobApplicationsPage({
   if (!job || applications === null) notFound();
   const forJob = applications.filter((item) => item.application.jobId === jobId);
 
-  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer" };
+  const avatarUrl = await getEmployerAvatarUrl(viewer!.id);
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer", avatarUrl: avatarUrl ?? undefined };
   return (
     <DashboardLayout nav={EMPLOYER_NAV_GROUPS} user={dashboardUser}>
       <div className={shell.page}>

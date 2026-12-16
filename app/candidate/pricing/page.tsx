@@ -5,6 +5,7 @@ import { CANDIDATE_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 import { Card } from "@/components/ui/card";
 import { requireCandidateAsync, accessRedirect } from "@/lib/marketplace/accounts";
 import { getOptionalViewer, getCandidateAvatarUrl } from "@/lib/marketplace/queries";
+import { logSurfaceRemoved } from "@/lib/marketplace/actions";
 import styles from "./page.module.css";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,8 @@ export default async function CandidatePricingPage() {
   const viewer = await getOptionalViewer();
   const access = await requireCandidateAsync(viewer);
   if (!access.ok) redirect(accessRedirect("candidate", access.reason));
+
+  await logSurfaceRemoved({ surface: "packages" });
 
   const avatarUrl = await getCandidateAvatarUrl();
   const dashboardUser: DashboardUser = { name: viewer!.name, role: "candidate", avatarUrl: avatarUrl ?? undefined };

@@ -284,4 +284,30 @@ describe("uploadCandidateDocument — contract", () => {
     const createCall = mocks.createDocument.mock.calls[0][0];
     expect(createCall.profileId).toBe("profile-42");
   });
+
+  it("uses profileId parameter directly when provided, skipping findByUserId lookup", async () => {
+    mocks.uploadFile.mockResolvedValue({ storageKey: "profile-direct/resume/test.pdf" });
+    mocks.createDocument.mockResolvedValue({ id: "doc-direct" });
+
+    const result = await uploadCandidateDocument("wrong-user", "resume", pdfBuffer(), "application/pdf", "resume.pdf", "profile-direct");
+
+    expect(result.documentId).toBe("doc-direct");
+    expect(mocks.findByUserId).not.toHaveBeenCalled();
+    expect(mocks.uploadFile).toHaveBeenCalledTimes(1);
+    expect(mocks.createDocument).toHaveBeenCalledTimes(1);
+
+    const createCall = mocks.createDocument.mock.calls[0][0];
+    expect(createCall.profileId).toBe("profile-direct");
+  });
+
+  it("profileId parameter takes precedence over findByUserId result", async () => {
+    mocks.findByUserId.mockResolvedValue({ id: "profile-from-lookup", user_id: "user-1" });
+    mocks.uploadFile.mockResolvedValue({ storageKey: "profile-explicit/resume/test.pdf" });
+    mocks.createDocument.mockResolvedValue({ id: "doc-explicit" });
+
+    await uploadCandidateDocument("user-1", "resume", pdfBuffer(), "application/pdf", "resume.pdf", "profile-explicit");
+
+    const createCall = mocks.createDocument.mock.calls[0][0];
+    expect(createCall.profileId).toBe("profile-explicit");
+  });
 });

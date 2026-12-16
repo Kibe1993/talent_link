@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 
 import styles from "./page.module.css";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
-import { getOptionalViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer, getEmployerAvatarUrl } from "@/lib/marketplace/queries";
 import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
 import { EMPLOYER_NAV_GROUPS, type DashboardUser } from "@/lib/dashboard-nav";
 import { Card } from "@/components/ui/card";
@@ -43,7 +43,8 @@ export default async function EmployerMessageThreadPage({
     notFound();
   }
 
-  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer" };
+  const avatarUrl = await getEmployerAvatarUrl(viewer!.id);
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer", avatarUrl: avatarUrl ?? undefined };
   return (
     <DashboardLayout nav={EMPLOYER_NAV_GROUPS} user={dashboardUser}>
       <div className={styles.main}>

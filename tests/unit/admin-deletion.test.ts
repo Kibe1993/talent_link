@@ -13,6 +13,15 @@ const {
   mockEmployerListForAdmin,
   mockEmployerCountForAdmin,
   mockDeleteAllForUser,
+  mockCandidateFindByUserId,
+  mockCandidateListDocuments,
+  mockCandidateListVideos,
+  mockCandidateUpdateStatus,
+  mockEmployerFindByUserId,
+  mockVerificationsListForCandidate,
+  mockVerificationsDecide,
+  mockVerificationsDeleteByCandidate,
+  mockVerificationsDeleteByEmployer,
 } = vi.hoisted(() => ({
   mockWithTransaction: vi.fn(),
   mockUpdateStatus: vi.fn(),
@@ -25,6 +34,15 @@ const {
   mockEmployerListForAdmin: vi.fn(),
   mockEmployerCountForAdmin: vi.fn(),
   mockDeleteAllForUser: vi.fn(),
+  mockCandidateFindByUserId: vi.fn(),
+  mockCandidateListDocuments: vi.fn(),
+  mockCandidateListVideos: vi.fn(),
+  mockCandidateUpdateStatus: vi.fn(),
+  mockEmployerFindByUserId: vi.fn(),
+  mockVerificationsListForCandidate: vi.fn(),
+  mockVerificationsDecide: vi.fn(),
+  mockVerificationsDeleteByCandidate: vi.fn(),
+  mockVerificationsDeleteByEmployer: vi.fn(),
 }));
 
 const mockTx = { query: vi.fn() } as unknown as object;
@@ -51,6 +69,10 @@ vi.mock("@/lib/server/repositories/candidate-profiles.repository", () => ({
     softDeleteByUserId: mockCandidateSoftDelete,
     listForAdmin: mockCandidateListForAdmin,
     countForAdmin: mockCandidateCountForAdmin,
+    findByUserId: mockCandidateFindByUserId,
+    listDocuments: mockCandidateListDocuments,
+    listVideos: mockCandidateListVideos,
+    updateStatus: mockCandidateUpdateStatus,
   },
 }));
 
@@ -59,6 +81,7 @@ vi.mock("@/lib/server/repositories/employer-profiles.repository", () => ({
     softDeleteByUserId: mockEmployerSoftDelete,
     listForAdmin: mockEmployerListForAdmin,
     countForAdmin: mockEmployerCountForAdmin,
+    findByUserId: mockEmployerFindByUserId,
   },
 }));
 
@@ -67,7 +90,12 @@ vi.mock("@/lib/server/repositories/user-roles.repository", () => ({
 }));
 
 vi.mock("@/lib/server/repositories/verifications.repository", () => ({
-  verificationsRepository: {},
+  verificationsRepository: {
+    listForCandidate: mockVerificationsListForCandidate,
+    decide: mockVerificationsDecide,
+    deleteByCandidateProfileId: mockVerificationsDeleteByCandidate,
+    deleteByEmployerProfileId: mockVerificationsDeleteByEmployer,
+  },
 }));
 
 vi.mock("@/lib/server/repositories/payments.repository", () => ({
@@ -102,6 +130,15 @@ beforeEach(() => {
   mockEmployerListForAdmin.mockResolvedValue([]);
   mockEmployerCountForAdmin.mockResolvedValue(0);
   mockDeleteAllForUser.mockResolvedValue(undefined);
+  mockCandidateFindByUserId.mockResolvedValue(null);
+  mockCandidateListDocuments.mockResolvedValue([]);
+  mockCandidateListVideos.mockResolvedValue([]);
+  mockCandidateUpdateStatus.mockResolvedValue({});
+  mockEmployerFindByUserId.mockResolvedValue(null);
+  mockVerificationsListForCandidate.mockResolvedValue([]);
+  mockVerificationsDecide.mockResolvedValue({});
+  mockVerificationsDeleteByCandidate.mockResolvedValue(undefined);
+  mockVerificationsDeleteByEmployer.mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -196,5 +233,52 @@ describe("listEmployers filter propagation", () => {
     await adminService.listEmployers("Acme", "active", 20, 0);
     expect(mockEmployerListForAdmin).toHaveBeenCalledWith("Acme", "active", 20, 0);
     expect(mockEmployerCountForAdmin).toHaveBeenCalledWith("Acme", "active");
+  });
+});
+describe("verifyCandidate verification status update", () => {
+  it("updates candidate profile verification_status to verified when profile exists", async () => {
+    mockFindById.mockResolvedValue({ id: "user-1", status: "active" });
+    mockCandidateFindByUserId.mockResolvedValue({ id: "profile-1", user_id: "user-1" });
+    mockVerificationsListForCandidate.mockResolvedValue([]);
+    const { adminService } = await import("@/lib/server/services/admin.service");
+    await adminService.verifyCandidate(principal(), "user-1");
+    expect(mockCandidateUpdateStatus).toHaveBeenCalledWith(mockTx, "profile-1", "verified", "verified");
+  });
+
+  it("approves pending verification records when verifying a candidate", async () => {
+    mockFindById.mockResolvedValue({ id: "user-1", status: "active" });
+    mockCandidateFindByUserId.mockResolvedValue({ id: "profile-1", user_id: "user-1" });
+    mockVerificationsListForCandidate.mockResolvedValue([
+      { id: "v-1", status: "pending", candidate_id: "profile-1" },
+    ]);
+    const { adminService } = await import("@/lib/server/services/admin.service");
+    await adminService.verifyCandidate(principal(), "user-1");
+    expect(mockVerificationsDecide).toHaveBeenCalledWith(mockTx, {
+      id: "v-1",
+      status: "approved",
+      reviewerId: "admin-1",
+      reviewNotes: "Approved via candidate list verify action",
+      premiumCategoryAwarded: "bronze",
+    });
+  });
+});
+
+describe("deleteCandidate dependent record cleanup", () => {
+  it("deletes verification records for the candidate profile", async () => {
+    mockFindById.mockResolvedValue({ id: "user-1", status: "active", clerk_user_id: "clerk-1" });
+    mockCandidateFindByUserId.mockResolvedValue({ id: "profile-1", user_id: "user-1" });
+    const { adminService } = await import("@/lib/server/services/admin.service");
+    await adminService.deleteCandidate(principal(), "user-1");
+    expect(mockVerificationsDeleteByCandidate).toHaveBeenCalledWith(mockTx, "profile-1");
+  });
+});
+
+describe("deleteEmployer dependent record cleanup", () => {
+  it("deletes verification records for the employer profile", async () => {
+    mockFindById.mockResolvedValue({ id: "user-2", status: "active", clerk_user_id: "clerk-2" });
+    mockEmployerFindByUserId.mockResolvedValue({ id: "emp-profile-1", user_id: "user-2" });
+    const { adminService } = await import("@/lib/server/services/admin.service");
+    await adminService.deleteEmployer(principal(), "user-2");
+    expect(mockVerificationsDeleteByEmployer).toHaveBeenCalledWith(mockTx, "emp-profile-1");
   });
 });

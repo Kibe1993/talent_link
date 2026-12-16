@@ -54,13 +54,19 @@ export function EmployerOnboarding({
     const file = e.target.files?.[0];
     if (file) {
       logoFileRef.current = file;
-      setLogoPreview(URL.createObjectURL(file));
+      setLogoPreview((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return URL.createObjectURL(file);
+      });
     }
   }
 
   function handleLogoRemove() {
     logoFileRef.current = null;
-    setLogoPreview(null);
+    setLogoPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
     if (logoInputRef.current) {
       logoInputRef.current.value = "";
     }

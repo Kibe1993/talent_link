@@ -25,7 +25,7 @@ export default async function EmployerProfilePage() {
   const dashboardUser: DashboardUser = {
     name: profile?.organization ?? viewer!.name,
     role: "employer",
-    avatarUrl: logoCloudinaryUrl ?? undefined,
+    avatarUrl: logoCloudinaryUrl ?? (profile?.details?.logoFile ? `/media/logos/${viewer!.id}` : undefined),
   };
   return (
     <DashboardLayout nav={EMPLOYER_NAV_GROUPS} user={dashboardUser}>

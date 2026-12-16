@@ -117,7 +117,7 @@ describe("Bug 2: aggregate functions call services directly (no self-fetch)", ()
     mockPaymentsRepository.findByEmployer.mockResolvedValue([
       { id: "pay_1", amount_cents: 5000, package_name: "Monthly", created_at: paymentDate },
     ]);
-    const result = await employerDashboardAggregate(viewer);
+    const result = await employerDashboardAggregate(viewer, "user_1", "ep_1");
     expect(mockEmployersService.getDashboard).toHaveBeenCalledWith("user_1");
     expect(result).toEqual({
       savedCandidatesCount: 3,
@@ -203,6 +203,6 @@ describe("Bug 2: aggregate functions call services directly (no self-fetch)", ()
   it("propagates service errors", async () => {
     const serviceErr = new Error("profile not found");
     mockEmployersService.getDashboard.mockRejectedValue(serviceErr);
-    await expect(employerDashboardAggregate(viewer)).rejects.toBe(serviceErr);
+    await expect(employerDashboardAggregate(viewer, "user_1", "ep_1")).rejects.toBe(serviceErr);
   });
 });

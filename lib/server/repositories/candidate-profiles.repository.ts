@@ -1,4 +1,5 @@
 import { getPool, type TransactionClient, type QueryResult } from "../db";
+import type { NotificationPreferences } from "@/lib/candidate-settings/types";
 
 export interface CandidateProfileRow {
   id: string;
@@ -129,7 +130,11 @@ async function query<T>(tx: TransactionClient | null, text: string, params: unkn
 export const candidateProfilesRepository = {
   async findByUserId(userId: string): Promise<CandidateProfileRow | null> {
     const rows = await (await getPool()).query<CandidateProfileRow>(
-      `SELECT * FROM candidate_profiles WHERE user_id = $1`,
+      `SELECT *,
+        (SELECT cd.cloudinary_url FROM candidate_documents cd
+         WHERE cd.candidate_profile_id = candidate_profiles.id AND cd.kind = 'photo'
+         ORDER BY cd.created_at DESC LIMIT 1) AS photo_cloudinary_url
+       FROM candidate_profiles WHERE user_id = $1`,
       [userId],
     );
     return rows[0] ?? null;
@@ -137,7 +142,11 @@ export const candidateProfilesRepository = {
 
   async findById(id: string): Promise<CandidateProfileRow | null> {
     const rows = await (await getPool()).query<CandidateProfileRow>(
-      `SELECT * FROM candidate_profiles WHERE id = $1`,
+      `SELECT *,
+        (SELECT cd.cloudinary_url FROM candidate_documents cd
+         WHERE cd.candidate_profile_id = candidate_profiles.id AND cd.kind = 'photo'
+         ORDER BY cd.created_at DESC LIMIT 1) AS photo_cloudinary_url
+       FROM candidate_profiles WHERE id = $1`,
       [id],
     );
     return rows[0] ?? null;
@@ -256,6 +265,19 @@ export const candidateProfilesRepository = {
     return rows[0];
   },
 
+  /**
+   * Atomically merge `notificationPreferences` into the `details` JSONB column
+   * without clobbering sibling keys (e.g., onboarding metadata). Single statement;
+   * `jsonb_set` with `create_missing = true` creates the key when absent.
+   */
+  async updateNotificationPreferences(profileId: string, prefs: NotificationPreferences): Promise<CandidateProfileRow> {
+    const rows = await (await getPool()).query<CandidateProfileRow>(
+      `UPDATE candidate_profiles SET details = jsonb_set(COALESCE(details, '{}'::jsonb), '{notificationPreferences}', $2::jsonb, true), last_updated_at = now(), updated_at = now() WHERE id = $1 RETURNING *`,
+      [profileId, JSON.stringify(prefs)],
+    );
+    return rows[0];
+  },
+
   async upsertDraft(userId: string, step: number, data: Record<string, unknown>): Promise<CandidateDraftRow> {
     const rows = await (await getPool()).query<CandidateDraftRow>(
       `INSERT INTO candidate_drafts (user_id, step, data, updated_at) VALUES ($1, $2, $3, now())
@@ -339,10 +361,8 @@ export const candidateProfilesRepository = {
 
     params.push(profileId);
 
-    const rows = await (await getPool()).query<CandidateProfileRow>(
-      `UPDATE candidate_profiles SET ${setClauses.join(", ")} WHERE id = $${paramIndex} RETURNING *`,
-      params,
-    );
+    const sql = "UPDATE candidate_profiles SET " + setClauses.join(", ") + " WHERE id = $" + paramIndex + " RETURNING *";
+    const rows = await (await getPool()).query<CandidateProfileRow>(sql, params);
     return rows[0];
   },
 

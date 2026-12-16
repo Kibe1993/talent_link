@@ -7,7 +7,7 @@ import { counties, fieldBelongs, fieldsFor, isCategory, qualifications, rateLabe
 import { t } from "@/lib/messages";
 import { eventsService } from "@/lib/server/services/events.service";
 import { messagesService } from "@/lib/server/services/messages.service";
-import { DomainError } from "@/lib/server/errors";
+import { DomainError, ErrNoActiveEntitlement, ErrEntitlementExpired, ErrEntitlementExhausted } from "@/lib/server/errors";
 import { isPlan, isProvider, normalizeKenyaPhone, providerMode } from "./payments";
 import { clearSession, setSession } from "./session";
 import { dashboardPath, isAccount } from "./accounts";
@@ -23,8 +23,9 @@ import { userRolesRepository } from "@/lib/server/repositories/user-roles.reposi
 import { verificationsRepository } from "@/lib/server/repositories/verifications.repository";
 import { validateFile } from "@/lib/server/uploads";
 import { uploadMedia } from "@/lib/server/media/media-upload.service";
-import { uploadFile } from "@/lib/server/storage";
+import { uploadFile, deleteFile, bucketForDocumentKind, type BucketName } from "@/lib/server/storage";
 import { applicationsService } from "@/lib/server/services/applications.service";
+import { entitlementsService } from "@/lib/server/services/entitlements.service";
 import { registrationPaymentsService } from "@/lib/server/services/registration-payments.service";
 import { candidateVideosService } from "@/lib/server/services/candidate-videos.service";
 import { applicationStructuredDataSchema, type ApplicationStructuredData } from "@/lib/server/validations/application.schema";
@@ -33,6 +34,12 @@ import { syncRoleMetadataBestEffort, syncVerificationMetadataBestEffort, getCler
 import { clerkConfigured } from "@/lib/config";
 import { rateLimit } from "@/lib/server/rate-limit";
 import type { CandidateDetails, ProfileInput, Role } from "./types";
+import {
+  readNotificationPreferences,
+  isValidNotificationCategory,
+  type NotificationCategory,
+  type NotificationPreferences,
+} from "@/lib/candidate-settings/types";
 
 export type ActionState = { error: string };
 
@@ -108,39 +115,36 @@ export async function persistCandidateToSupabase(
   log.info("registration.role.verified", { clerkUserId, internalUserId: identity.user.id, role: "candidate" });
   const supabaseUserId = identity.user.id;
   try {
-    const profileRow = await candidateProfilesRepository.upsert(null, {
-      userId: supabaseUserId,
-      countyId: null,
-      industryId: null,
-      occupationId: null,
-      name: data.name,
-      headline: data.headline,
-      field: data.field,
-      qualification: data.qualification,
-      years: Number.parseInt(data.years, 10) || 0,
-      availability: data.availability || "full-time",
-      rateLabel: data.rateLabel,
-      bio: data.bio,
-      skills: parseSkills(data.skills),
-      phone: data.phone,
-      email: data.email,
-      profileStatus: data.profileStatus ?? "draft",
-      visibility: data.profileStatus === "published" ? (data.visible ? "visible" : "hidden") : "hidden",
-      details: data.details ?? null,
-    });
-    if (profileRow) {
-      try {
-        const { withTransaction } = await import("@/lib/server/db");
-        await withTransaction(async (tx) => {
-          await verificationsRepository.create(tx, profileRow.id, null, null);
-        });
-      } catch (verifyErr) {
-        log.warn("supabase.verification.create_failed", {
-          candidateId: profileRow.id,
-          err: verifyErr instanceof Error ? verifyErr.message : String(verifyErr),
-        });
+    const { withTransaction } = await import("@/lib/server/db");
+    const profileRow = await withTransaction(async (tx) => {
+      const profile = await candidateProfilesRepository.upsert(tx, {
+        userId: supabaseUserId,
+        countyId: null,
+        industryId: null,
+        occupationId: null,
+        name: data.name,
+        headline: data.headline,
+        field: data.field,
+        qualification: data.qualification,
+        years: Number.parseInt(data.years, 10) || 0,
+        availability: data.availability || "full-time",
+        rateLabel: data.rateLabel,
+        bio: data.bio,
+        skills: parseSkills(data.skills),
+        phone: data.phone,
+        email: data.email,
+        profileStatus: data.profileStatus ?? "draft",
+        visibility: data.profileStatus === "published" ? (data.visible ? "visible" : "hidden") : "hidden",
+        details: data.details ?? null,
+      });
+      if (profile) {
+        const existingPending = await verificationsRepository.findPendingForCandidate(profile.id);
+        if (!existingPending) {
+          await verificationsRepository.create(tx, profile.id, null, null);
+        }
       }
-    }
+      return profile;
+    });
     return { ok: true, profileId: profileRow?.id };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -376,11 +380,18 @@ export async function signOut() {
 }
 
 export async function deleteAccount(): Promise<ActionState> {
-  const { getOptionalViewer } = await import("./queries");
+  const { getOptionalViewer, getSupabaseUserId } = await import("./queries");
   const viewer = await getOptionalViewer();
   if (!viewer) {
     return { error: t("profile.signIn") };
   }
+
+  const supabaseUserId = await getSupabaseUserId();
+  if (!supabaseUserId) {
+    log.warn("delete.no_supabase_user", { viewerId: viewer.id });
+    return { error: "Could not resolve your account. Please refresh the page and try again." };
+  }
+
   let clerkUserId: string | null = null;
   if (clerkConfigured) {
     try {
@@ -392,66 +403,86 @@ export async function deleteAccount(): Promise<ActionState> {
     }
   }
 
-  let internalUserId: string | null = null;
-  if (clerkUserId) {
-    try {
-      const userRow = await usersRepository.findByClerkId(clerkUserId);
-      if (userRow) {
-        internalUserId = userRow.id;
-      }
-    } catch (err) {
-      log.warn("delete.resolve_user_failed", { clerkUserId, err: String(err) });
-    }
-  }
-
   const cloudinaryAssets: { publicId: string; resourceType: "image" | "video" }[] = [];
-  if (internalUserId) {
-    try {
-      const candidateProfile = await candidateProfilesRepository.findByUserId(internalUserId);
-      if (candidateProfile) {
-        const [documents, videos] = await Promise.all([
-          candidateProfilesRepository.listDocuments(candidateProfile.id),
-          candidateProfilesRepository.listVideos(candidateProfile.id),
-        ]);
-        for (const doc of documents) {
-          if (doc.cloudinary_public_id) {
-            cloudinaryAssets.push({ publicId: doc.cloudinary_public_id, resourceType: "image" });
-          }
+  const supabaseObjects: { bucket: BucketName; key: string }[] = [];
+  let candidateProfileId: string | null = null;
+  let employerProfileId: string | null = null;
+  try {
+    const candidateProfile = await candidateProfilesRepository.findByUserId(supabaseUserId);
+    if (candidateProfile) {
+      candidateProfileId = candidateProfile.id;
+      const [documents, videos] = await Promise.all([
+        candidateProfilesRepository.listDocuments(candidateProfile.id),
+        candidateProfilesRepository.listVideos(candidateProfile.id),
+      ]);
+      for (const doc of documents) {
+        if (doc.cloudinary_public_id) {
+          cloudinaryAssets.push({ publicId: doc.cloudinary_public_id, resourceType: "image" });
         }
-        for (const video of videos) {
-          if (video.cloudinary_public_id) {
-            cloudinaryAssets.push({ publicId: video.cloudinary_public_id, resourceType: "video" });
+        if (doc.storage_key) {
+          const bucket = bucketForDocumentKind(doc.kind);
+          if (bucket) {
+            supabaseObjects.push({ bucket, key: doc.storage_key });
           }
         }
       }
-      const employerProfile = await employerProfilesRepository.findByUserId(internalUserId);
-      if (employerProfile?.logo_cloudinary_public_id) {
+      for (const video of videos) {
+        if (video.cloudinary_public_id) {
+          cloudinaryAssets.push({ publicId: video.cloudinary_public_id, resourceType: "video" });
+        }
+        if (video.storage_key) {
+          supabaseObjects.push({ bucket: "videos", key: video.storage_key });
+        }
+      }
+    }
+    const employerProfile = await employerProfilesRepository.findByUserId(supabaseUserId);
+    if (employerProfile) {
+      employerProfileId = employerProfile.id;
+      if (employerProfile.logo_cloudinary_public_id) {
         cloudinaryAssets.push({ publicId: employerProfile.logo_cloudinary_public_id, resourceType: "image" });
       }
-    } catch (err) {
-      log.warn("delete.gather_cloudinary_failed", { internalUserId, err: String(err) });
+      if (employerProfile.logo_storage_key) {
+        supabaseObjects.push({ bucket: "candidate-photos", key: employerProfile.logo_storage_key });
+      }
     }
+  } catch (err) {
+    log.warn("delete.gather_cloudinary_failed", { supabaseUserId, err: String(err) });
   }
 
-  if (internalUserId) {
-    try {
-      const { withTransaction } = await import("@/lib/server/db");
-      const userId = internalUserId;
-      await withTransaction(async (tx) => {
-        await userRolesRepository.deleteAllForUser(tx, userId);
-        await candidateProfilesRepository.softDeleteByUserId(tx, userId);
-        await employerProfilesRepository.softDeleteByUserId(tx, userId);
-        await usersRepository.updateStatus(tx, userId, "deleted");
-      });
-    } catch (err) {
-      log.warn("delete.supabase_failed", { internalUserId, err: String(err) });
-    }
-  } else if (clerkUserId) {
-    try {
-      await usersRepository.markDeleted(clerkUserId);
-    } catch (err) {
-      log.warn("delete.supabase_failed", { clerkUserId, err: String(err) });
-    }
+  try {
+    const { withTransaction } = await import("@/lib/server/db");
+    const userId = supabaseUserId;
+    await withTransaction(async (tx) => {
+      if (candidateProfileId) {
+        await verificationsRepository.deleteByCandidateProfileId(tx, candidateProfileId);
+        await tx.query(`DELETE FROM candidate_documents WHERE candidate_profile_id = $1`, [candidateProfileId]);
+        await tx.query(`DELETE FROM candidate_videos WHERE candidate_profile_id = $1`, [candidateProfileId]);
+        await tx.query(`DELETE FROM applications WHERE candidate_id = $1`, [candidateProfileId]);
+        await tx.query(`DELETE FROM messages WHERE candidate_id = $1`, [candidateProfileId]);
+        await tx.query(`DELETE FROM saved_candidates WHERE candidate_id = $1`, [candidateProfileId]);
+        await tx.query(`DELETE FROM unlocked_contacts WHERE candidate_id = $1`, [candidateProfileId]);
+        await tx.query(`DELETE FROM profile_views WHERE candidate_id = $1`, [candidateProfileId]);
+      }
+      if (employerProfileId) {
+        await verificationsRepository.deleteByEmployerProfileId(tx, employerProfileId);
+        await tx.query(`DELETE FROM jobs WHERE employer_id = $1`, [employerProfileId]);
+        await tx.query(`DELETE FROM applications WHERE employer_id = $1`, [employerProfileId]);
+        await tx.query(`DELETE FROM messages WHERE employer_id = $1`, [employerProfileId]);
+        await tx.query(`DELETE FROM saved_candidates WHERE employer_id = $1`, [employerProfileId]);
+        await tx.query(`DELETE FROM unlocked_contacts WHERE employer_id = $1`, [employerProfileId]);
+        await tx.query(`DELETE FROM search_events WHERE employer_id = $1`, [employerProfileId]);
+        await tx.query(`DELETE FROM entitlements WHERE employer_id = $1`, [employerProfileId]);
+      }
+      await tx.query(`DELETE FROM candidate_drafts WHERE user_id = $1`, [userId]);
+      await userRolesRepository.deleteAllForUser(tx, userId);
+      await candidateProfilesRepository.softDeleteByUserId(tx, userId);
+      await employerProfilesRepository.softDeleteByUserId(tx, userId);
+      await usersRepository.updateStatus(tx, userId, "deleted");
+    });
+    log.info("delete.supabase_success", { userId: supabaseUserId });
+  } catch (err) {
+    log.error("delete.supabase_failed", { supabaseUserId, err: err instanceof Error ? err.message : String(err) });
+    return { error: "Could not delete your account from the database. Please try again or contact support." };
   }
 
   if (cloudinaryAssets.length > 0) {
@@ -465,6 +496,16 @@ export async function deleteAccount(): Promise<ActionState> {
     }
   }
 
+  if (supabaseObjects.length > 0) {
+    try {
+      await Promise.all(
+        supabaseObjects.map((obj) => deleteFile(obj.bucket, obj.key)),
+      );
+    } catch (err) {
+      log.warn("delete.supabase_storage_cleanup_failed", { count: supabaseObjects.length, err: String(err) });
+    }
+  }
+
   try {
     if (clerkUserId) {
       const client = getClerkBackend();
@@ -472,12 +513,6 @@ export async function deleteAccount(): Promise<ActionState> {
     }
   } catch (err) {
     log.warn("delete.clerk_failed", { clerkUserId, err: String(err) });
-  }
-
-  try {
-    await marketplace.deleteUser(viewer.id);
-  } catch (err) {
-    log.warn("delete.file_store_failed", { userId: viewer.id, err: String(err) });
   }
 
   await clearSession();
@@ -552,7 +587,7 @@ export async function saveProfile(_prev: ActionState, formData: FormData): Promi
       filename: photoFile?.name,
     });
     if (!photoResult.ok) {
-      return { error: "Profile saved, but photo upload failed. Please re-upload." };
+      return { error: `Profile saved, but photo upload failed: ${photoResult.error.message}. Please re-upload.` };
     }
   }
   if (input.resume) {
@@ -565,7 +600,7 @@ export async function saveProfile(_prev: ActionState, formData: FormData): Promi
       filename: input.resume.filename,
     });
     if (!resumeResult.ok) {
-      return { error: "Profile saved, but resume upload failed. Please re-upload." };
+      return { error: `Profile saved, but resume upload failed: ${resumeResult.error.message}. Please re-upload.` };
     }
   }
   redirect(`/talent/${saved.id}?saved=1`);
@@ -738,6 +773,50 @@ export async function setCandidateSaved(formData: FormData) {
   const returnTo = /^\/(hire|employer\/saved|employer\/candidates\/[a-z0-9-]+)(\?.*)?$/.test(rawReturnTo) ? rawReturnTo : "/hire";
   const separator = returnTo.includes("?") ? "&" : "?";
   redirect(`${returnTo}${separator}${result.ok ? "saved" : "saveError"}=${saved ? "1" : "0"}`);
+}
+
+export async function unlockCandidate(formData: FormData) {
+  const { getOptionalViewer, getSupabaseUserId } = await import("./queries");
+  const viewer = await getOptionalViewer();
+  if (!viewer) {
+    redirect("/sign-in/employer");
+  }
+  const guard = await requireVerifiedEmployer(viewer.id);
+  if (!guard.ok) {
+    redirect("/employer/verification");
+    return;
+  }
+  const candidateId = text(formData, "candidateId");
+  const rawReturnTo = text(formData, "returnTo");
+  const returnTo = /^\/employer\/candidates\/[a-z0-9-]+(\?.*)?$/.test(rawReturnTo) ? rawReturnTo : `/employer/candidates/${candidateId}`;
+  const separator = returnTo.includes("?") ? "&" : "?";
+
+  const supabaseUserId = await getSupabaseUserId();
+  if (!supabaseUserId) {
+    redirect(`${returnTo}${separator}unlockError=no_entitlement`);
+    return;
+  }
+
+  try {
+    await entitlementsService.unlock(supabaseUserId, candidateId);
+    revalidatePath(`/employer/candidates/${candidateId}`);
+    redirect(`${returnTo}${separator}unlocked=1`);
+  } catch (err) {
+    if (err === ErrNoActiveEntitlement || err === ErrEntitlementExpired) {
+      redirect("/employer/pricing");
+      return;
+    }
+    if (err === ErrEntitlementExhausted) {
+      redirect(`${returnTo}${separator}unlockError=limit_reached`);
+      return;
+    }
+    log.warn("unlockCandidate.failed", {
+      employerUserId: viewer.id,
+      candidateId,
+      err: err instanceof Error ? err.message : String(err),
+    });
+    redirect(`${returnTo}${separator}unlockError=server`);
+  }
 }
 
 export async function postJob(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -926,7 +1005,7 @@ export async function completeCandidateOnboarding(_prev: ActionState, formData: 
       filename: photoFile.name,
     });
     if (!photoResult.ok) {
-      return { error: "Profile saved, but photo upload failed. Please re-upload." };
+      return { error: `Profile saved, but photo upload failed: ${photoResult.error.message}. Please re-upload.` };
     }
   }
   if (resumeFile) {
@@ -939,7 +1018,7 @@ export async function completeCandidateOnboarding(_prev: ActionState, formData: 
       filename: resumeFile.name,
     });
     if (!resumeResult.ok) {
-      return { error: "Profile saved, but resume upload failed. Please re-upload." };
+      return { error: `Profile saved, but resume upload failed: ${resumeResult.error.message}. Please re-upload.` };
     }
   }
   if (clerkConfigured) {
@@ -1022,6 +1101,39 @@ export async function initiateCandidatePublication(_prev: ActionState, formData:
   const profileId = persisted.profileId ?? "";
   if (!profileId) {
     return { error: "Could not resolve your profile. Please try again." };
+  }
+
+  const photoFile = formData.get("photo");
+  const resumeFile = formData.get("resume");
+  if (photoFile instanceof File && photoFile.size > 0) {
+    const photoResult = await uploadMedia({
+      userId: supabaseUserId,
+      profileId,
+      kind: "photo",
+      bytes: Buffer.from(await photoFile.arrayBuffer()),
+      mime: photoFile.type,
+      filename: photoFile.name,
+    });
+    if (!photoResult.ok) {
+      log.warn("onboarding.publish.photo_upload_failed", { profileId, err: String(photoResult.error) });
+      return { error: `Profile saved, but photo upload failed: ${photoResult.error.message}. Please re-upload your photo.` };
+    }
+    log.info("onboarding.publish.photo_uploaded", { profileId });
+  }
+  if (resumeFile instanceof File && resumeFile.size > 0) {
+    const resumeResult = await uploadMedia({
+      userId: supabaseUserId,
+      profileId,
+      kind: "resume",
+      bytes: Buffer.from(await resumeFile.arrayBuffer()),
+      mime: resumeFile.type,
+      filename: resumeFile.name,
+    });
+    if (!resumeResult.ok) {
+      log.warn("onboarding.publish.resume_upload_failed", { profileId, err: String(resumeResult.error) });
+      return { error: `Profile saved, but resume upload failed: ${resumeResult.error.message}. Please re-upload your resume.` };
+    }
+    log.info("onboarding.publish.resume_uploaded", { profileId });
   }
 
   try {
@@ -1336,6 +1448,10 @@ export async function applyToJobV2(input: {
         forbidden: "You do not have permission to apply for this opportunity.",
         conflict: "You have already applied for this opportunity.",
         invalid_request: "Please complete all required fields.",
+        registration_fee_not_paid: "Pay the one-time registration fee to unlock job applications.",
+        cv_content_required: "Please write your CV content before submitting.",
+        cv_prefill_unavailable: "Your uploaded CV could not be verified. Please try again or write a new CV.",
+        resume_required_for_prefill: "You have no resume on file to prefill from. Please write a new CV or upload a resume.",
       };
       return { ok: false, error: messages[err.code] ?? "Your application could not be submitted." };
     }
@@ -1455,6 +1571,7 @@ export async function toggleVisibilityAction(
 
     revalidatePath("/candidate/visibility");
     revalidatePath("/candidate/dashboard");
+    revalidatePath("/candidate/settings");
     return { ok: true };
   } catch (err) {
     if (err instanceof DomainError && err.code === "not_found") {
@@ -1465,6 +1582,97 @@ export async function toggleVisibilityAction(
       err: err instanceof Error ? err.message : String(err),
     });
     return { ok: false, error: "Could not update visibility. Please try again." };
+  }
+}
+
+export async function updateCandidateAccountInfo(input: {
+  name: string;
+  phone: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const limited = await checkRateLimit("updateCandidateAccountInfo", 10);
+  if (limited) return { ok: false, error: limited.error };
+  const { getOptionalViewer, getSupabaseUserId } = await import("./queries");
+  const viewer = await getOptionalViewer();
+  if (!viewer) {
+    return { ok: false, error: "Sign in to manage your account." };
+  }
+  const supabaseUserId = await getSupabaseUserId();
+  if (!supabaseUserId) {
+    return { ok: false, error: "Your account is not yet synchronized." };
+  }
+
+  const name = input.name.trim();
+  if (!name || name.length > 120) {
+    return { ok: false, error: "Name is required and must be 120 characters or fewer." };
+  }
+  const phone = input.phone.trim();
+  if (phone && (phone.length < 7 || phone.length > 20 || !/^[0-9+\-()\s]+$/.test(phone))) {
+    return { ok: false, error: "Phone must be 7–20 characters and contain only digits, spaces, +, -, (, )." };
+  }
+
+  try {
+    const profile = await candidateProfilesRepository.findByUserId(supabaseUserId);
+    if (!profile) {
+      return { ok: false, error: "Profile not found. Please complete your profile first." };
+    }
+    await candidateProfilesRepository.updateDetails(profile.id, { name, phone });
+    revalidatePath("/candidate/settings");
+    log.info("candidate.settings.account.updated", { userId: supabaseUserId, profileId: profile.id });
+    return { ok: true };
+  } catch (err) {
+    log.warn("candidate.settings.account.update_failed", {
+      userId: supabaseUserId,
+      err: err instanceof Error ? err.message : String(err),
+    });
+    return { ok: false, error: "Could not save changes. Please try again." };
+  }
+}
+
+export async function updateNotificationPreferencesAction(input: {
+  category: NotificationCategory;
+  enabled: boolean;
+}): Promise<{ ok: boolean; error?: string }> {
+  const limited = await checkRateLimit("updateNotificationPreferences", 20);
+  if (limited) return { ok: false, error: limited.error };
+  const { getOptionalViewer, getSupabaseUserId } = await import("./queries");
+  const viewer = await getOptionalViewer();
+  if (!viewer) {
+    return { ok: false, error: "Sign in to manage your preferences." };
+  }
+  const supabaseUserId = await getSupabaseUserId();
+  if (!supabaseUserId) {
+    return { ok: false, error: "Your account is not yet synchronized." };
+  }
+
+  if (!isValidNotificationCategory(input.category)) {
+    return { ok: false, error: "Invalid notification category." };
+  }
+
+  try {
+    const profile = await candidateProfilesRepository.findByUserId(supabaseUserId);
+    if (!profile) {
+      return { ok: false, error: "Profile not found." };
+    }
+    const currentPrefs = readNotificationPreferences(profile.details);
+    const nextPrefs: NotificationPreferences = {
+      ...currentPrefs,
+      [input.category]: input.enabled,
+    };
+    await candidateProfilesRepository.updateNotificationPreferences(profile.id, nextPrefs);
+    revalidatePath("/candidate/settings");
+    log.info("candidate.settings.preferences.updated", {
+      userId: supabaseUserId,
+      profileId: profile.id,
+      category: input.category,
+      enabled: input.enabled,
+    });
+    return { ok: true };
+  } catch (err) {
+    log.warn("candidate.settings.preferences.update_failed", {
+      userId: supabaseUserId,
+      err: err instanceof Error ? err.message : String(err),
+    });
+    return { ok: false, error: "Could not save preference. Please try again." };
   }
 }
 
@@ -1804,4 +2012,78 @@ export async function parseResume(file: File): Promise<{
   };
 
   return { ok: true, fields };
+}
+export async function logCvChoice(input: {
+  jobId: string;
+  cvChoice: "written" | "prefilled";
+  resumeDocumentId?: string | null;
+}): Promise<void> {
+  try {
+    const { getOptionalViewer } = await import("./queries");
+    const viewer = await getOptionalViewer();
+    if (!viewer) return;
+    const limited = await rateLimit(`logCvChoice:${viewer.id}`, 30, 60_000);
+    if (!limited.allowed) return;
+    if (input.cvChoice === "written") {
+      log.info("candidate.application.cv.written", {
+        candidateId: viewer.id,
+        jobId: input.jobId,
+      });
+    } else {
+      log.info("candidate.application.cv.prefilled", {
+        candidateId: viewer.id,
+        jobId: input.jobId,
+        resumeDocumentId: input.resumeDocumentId ?? null,
+      });
+    }
+  } catch {
+    // best-effort telemetry — swallow
+  }
+}
+
+export async function logPhotoLoadFailed(input: { photoUrl: string }): Promise<void> {
+  try {
+    const { getOptionalViewer } = await import("./queries");
+    const viewer = await getOptionalViewer();
+    if (!viewer) return;
+    const limited = await rateLimit(`logPhoto:${viewer.id}`, 10, 60_000);
+    if (!limited.allowed) return;
+    log.info("candidate.photo.load_failed", {
+      candidateId: viewer.id,
+      photoUrl: input.photoUrl,
+    });
+  } catch {
+    // best-effort telemetry — swallow
+  }
+}
+
+export async function logSurfaceRemoved(input: {
+  surface: "verification" | "packages";
+}): Promise<void> {
+  try {
+    const { getOptionalViewer } = await import("./queries");
+    const viewer = await getOptionalViewer();
+    if (!viewer) return;
+    const { getPool } = await import("@/lib/server/db");
+    const action = `surface.removed.${input.surface}`;
+    const existing = await (
+      await getPool()
+    ).query(
+      "SELECT 1 FROM audit_log WHERE action = $1 AND actor_type = 'system' LIMIT 1",
+      [action],
+    );
+    if (existing.length > 0) return;
+    await (
+      await getPool()
+    ).query(
+      "INSERT INTO audit_log (id, actor_type, actor_id, action, entity_type, entity_id, metadata, created_at) VALUES (gen_random_uuid(), 'system', 'system', $1, 'configuration', $2, $3, now()) ON CONFLICT DO NOTHING",
+      [action, input.surface, JSON.stringify({ convertedAt: new Date().toISOString() })],
+    );
+    log.info(`candidate.${input.surface}.surface.removed`, {
+      surface: input.surface,
+      convertedAt: new Date().toISOString(),
+    });
+  } catch {
+    // best-effort telemetry — swallow
+  }
 }

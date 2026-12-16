@@ -4,17 +4,21 @@ import { usersRepository } from "../repositories/users.repository";
 import { userRolesRepository } from "../repositories/user-roles.repository";
 import { candidateProfilesRepository } from "../repositories/candidate-profiles.repository";
 import { employerProfilesRepository } from "../repositories/employer-profiles.repository";
-import { verificationsRepository } from "../repositories/verifications.repository";
+import { verificationsRepository, type VerificationSubjectType } from "../repositories/verifications.repository";
 import { paymentsRepository, type RevenueSummaryRow } from "../repositories/payments.repository";
 import { entitlementsRepository } from "../repositories/entitlements.repository";
 import { auditLogRepository } from "../repositories/audit-log.repository";
 import { eventsRepository } from "../repositories/events.repository";
 import { ErrCannotSuspendSelf, ErrCannotModifySelf, ErrNotFound, ErrAccountDeleted } from "../errors";
+import { log } from "../logger";
+import { bucketForDocumentKind, type BucketName } from "../storage";
 
 export interface AdminStats {
   candidates: number;
   employers: number;
   pendingVerifications: number;
+  pendingCandidateVerifications: number;
+  pendingEmployerVerifications: number;
   activeEntitlements: number;
   revenue: RevenueSummaryRow;
 }
@@ -27,15 +31,24 @@ async function assertNotDeleted(userId: string): Promise<void> {
 
 export const adminService = {
   async getStats(): Promise<AdminStats> {
-    const [candidates, employers, pendingVerifications, activeEntitlements, revenue] = await Promise.all([
+    const [candidates, employers, pendingCandidateVerifications, pendingEmployerVerifications, activeEntitlements, revenue] = await Promise.all([
       candidateProfilesRepository.countForAdmin("", "", ""),
       employerProfilesRepository.countForAdmin("", ""),
-      verificationsRepository.countPending(),
+      verificationsRepository.countPendingForCandidates(),
+      verificationsRepository.countPendingForEmployers(),
       entitlementsRepository.countActive(),
       paymentsRepository.getRevenueSummary(),
     ]);
 
-    return { candidates, employers, pendingVerifications, activeEntitlements, revenue };
+    return {
+      candidates,
+      employers,
+      pendingVerifications: pendingCandidateVerifications + pendingEmployerVerifications,
+      pendingCandidateVerifications,
+      pendingEmployerVerifications,
+      activeEntitlements,
+      revenue,
+    };
   },
 
   async listActivity(limit: number) {
@@ -62,6 +75,22 @@ export const adminService = {
     await assertNotDeleted(id);
     await withTransaction(async (tx) => {
       await usersRepository.updateStatus(tx, id, "active");
+      const profile = await candidateProfilesRepository.findByUserId(id);
+      if (profile) {
+        await candidateProfilesRepository.updateStatus(tx, profile.id, "verified", "verified");
+        const pendingVerifications = await verificationsRepository.listForCandidate(profile.id);
+        for (const v of pendingVerifications) {
+          if (v.status === "pending") {
+            await verificationsRepository.decide(tx, {
+              id: v.id,
+              status: "approved",
+              reviewerId: principal.userId,
+              reviewNotes: "Approved via candidate list verify action",
+              premiumCategoryAwarded: "bronze",
+            });
+          }
+        }
+      }
       await auditLogRepository.insertWithinTx(tx, principal.userId, "candidate.verify", "candidate", id, {});
     });
   },
@@ -85,12 +114,95 @@ export const adminService = {
 
   async deleteCandidate(principal: Principal, id: string): Promise<void> {
     if (principal.userId === id) throw ErrCannotModifySelf;
+
+    const cloudinaryAssets: { publicId: string; resourceType: "image" | "video" }[] = [];
+    const supabaseObjects: { bucket: BucketName; key: string }[] = [];
+    let clerkUserId: string | null = null;
+    let profileId: string | null = null;
+
+    try {
+      const profile = await candidateProfilesRepository.findByUserId(id);
+      if (profile) {
+        profileId = profile.id;
+        const [documents, videos] = await Promise.all([
+          candidateProfilesRepository.listDocuments(profile.id),
+          candidateProfilesRepository.listVideos(profile.id),
+        ]);
+        for (const doc of documents) {
+          if (doc.cloudinary_public_id) {
+            cloudinaryAssets.push({ publicId: doc.cloudinary_public_id, resourceType: "image" });
+          }
+          if (doc.storage_key) {
+            const bucket = bucketForDocumentKind(doc.kind);
+            if (bucket) {
+              supabaseObjects.push({ bucket, key: doc.storage_key });
+            }
+          }
+        }
+        for (const video of videos) {
+          if (video.cloudinary_public_id) {
+            cloudinaryAssets.push({ publicId: video.cloudinary_public_id, resourceType: "video" });
+          }
+          if (video.storage_key) {
+            supabaseObjects.push({ bucket: "videos", key: video.storage_key });
+          }
+        }
+      }
+      const user = await usersRepository.findById(id);
+      if (user) clerkUserId = user.clerk_user_id;
+    } catch (err) {
+      log.warn("admin.delete_candidate.gather_failed", { id, err: String(err) });
+    }
+
     await withTransaction(async (tx) => {
-      await usersRepository.updateStatus(tx, id, "deleted");
+      if (profileId) {
+        await verificationsRepository.deleteByCandidateProfileId(tx, profileId);
+        await tx.query(`DELETE FROM candidate_documents WHERE candidate_profile_id = $1`, [profileId]);
+        await tx.query(`DELETE FROM candidate_videos WHERE candidate_profile_id = $1`, [profileId]);
+        await tx.query(`DELETE FROM applications WHERE candidate_id = $1`, [profileId]);
+        await tx.query(`DELETE FROM messages WHERE candidate_id = $1`, [profileId]);
+        await tx.query(`DELETE FROM saved_candidates WHERE candidate_id = $1`, [profileId]);
+        await tx.query(`DELETE FROM unlocked_contacts WHERE candidate_id = $1`, [profileId]);
+        await tx.query(`DELETE FROM profile_views WHERE candidate_id = $1`, [profileId]);
+      }
+      await tx.query(`DELETE FROM candidate_drafts WHERE user_id = $1`, [id]);
       await candidateProfilesRepository.softDeleteByUserId(tx, id);
       await userRolesRepository.deleteAllForUser(tx, id);
+      await usersRepository.updateStatus(tx, id, "deleted");
       await auditLogRepository.insertWithinTx(tx, principal.userId, "candidate.delete", "candidate", id, {});
     });
+
+    if (cloudinaryAssets.length > 0) {
+      try {
+        const { deleteCloudinaryAsset } = await import("../cloudinary/cloudinary-upload");
+        await Promise.all(
+          cloudinaryAssets.map((asset) => deleteCloudinaryAsset(asset.publicId, asset.resourceType)),
+        );
+      } catch (err) {
+        log.warn("admin.delete_candidate.cloudinary_failed", { id, count: cloudinaryAssets.length, err: String(err) });
+      }
+    }
+
+    if (supabaseObjects.length > 0) {
+      try {
+        const { deleteFile } = await import("../storage");
+        await Promise.all(
+          supabaseObjects.map((obj) => deleteFile(obj.bucket, obj.key)),
+        );
+      } catch (err) {
+        log.warn("admin.delete_candidate.storage_failed", { id, count: supabaseObjects.length, err: String(err) });
+      }
+    }
+
+    if (clerkUserId) {
+      try {
+        const { getClerkBackend } = await import("../clerk");
+        const client = getClerkBackend();
+        await client.users.deleteUser(clerkUserId);
+      } catch (err) {
+        log.warn("admin.delete_candidate.clerk_failed", { id, clerkUserId, err: String(err) });
+      }
+    }
   },
 
   async listEmployers(search: string, status: string, limit: number, offset: number) {
@@ -131,15 +243,87 @@ export const adminService = {
 
   async deleteEmployer(principal: Principal, id: string): Promise<void> {
     if (principal.userId === id) throw ErrCannotModifySelf;
+
+    const cloudinaryAssets: { publicId: string; resourceType: "image" | "video" }[] = [];
+    const supabaseObjects: { bucket: BucketName; key: string }[] = [];
+    let clerkUserId: string | null = null;
+    let profileId: string | null = null;
+
+    try {
+      const profile = await employerProfilesRepository.findByUserId(id);
+      if (profile) {
+        profileId = profile.id;
+        if (profile.logo_cloudinary_public_id) {
+          cloudinaryAssets.push({ publicId: profile.logo_cloudinary_public_id, resourceType: "image" });
+        }
+        if (profile.logo_storage_key) {
+          supabaseObjects.push({ bucket: "candidate-photos", key: profile.logo_storage_key });
+        }
+      }
+      const user = await usersRepository.findById(id);
+      if (user) clerkUserId = user.clerk_user_id;
+    } catch (err) {
+      log.warn("admin.delete_employer.gather_failed", { id, err: String(err) });
+    }
+
     await withTransaction(async (tx) => {
-      await usersRepository.updateStatus(tx, id, "deleted");
+      if (profileId) {
+        await verificationsRepository.deleteByEmployerProfileId(tx, profileId);
+        await tx.query(`DELETE FROM jobs WHERE employer_id = $1`, [profileId]);
+        await tx.query(`DELETE FROM applications WHERE employer_id = $1`, [profileId]);
+        await tx.query(`DELETE FROM messages WHERE employer_id = $1`, [profileId]);
+        await tx.query(`DELETE FROM saved_candidates WHERE employer_id = $1`, [profileId]);
+        await tx.query(`DELETE FROM unlocked_contacts WHERE employer_id = $1`, [profileId]);
+        await tx.query(`DELETE FROM search_events WHERE employer_id = $1`, [profileId]);
+        await tx.query(`DELETE FROM entitlements WHERE employer_id = $1`, [profileId]);
+      }
       await employerProfilesRepository.softDeleteByUserId(tx, id);
       await userRolesRepository.deleteAllForUser(tx, id);
+      await usersRepository.updateStatus(tx, id, "deleted");
       await auditLogRepository.insertWithinTx(tx, principal.userId, "employer.delete", "employer", id, {});
     });
+
+    if (cloudinaryAssets.length > 0) {
+      try {
+        const { deleteCloudinaryAsset } = await import("../cloudinary/cloudinary-upload");
+        await Promise.all(
+          cloudinaryAssets.map((asset) => deleteCloudinaryAsset(asset.publicId, asset.resourceType)),
+        );
+      } catch (err) {
+        log.warn("admin.delete_employer.cloudinary_failed", { id, count: cloudinaryAssets.length, err: String(err) });
+      }
+    }
+
+    if (supabaseObjects.length > 0) {
+      try {
+        const { deleteFile } = await import("../storage");
+        await Promise.all(
+          supabaseObjects.map((obj) => deleteFile(obj.bucket, obj.key)),
+        );
+      } catch (err) {
+        log.warn("admin.delete_employer.storage_failed", { id, count: supabaseObjects.length, err: String(err) });
+      }
+    }
+
+    if (clerkUserId) {
+      try {
+        const { getClerkBackend } = await import("../clerk");
+        const client = getClerkBackend();
+        await client.users.deleteUser(clerkUserId);
+      } catch (err) {
+        log.warn("admin.delete_employer.clerk_failed", { id, clerkUserId, err: String(err) });
+      }
+    }
   },
 
-  async listVerificationQueue(limit: number, offset: number) {
+  async listVerificationQueue(limit: number, offset: number, subjectType?: VerificationSubjectType) {
+    if (subjectType) {
+      const [items, total] = await Promise.all([
+        verificationsRepository.listForQueueBySubjectType(subjectType, limit, offset),
+        verificationsRepository.countPendingForSubjectType(subjectType),
+      ]);
+      return { items, total };
+    }
     const [items, total] = await Promise.all([
       verificationsRepository.listForQueue(limit, offset),
       verificationsRepository.countPending(),

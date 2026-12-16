@@ -6,7 +6,7 @@ import { PackageCard } from "@/components/ui/package-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { beginPayment } from "@/lib/marketplace/actions";
-import { getOptionalViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer, getEmployerAvatarUrl } from "@/lib/marketplace/queries";
 import { listPackageGroups } from "@/lib/marketplace/packages";
 import { providerMode } from "@/lib/marketplace/payments";
 import { t } from "@/lib/messages";
@@ -25,7 +25,8 @@ export default async function EmployerPricingPage() {
   const mpesaAvailable = providerMode("mpesa") !== "disabled";
   const paymentsAvailable = paypalAvailable || mpesaAvailable;
 
-  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer" };
+  const avatarUrl = await getEmployerAvatarUrl(viewer!.id);
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer", avatarUrl: avatarUrl ?? undefined };
   return (
     <DashboardLayout nav={EMPLOYER_NAV_GROUPS} user={dashboardUser}>
       <div className={styles.page}>

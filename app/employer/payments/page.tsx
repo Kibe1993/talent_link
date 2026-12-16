@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import shell from "@/components/shell.module.css";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
-import { getOptionalViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer, getEmployerAvatarUrl } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import styles from "./payments.module.css";
 import { DashboardLayout } from "@/components/shared/dashboard/DashboardLayout";
@@ -16,7 +16,8 @@ export default async function EmployerPaymentsPage() {
   if (!access.ok) redirect(accessRedirect("employer", access.reason));
   const payments = await marketplace.paymentsFor(viewer!.id);
 
-  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer" };
+  const avatarUrl = await getEmployerAvatarUrl(viewer!.id);
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer", avatarUrl: avatarUrl ?? undefined };
   return (
     <DashboardLayout nav={EMPLOYER_NAV_GROUPS} user={dashboardUser}>
       <div className={shell.page}>

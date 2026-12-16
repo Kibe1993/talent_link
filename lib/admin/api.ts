@@ -28,6 +28,7 @@ export class AdminApiError extends Error {
 }
 
 function getBaseUrl(): string {
+  if (typeof window !== "undefined") return window.location.origin;
   if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
   if (process.env.NEXT_PUBLIC_VERCEL_URL) return process.env.NEXT_PUBLIC_VERCEL_URL;
   return `http://localhost:${process.env.PORT ?? 3000}`;
@@ -133,11 +134,12 @@ export async function fetchAdminEmployerDetail(token: string, id: string): Promi
 
 export async function fetchVerificationQueue(
   token: string,
-  params: { page?: number; pageSize?: number },
+  params: { page?: number; pageSize?: number; subjectType?: "candidate" | "employer" },
 ): Promise<PaginationEnvelope<VerificationQueueEntry>> {
   const query = new URLSearchParams();
   if (params.page) query.set("page", String(params.page));
   if (params.pageSize) query.set("pageSize", String(params.pageSize));
+  if (params.subjectType) query.set("subjectType", params.subjectType);
   const qs = query.toString();
   return adminFetch<PaginationEnvelope<VerificationQueueEntry>>(token, `/v1/admin/verification-queue${qs ? "?" + qs : ""}`);
 }

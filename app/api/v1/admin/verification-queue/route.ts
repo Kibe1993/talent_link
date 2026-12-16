@@ -11,7 +11,8 @@ export async function GET(request: NextRequest) {
     const parsed = paginationSchema.parse(params);
     const limit = parsed.pageSize;
     const offset = (parsed.page - 1) * limit;
-    const result = await adminService.listVerificationQueue(limit, offset);
+    const subjectType = params.subjectType === "candidate" || params.subjectType === "employer" ? params.subjectType : undefined;
+    const result = await adminService.listVerificationQueue(limit, offset, subjectType);
     return json(200, {
       items: result.items,
       page: parsed.page,

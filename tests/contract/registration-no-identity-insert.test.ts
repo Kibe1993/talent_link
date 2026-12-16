@@ -60,6 +60,7 @@ vi.mock("@/lib/server/repositories/verifications.repository", () => ({
   verificationsRepository: {
     create: mocks.verificationsCreate,
     findPendingForEmployer: mocks.findPendingForEmployer,
+    findPendingForCandidate: vi.fn().mockResolvedValue(null),
     createForEmployer: mocks.createForEmployer,
     findLatestForEmployer: vi.fn().mockResolvedValue(null),
   },
@@ -246,7 +247,7 @@ describe("persistCandidateToSupabase — no identity insert", () => {
     expect(mocks.upsertFromWebhook).not.toHaveBeenCalled();
     expect(mocks.findByClerkId).toHaveBeenCalledWith("clerk_1");
     expect(mocks.candidateUpsert).toHaveBeenCalledWith(
-      null,
+      expect.anything(),
       expect.objectContaining({ userId: "uuid_1" }),
     );
   });

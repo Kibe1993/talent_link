@@ -35,8 +35,15 @@ export const certificationsSectionSchema = z.object({
 });
 
 export const documentsSectionSchema = z.object({
-  resumeFileName: z.string().min(1, "A CV or resume is required."),
+  resumeFileName: z.string().optional().default(""),
   additionalFileNames: z.array(z.string()).default([]),
+});
+
+export const cvChoiceSchema = z.enum(["written", "prefilled"]);
+export const cvContentSchema = z.string().min(1, "CV content is required.");
+export const applicationCvSchema = z.object({
+  cvChoice: cvChoiceSchema,
+  cvContent: z.string(),
 });
 
 export const additionalSectionSchema = z.object({
@@ -60,4 +67,5 @@ export type ProfessionalSection = z.infer<typeof professionalSectionSchema>;
 export type EducationSection = z.infer<typeof educationSectionSchema>;
 export type CertificationsSection = z.infer<typeof certificationsSectionSchema>;
 export type DocumentsSection = z.infer<typeof documentsSectionSchema>;
-export type AdditionalSection = z.infer<typeof additionalSectionSchema>;
+export type AdditionalSection = z.infer<typeof additionalSectionSchema>;export type CvChoice = z.infer<typeof cvChoiceSchema>;
+export type ApplicationCv = z.infer<typeof applicationCvSchema>;

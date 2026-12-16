@@ -99,6 +99,7 @@ export async function uploadCandidateDocument(
   bytes: Buffer,
   mime: string,
   filename?: string,
+  profileId?: string,
 ): Promise<UploadDocumentResult> {
   if (kind === "photo") {
     throw new DomainError(
@@ -119,17 +120,23 @@ export async function uploadCandidateDocument(
     );
   }
 
-  const profile = await candidateProfilesRepository.findByUserId(userId);
-  if (!profile) {
-    throw new DomainError(
-      "candidate_profile_not_found",
-      404,
-      "Candidate profile not found",
-      `No candidate profile for user ${userId}`,
-    );
+  let resolvedProfileId: string;
+  if (profileId) {
+    resolvedProfileId = profileId;
+  } else {
+    const profile = await candidateProfilesRepository.findByUserId(userId);
+    if (!profile) {
+      throw new DomainError(
+        "candidate_profile_not_found",
+        404,
+        "Candidate profile not found",
+        `No candidate profile for user ${userId}`,
+      );
+    }
+    resolvedProfileId = profile.id;
   }
 
-  const storageKey = buildStorageKey(profile.id, kind, validation.ext);
+  const storageKey = buildStorageKey(resolvedProfileId, kind, validation.ext);
   let uploadSucceeded = false;
 
   try {
@@ -137,7 +144,7 @@ export async function uploadCandidateDocument(
     uploadSucceeded = true;
 
     const doc = await candidateProfilesRepository.createDocument({
-      profileId: profile.id,
+      profileId: resolvedProfileId,
       kind,
       storageKey,
       originalFilename: filename ?? null,

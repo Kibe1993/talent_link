@@ -23,8 +23,8 @@
     "lucide-react": "^1.66.0",
     "next": "16.5.1",
     "node-pg-migrate": "^9.0.0",
-    "pg": "^8.23.1",
     "pdf-parse": "^1.1.4",
+    "pg": "^8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-toastify": "^11.2.0",
@@ -39,6 +39,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.5.1",
+    "pdfkit": "^0.21.0",
     "typescript": "^5",
     "vitest": "^5.1.0"
   }

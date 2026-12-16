@@ -74,6 +74,14 @@ export const verificationsRepository = {
     return rows[0] ?? null;
   },
 
+  async findPendingForCandidate(candidateId: string): Promise<VerificationRow | null> {
+    const rows = await (await getPool()).query<VerificationRow>(
+      `SELECT * FROM verifications WHERE candidate_id = $1 AND status = 'pending' ORDER BY created_at DESC LIMIT 1`,
+      [candidateId],
+    );
+    return rows[0] ?? null;
+  },
+
   async findApprovedForEmployer(employerId: string): Promise<VerificationRow | null> {
     const rows = await (await getPool()).query<VerificationRow>(
       `SELECT * FROM verifications WHERE employer_id = $1 AND status = 'approved' ORDER BY created_at DESC LIMIT 1`,
@@ -149,6 +157,61 @@ export const verificationsRepository = {
       `SELECT count(*)::bigint FROM verifications WHERE status = 'pending'`,
     );
     return Number(rows[0].count);
+  },
+
+  async countPendingForCandidates(): Promise<number> {
+    const rows = await (await getPool()).query<{ count: bigint }>(
+      `SELECT count(*)::bigint FROM verifications WHERE status = 'pending' AND subject_type = 'candidate'`,
+    );
+    return Number(rows[0].count);
+  },
+
+  async countPendingForEmployers(): Promise<number> {
+    const rows = await (await getPool()).query<{ count: bigint }>(
+      `SELECT count(*)::bigint FROM verifications WHERE status = 'pending' AND subject_type = 'employer'`,
+    );
+    return Number(rows[0].count);
+  },
+
+  async listForQueueBySubjectType(subjectType: VerificationSubjectType, limit: number, offset: number): Promise<VerificationQueueRow[]> {
+    if (subjectType === "candidate") {
+      return (await getPool()).query<VerificationQueueRow>(
+        `SELECT v.id, v.candidate_id, NULL::uuid AS employer_id, v.subject_type, v.document_type,
+                v.status, v.created_at, v.updated_at, cp.name AS candidate_name, NULL::text AS organization
+         FROM verifications v
+         JOIN candidate_profiles cp ON v.candidate_id = cp.id
+         WHERE v.status = 'pending' AND v.subject_type = 'candidate' AND cp.profile_status != 'deleted'
+         ORDER BY v.created_at ASC
+         LIMIT $1 OFFSET $2`,
+        [limit, offset],
+      );
+    }
+    return (await getPool()).query<VerificationQueueRow>(
+      `SELECT v.id, NULL::uuid AS candidate_id, v.employer_id, v.subject_type, v.document_type,
+              v.status, v.created_at, v.updated_at, NULL::text AS candidate_name, ep.organization AS organization
+       FROM verifications v
+       JOIN employer_profiles ep ON v.employer_id = ep.id
+       WHERE v.status = 'pending' AND v.subject_type = 'employer' AND ep.account_status != 'deleted'
+       ORDER BY v.created_at ASC
+       LIMIT $1 OFFSET $2`,
+      [limit, offset],
+    );
+  },
+
+  async countPendingForSubjectType(subjectType: VerificationSubjectType): Promise<number> {
+    const rows = await (await getPool()).query<{ count: bigint }>(
+      `SELECT count(*)::bigint FROM verifications WHERE status = 'pending' AND subject_type = $1`,
+      [subjectType],
+    );
+    return Number(rows[0].count);
+  },
+
+  async deleteByCandidateProfileId(tx: TransactionClient, profileId: string): Promise<void> {
+    await tx.query(`DELETE FROM verifications WHERE candidate_id = $1`, [profileId]);
+  },
+
+  async deleteByEmployerProfileId(tx: TransactionClient, profileId: string): Promise<void> {
+    await tx.query(`DELETE FROM verifications WHERE employer_id = $1`, [profileId]);
   },
 
   async createScreeningRecord(tx: TransactionClient, record: {

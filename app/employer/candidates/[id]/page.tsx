@@ -6,9 +6,9 @@ import styles from "./page.module.css";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { categoryTitle } from "@/lib/marketplace/catalog";
 import { one } from "@/lib/marketplace/params";
-import { getOptionalViewer, talentProfile } from "@/lib/marketplace/queries";
+import { getOptionalViewer, talentProfile, getEmployerAvatarUrl } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
-import { setCandidateSaved, recordProfileView } from "@/lib/marketplace/actions";
+import { setCandidateSaved, recordProfileView, unlockCandidate } from "@/lib/marketplace/actions";
 import { Portrait } from "@/components/Portrait";
 import { Card } from "@/components/ui/card";
 import { VerificationBadge } from "@/components/ui/verification-badge";
@@ -45,7 +45,8 @@ export default async function EmployerCandidatePage({
 
   await recordProfileView(id);
 
-  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer" };
+  const avatarUrl = await getEmployerAvatarUrl(viewer!.id);
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer", avatarUrl: avatarUrl ?? undefined };
   return (
     <DashboardLayout nav={EMPLOYER_NAV_GROUPS} user={dashboardUser}>
       <div className={shell.page}>
@@ -56,6 +57,10 @@ export default async function EmployerCandidatePage({
 
       {one(query.saved) === "1" ? <p role="status" className={shell.status}>Candidate saved to your list.</p> : null}
       {one(query.saved) === "0" ? <p role="status" className={shell.status}>Candidate removed from your list.</p> : null}
+      {one(query.unlocked) === "1" ? <p role="status" className={shell.status}>Contact details unlocked.</p> : null}
+      {one(query.unlockError) === "limit_reached" ? <p role="alert" className={shell.note}>Unlock limit reached. Upgrade your access package for more unlocks.</p> : null}
+      {one(query.unlockError) === "no_entitlement" ? <p role="alert" className={shell.note}>No active access package. Choose a package to unlock contacts.</p> : null}
+      {one(query.unlockError) === "server" ? <p role="alert" className={shell.note}>Could not unlock contact. Please try again.</p> : null}
 
       <div className={styles.layout}>
         <div className={styles.main}>
@@ -112,14 +117,13 @@ export default async function EmployerCandidatePage({
                   One-time payment. No automatic recurring fees.
                 </p>
                 {viewer!.subscribed ? (
-                  <div className={styles.unlockActions}>
-                    <Button type="button" fullWidth disabled>
-                      Unlock coming soon
+                  <form action={unlockCandidate}>
+                    <input type="hidden" name="candidateId" value={id} />
+                    <input type="hidden" name="returnTo" value={`/employer/candidates/${id}`} />
+                    <Button type="submit" fullWidth>
+                      Unlock contact
                     </Button>
-                    <p className={styles.unlockNote}>
-                      Contact unlock is being finalised. You will be able to reveal details directly from this page.
-                    </p>
-                  </div>
+                  </form>
                 ) : (
                   <Link href="/employer/pricing" className={styles.pricingLink}>
                     Get access package

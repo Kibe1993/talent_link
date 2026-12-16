@@ -4,7 +4,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import shell from "@/components/shell.module.css";
 import { requireEmployer, accessRedirect } from "@/lib/marketplace/accounts";
 import { one } from "@/lib/marketplace/params";
-import { getOptionalViewer } from "@/lib/marketplace/queries";
+import { getOptionalViewer, getEmployerAvatarUrl } from "@/lib/marketplace/queries";
 import { marketplace } from "@/lib/marketplace/store";
 import { toCard } from "@/lib/marketplace/access";
 import styles from "./page.module.css";
@@ -24,7 +24,8 @@ export default async function SavedCandidatesPage({
   const params = await searchParams;
   const saved = await marketplace.savedProfilesFor(viewer!.id);
 
-  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer" };
+  const avatarUrl = await getEmployerAvatarUrl(viewer!.id);
+  const dashboardUser: DashboardUser = { name: viewer!.name, role: "employer", avatarUrl: avatarUrl ?? undefined };
   return (
     <DashboardLayout nav={EMPLOYER_NAV_GROUPS} user={dashboardUser}>
       <div className={shell.page}>

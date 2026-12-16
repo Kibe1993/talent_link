@@ -18,3 +18,12 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+.error {
+  color: #b91c1c;
+  font-size: 0.875rem;
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+}

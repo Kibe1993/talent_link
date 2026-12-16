@@ -210,6 +210,13 @@ npm run lint              # eslint
 - [x] `completeCandidateOnboarding` marked `@deprecated` (retained for backward compatibility)
 - [x] Rate limiting on publication payment initiation (10/hour per candidate)
 
+### Phase 7 — Candidate Settings Page
+- [x] `/candidate/settings` route — consolidated settings with 6 sections (account info, visibility, notification preferences, security, profile status, data export) + danger zone (account deletion)
+- [x] Notification preferences stored in existing `candidate_profiles.details` JSONB via atomic `jsonb_set` — no new migration required
+- [x] Data export API route `/api/v1/candidates/export` (JSON/CSV) with `Content-Disposition: attachment` — session-scoped, rate-limited (5/min per user)
+- [x] `/candidate/visibility` now redirects to `/candidate/settings` (backward-compatible)
+- [x] Rate limiting on `updateCandidateAccountInfo` (10/min), `updateNotificationPreferences` (20/min), `candidateExport` (5/min)
+
 ---
 
 ## 7. Deferred Items (Not Blocking Production)
@@ -219,6 +226,48 @@ npm run lint              # eslint
 - **Per-section React Query migration** — React Query fully removed; if a caching layer is needed later, evaluate SWR or a Supabase-backed cache
 - **Skill taxonomy import** — `taxonomyId` field exists on skill records but the taxonomy import pipeline is not yet wired
 - **`completeCandidateOnboarding` removal** — marked `@deprecated` in favor of `initiateCandidatePublication`; retained for backward compatibility, scheduled for removal in a follow-up cleanup
+- **Structured profile edit sections** — the candidate profile edit form currently uses a raw JSON textarea for `details` (experience/education/certifications). Replacing it with structured repeatable fieldset components is a future usability improvement (spec phase 6.3).
+
+---
+
+## 7a. Candidate Registration Fee
+
+Candidates pay a single, non-recurring registration fee at sign-up that unlocks job applications. There are no recurring packages or subscriptions for candidates.
+
+### Environment variables
+
+| Variable | Purpose | Default |
+|----------|---------|---------|
+| `CANDIDATE_REGISTRATION_FEE_KES` | One-time candidate registration fee in KES (documentation/reference) | `500` |
+| `CANDIDATE_REGISTRATION_FEE_CENTS` | Registration fee in cents consumed by the service | `50000` (= KES 500) |
+
+The service reads `CANDIDATE_REGISTRATION_FEE_CENTS` (falling back to `50000` when unset or invalid). `CANDIDATE_REGISTRATION_FEE_KES` is the human-readable counterpart for `.env.example`.
+
+### Migrations
+
+- `000024_candidate_registration_payments.js` — creates the `candidate_registration_payments` table with a partial unique index `WHERE status = 'paid'` (enforces one-time payment), RLS enabled.
+- `000025_application_cv_choice.js` — adds `cv_choice`, `cv_content`, `additional_resume_storage_key` columns to `applications`; migrates `method` values (`profile`→`written`, `resume`→`prefilled`); backfills `cv_choice` from `method`.
+
+Both migrations are committed. Run `npm run db:migrate` with `DATABASE_URL` set to the Supabase session pooler (IPv4 `*.pooler.supabase.com`).
+
+### Manual steps to enable
+
+1. Set `CANDIDATE_REGISTRATION_FEE_KES` and `CANDIDATE_REGISTRATION_FEE_CENTS` in `.env.local`.
+2. Run `npm run db:migrate` to apply migrations `000024` and `000025`.
+3. The M-Pesa callback URL remains `/api/payments/mpesa` (existing — no new URL needed). The webhook resolves registration-fee payments after publication payments and before the file-store fallback.
+4. The PayPal return URL is `/checkout/candidate/registration/paypal/return` (resolved automatically by `resolvePayPalReturnUrl()` in the service — no manual PayPal configuration beyond the existing return-URL pattern).
+
+### Grandfathering
+
+Existing candidates who paid the publication fee before the registration fee was introduced are automatically grandfathered — `hasPaidRegistrationFee` returns `true` when either a paid `candidate_registration_payments` row OR a paid `candidate_publication_payments` row exists. No manual action needed.
+
+### Idempotency
+
+Both webhook settlement paths (M-Pesa callback and PayPal return) call `registrationPaymentsService.settle()`, which uses a transactional `FOR UPDATE` lock with a `WHERE status = 'pending'` guard. Duplicate callbacks are no-ops: `settlePaid`/`settleFailed` return `null` when the payment is no longer pending, and `lockByProviderRef` returns `null` for unknown provider refs.
+
+### Server-side enforcement
+
+The registration fee gate is enforced server-side in `applicationsService.applyForJobV2` (not just in the UI). A candidate who bypasses the UI paywall is rejected with `registration_fee_not_paid` (HTTP 402). CV choice validation (written content required, prefill tamper resistance via server-side re-fetch) is also enforced server-side.
 
 ---
 
