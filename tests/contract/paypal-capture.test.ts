@@ -94,7 +94,7 @@ describe("PayPalReturnPage — capture", () => {
 
     const dest = await captureRedirect("paypal-order-1");
 
-    expect(dest).toBe("/employer/dashboard");
+    expect(dest).toBe("/profile");
     expect(mocks.settlePayment).toHaveBeenCalledWith({
       paymentId: PAYMENT_ID,
       provider: "paypal",

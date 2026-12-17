@@ -24,15 +24,6 @@ const isProtected = createRouteMatcher([
   "/api/v1/admin(.*)",
 ]);
 
-const isEmployerRoute = createRouteMatcher([
-  "/employer(.*)",
-  "/hire(.*)",
-  "/find-talent(.*)",
-]);
-
-const isCandidateRoute = createRouteMatcher([
-  "/candidate(.*)",
-]);
 
 const isAdminRoute = createRouteMatcher([
   "/admin(.*)",
@@ -94,27 +85,6 @@ export default clerkMiddleware(async (auth, request) => {
     }
   }
 
-  const { userId, sessionClaims } = await auth();
-  if (!userId) return;
-  const role = (sessionClaims as { publicMetadata?: { role?: string } } | null)?.publicMetadata?.role ?? "";
-
-  // Role-based redirects only apply when the role is definitively known in
-  // Clerk session metadata (candidate or employer). When the role metadata is
-  // empty — which happens before onboarding completes, after an account switch
-  // (metadata synced asynchronously), or right after saving onboarding (JWT
-  // may not have refreshed yet) — defer to page-level requireCandidate/
-  // requireEmployer checks, which read the authoritative DB/file store where
-  // the role is always current. Redirecting to /get-started here would bounce
-  // an employer who just saved their profile to the role chooser instead of
-  // their dashboard.
-  if (role !== "candidate" && role !== "employer") return;
-
-  if (isEmployerRoute(request) && role !== "employer") {
-    return NextResponse.redirect(new URL("/candidate/dashboard", request.url));
-  }
-  if (isCandidateRoute(request) && role !== "candidate") {
-    return NextResponse.redirect(new URL("/employer/dashboard", request.url));
-  }
 });
 
 export const config = {

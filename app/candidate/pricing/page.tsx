@@ -37,7 +37,7 @@ export default async function CandidatePricingPage() {
             <p>
               Visit your dashboard to complete the registration fee payment if you haven&apos;t already.
             </p>
-            <a className={styles.payButton} href="/candidate/dashboard">Go to dashboard</a>
+            <a className={styles.payButton} href="/profile">Go to dashboard</a>
           </Card>
         </section>
       </div>

@@ -44,7 +44,7 @@ export default async function PayPalReturnPage({
       status: result.payment.status,
       entitlementId: result.entitlement?.id ?? null,
     });
-    redirect("/employer/dashboard");
+    redirect("/profile");
   }
 
   await marketplace.applyProviderResult(orderId, captureResult);

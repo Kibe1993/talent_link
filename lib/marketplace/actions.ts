@@ -740,7 +740,7 @@ export async function saveEmployerProfile(_prev: ActionState, formData: FormData
   if (!persisted.ok) {
     return { error: persisted.error };
   }
-  redirect("/employer/dashboard?saved=1");
+  redirect("/profile?saved=1");
 }
 
 export async function setCandidateSaved(formData: FormData) {
@@ -912,7 +912,7 @@ export async function applyToJob(_prev: ActionState, formData: FormData): Promis
     };
     return { error: messages[result.code] ?? "Your application could not be submitted." };
   }
-  redirect("/candidate/dashboard?applied=1");
+  redirect("/profile?applied=1");
 }
 
 export async function reviewJobApplication(formData: FormData) {
@@ -924,7 +924,7 @@ export async function reviewJobApplication(formData: FormData) {
   const status = text(formData, "status");
   const applicationId = text(formData, "applicationId");
   const jobId = text(formData, "jobId");
-  if (status !== "reviewed" && status !== "declined") redirect("/employer/dashboard");
+  if (status !== "reviewed" && status !== "declined") redirect("/profile");
   await marketplace.reviewApplication(viewer, applicationId, status);
   redirect(`/employer/jobs/${encodeURIComponent(jobId)}/applications?updated=1`);
 }
@@ -1191,7 +1191,7 @@ export async function initiateCandidatePublication(_prev: ActionState, formData:
     });
 
     log.info("onboarding.publish.bypass", { profileId, provider, providerRef: paymentRef });
-    redirect(`/candidate/dashboard?published=1`);
+    redirect(`/profile?published=1`);
   } catch (err) {
     if (err instanceof DomainError) {
       const messages: Record<string, string> = {
@@ -1349,7 +1349,7 @@ export async function completeEmployerOnboarding(_prev: ActionState, formData: F
       log.warn("role.metadata.sync_failed", { role: "employer", err: String(err) });
     }
   }
-  redirect("/employer/dashboard?saved=1");
+  redirect("/profile?saved=1");
 }
 export async function recordProfileView(candidateId: string): Promise<void> {
   const { getOptionalViewer } = await import("./queries");
@@ -1602,7 +1602,7 @@ export async function toggleVisibilityAction(
     await candidateProfilesRepository.updateVisibility(null, supabaseUserId, newVisibility);
 
     revalidatePath("/candidate/visibility");
-    revalidatePath("/candidate/dashboard");
+    revalidatePath("/profile");
     revalidatePath("/candidate/settings");
     return { ok: true };
   } catch (err) {
@@ -1828,7 +1828,7 @@ export async function submitVerificationDocumentsAction(
       await candidateProfilesRepository.updateStatus(tx, profileId, "pending-verification", "pending");
     });
     revalidatePath("/candidate/verification");
-    revalidatePath("/candidate/dashboard");
+    revalidatePath("/profile");
     log.info("verification.documents.submitted", { profileId, supportingCount: supportingUploads.length });
     return { error: "" };
   } catch (err) {
@@ -1898,7 +1898,7 @@ export async function updateCandidateProfileAction(
       details,
     });
     revalidatePath("/candidate/profile");
-    revalidatePath("/candidate/dashboard");
+    revalidatePath("/profile");
     log.info("candidate.profile.edit.submitted", { userId: supabaseUserId, profileId: existing.id });
     return { error: "" };
   } catch (err) {

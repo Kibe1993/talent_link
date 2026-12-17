@@ -144,7 +144,7 @@ vi.mock("@/lib/marketplace/session", () => ({
 }));
 
 vi.mock("@/lib/marketplace/accounts", () => ({
-  dashboardPath: vi.fn((r: string) => `/dashboard/${r}`),
+  dashboardPath: vi.fn(() => "/profile"),
   isAccount: vi.fn(),
 }));
 

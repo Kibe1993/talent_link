@@ -33,7 +33,7 @@ export default async function CandidateVerificationPage() {
   return (
     <DashboardLayout nav={CANDIDATE_NAV_GROUPS} user={dashboardUser}>
       <div className={shell.page}>
-      <Link href="/candidate/dashboard" className={styles.backLink}>
+      <Link href="/profile" className={styles.backLink}>
         <ArrowLeft size={16} aria-hidden="true" />
         Back to dashboard
       </Link>

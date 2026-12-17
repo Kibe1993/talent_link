@@ -14,7 +14,7 @@ export default async function CandidateRegistrationPayPalReturnPage({
   const params = await searchParams;
   const orderId = one(params.token);
   if (!orderId) {
-    redirect("/candidate/dashboard?registration_error=provider");
+    redirect("/profile?registration_error=provider");
   }
 
   const captureResult = await capturePayPalOrder(orderId);
@@ -26,7 +26,7 @@ export default async function CandidateRegistrationPayPalReturnPage({
 
   if (!settled || captureResult === "declined") {
     log.warn("candidate.paypal.registration.declined", { orderId });
-    redirect("/candidate/dashboard?registration_error=1");
+    redirect("/profile?registration_error=1");
   }
 
   log.info("candidate.paypal.registration.completed", {
@@ -34,5 +34,5 @@ export default async function CandidateRegistrationPayPalReturnPage({
     candidateProfileId: settled.candidate_profile_id,
     paymentId: settled.id,
   });
-  redirect("/candidate/dashboard?registration=paid");
+  redirect("/profile?registration=paid");
 }

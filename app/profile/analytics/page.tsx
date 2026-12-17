@@ -237,7 +237,7 @@ export default async function EmployerAnalyticsPage() {
         </section>
 
         <div className={styles.backLink}>
-          <Link href="/employer/dashboard">
+          <Link href="/profile">
             <ArrowUpRight size={16} aria-hidden="true" />
             Back to dashboard
           </Link>

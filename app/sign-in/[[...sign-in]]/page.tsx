@@ -27,8 +27,8 @@ export default async function SignInPage({
   if (!account) {
     if (!redirectUrl) {
       const viewer = await getOptionalViewer();
-      if (viewer?.role === "candidate") redirect("/candidate/dashboard");
-      if (viewer?.role === "employer") redirect("/employer/dashboard");
+      if (viewer?.role === "candidate") redirect("/profile");
+      if (viewer?.role === "employer") redirect("/profile");
       if (viewer?.isAdmin) redirect(redirectUrl ?? "/admin");
       if (viewer && !viewer.role) redirect("/get-started");
       if (!viewer && clerkConfigured) {

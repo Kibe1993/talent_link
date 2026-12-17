@@ -27,7 +27,7 @@ export default async function CandidateNotificationsPage() {
       <NotificationsList
         notifications={notifications}
         unreadCount={unreadCount}
-        backHref="/candidate/dashboard"
+        backHref="/profile"
         emptyActionHref="/candidate/jobs"
         emptyActionLabel="Browse jobs"
       />

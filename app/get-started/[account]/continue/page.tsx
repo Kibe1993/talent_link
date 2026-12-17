@@ -8,5 +8,5 @@ export default async function ContinueAccountPage({ params }: { params: Promise<
   if (!isAccount(accountValue)) {
     notFound();
   }
-  redirect(`/auth/${accountValue}/continue`);
+  redirect(`/get-started/${accountValue}`);
 }

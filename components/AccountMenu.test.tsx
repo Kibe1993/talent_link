@@ -44,23 +44,23 @@ describe("AccountMenu dashboard routing", () => {
     expect(markup).toContain('href="/admin"');
   });
 
-  it("links to /candidate/dashboard when isAdmin is false and role is candidate", async () => {
+  it("links to /profile when isAdmin is false and role is candidate", async () => {
     const { AccountMenu } = await import("./AccountMenu");
     const viewer = mkViewer({ isAdmin: false, role: "candidate" });
     const markup = await renderToStaticMarkup(
       AccountMenu({ viewer, clerk: false }),
     );
-    expect(markup).toContain('href="/candidate/dashboard"');
+    expect(markup).toContain('href="/profile"');
     expect(markup).not.toContain('href="/admin"');
   });
 
-  it("links to /employer/dashboard when isAdmin is false and role is employer", async () => {
+  it("links to /profile when isAdmin is false and role is employer", async () => {
     const { AccountMenu } = await import("./AccountMenu");
     const viewer = mkViewer({ isAdmin: false, role: "employer", memberships: ["employer"] });
     const markup = await renderToStaticMarkup(
       AccountMenu({ viewer, clerk: false }),
     );
-    expect(markup).toContain('href="/employer/dashboard"');
+    expect(markup).toContain('href="/profile"');
     expect(markup).not.toContain('href="/admin"');
   });
 

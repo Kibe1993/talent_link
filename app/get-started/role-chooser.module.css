@@ -1,0 +1,50 @@
+.choiceCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1.5rem;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 0.75rem;
+  background: var(--surface, #ffffff);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.choiceCard:hover:not(:disabled) {
+  border-color: var(--accent, #2563eb);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.choiceCard:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.choiceTitle {
+  font-weight: 600;
+  font-size: 1.125rem;
+}
+
+.choiceDescription {
+  color: var(--muted, #64748b);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.error {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--danger-surface, #fef2f2);
+  color: var(--danger, #b91c1c);
+  font-size: 0.9rem;
+}
+
+.pending {
+  margin-top: 1rem;
+  color: var(--muted, #64748b);
+  font-size: 0.9rem;
+}

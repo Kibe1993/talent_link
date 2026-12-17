@@ -31,7 +31,7 @@ export const CANDIDATE_NAV_GROUPS: NavigationGroup[] = [
     label: "Workspace",
     order: 0,
     items: [
-      { href: "/candidate/dashboard", label: "Overview", icon: "layout-dashboard", exactMatch: true },
+      { href: "/profile", label: "Overview", icon: "layout-dashboard", exactMatch: true },
       { href: "/candidate/profile", label: "My Profile", icon: "user" },
       { href: "/candidate/jobs", label: "Applications", icon: "briefcase" },
       { href: "/candidate/messages", label: "Messages", icon: "mail" },
@@ -54,13 +54,13 @@ export const EMPLOYER_NAV_GROUPS: NavigationGroup[] = [
     label: "Workspace",
     order: 0,
     items: [
-      { href: "/employer/dashboard", label: "Overview", icon: "layout-dashboard", exactMatch: true },
+      { href: "/profile", label: "Overview", icon: "layout-dashboard", exactMatch: true },
       { href: "/employer/search", label: "Find Talent", icon: "search" },
       { href: "/employer/jobs", label: "My Job Listings", icon: "briefcase" },
       { href: "/employer/saved", label: "Saved Candidates", icon: "bookmark" },
       { href: "/employer/unlocked", label: "Unlocked Contacts", icon: "key-round" },
       { href: "/employer/messages", label: "Messages", icon: "mail" },
-      { href: "/employer/dashboard/analytics", label: "Analytics", icon: "bar-chart-3" },
+      { href: "/profile/analytics", label: "Analytics", icon: "bar-chart-3" },
     ],
   },
   {

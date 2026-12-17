@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export default async function FindWorkPage() {
   const viewer = await getOptionalViewer();
   if (viewer && !viewer.isAdmin && viewer.role === "employer") {
-    redirect("/employer/dashboard");
+    redirect("/profile");
   }
   redirect("/jobs");
 }

@@ -1,7 +1,7 @@
 import type { Membership, Role, SessionUser, User, Viewer } from "./types";
 
 export function dashboardPath(account: Role) {
-  return account === "candidate" ? "/candidate/dashboard" : "/employer/dashboard";
+  return "/profile";
 }
 
 export function isAccount(value: string): value is Role {
@@ -115,9 +115,13 @@ export function requireActiveSubscription(viewer: Viewer | null) {
   }
   return { ok: true as const };
 }
-export function accessRedirect(account: Role, reason: string): string {
+export function accessRedirect(account: Role, reason: string, viewer?: Viewer | null): string {
   if (reason === "signed-out") return `/sign-in/${account}`;
-  if (reason === "missing") return `/auth/${account}/continue`;
-  const other: Role = account === "candidate" ? "employer" : "candidate";
-  return dashboardPath(other);
+  if (reason === "missing") {
+    if (viewer && viewer.role === null && viewer.memberships.length === 0) {
+      return "/get-started";
+    }
+    return `/auth/${account}/continue`;
+  }
+  return "/profile";
 }

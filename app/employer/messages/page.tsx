@@ -92,7 +92,7 @@ export default async function EmployerMessagesPage({
         </section>
 
         <div className={styles.backLink}>
-          <Link href="/employer/dashboard">
+          <Link href="/profile">
             <ArrowUpRight size={16} aria-hidden="true" />
             Back to dashboard
           </Link>

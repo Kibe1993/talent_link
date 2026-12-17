@@ -4,14 +4,9 @@ import { RegisterForm } from "@/components/RegisterForm";
 import { SignInForm } from "@/components/SignInForm";
 import { AccountDeleted } from "@/components/AccountDeleted";
 import shell from "@/components/shell.module.css";
-import { dashboardPath, isAccount } from "@/lib/marketplace/accounts";
+import { isAccount } from "@/lib/marketplace/accounts";
 import { clerkConfigured } from "@/lib/config";
 import { getOptionalViewer } from "@/lib/marketplace/queries";
-import { marketplace } from "@/lib/marketplace/store";
-import { syncRoleMetadataBestEffort } from "@/lib/server/clerk";
-import { usersRepository } from "@/lib/server/repositories/users.repository";
-import { userRolesRepository } from "@/lib/server/repositories/user-roles.repository";
-import { log } from "@/lib/server/logger";
 import styles from "./auth.module.css";
 
 export const dynamic = "force-dynamic";
@@ -21,46 +16,10 @@ export default async function AuthAccountPage({ params }: { params: Promise<{ ac
   if (!isAccount(account)) {
     notFound();
   }
-  // Set role metadata early so getOptionalViewer sees the correct role.
-  if (clerkConfigured) {
-    try {
-      const { auth } = await import("@clerk/nextjs/server");
-      const { userId } = await auth();
-      if (userId) {
-        await syncRoleMetadataBestEffort(userId, account);
-        try {
-          const supabaseUser = await usersRepository.findByClerkId(userId);
-          if (supabaseUser && supabaseUser.status !== "deleted") {
-            await userRolesRepository.insert(null, supabaseUser.id, account);
-          }
-        } catch (err) {
-          log.warn("auth.role.db_upsert_failed", {
-            account,
-            err: err instanceof Error ? err.message : String(err),
-          });
-        }
-      }
-    } catch (err) {
-      log.warn("auth.role.metadata_sync_failed", {
-        account,
-        err: err instanceof Error ? err.message : String(err),
-      });
-    }
-  }
 
   const viewer = await getOptionalViewer();
   if (viewer) {
-    if (viewer.memberships.includes(account)) {
-      await marketplace.resolveAccount(viewer.id, account);
-      redirect(dashboardPath(account));
-    }
-    if (viewer.role && viewer.role !== account && viewer.memberships.includes(viewer.role)) {
-      redirect(dashboardPath(viewer.role));
-    }
-    if (viewer.role !== account) {
-      await marketplace.setRole(viewer.id, account);
-    }
-    redirect(`/auth/${account}/continue`);
+    redirect("/get-started");
   }
 
   if (clerkConfigured) {
@@ -95,10 +54,10 @@ export default async function AuthAccountPage({ params }: { params: Promise<{ ac
           <SignIn
             routing="hash"
             withSignUp
-            forceRedirectUrl={`/auth/${account}/continue`}
-            fallbackRedirectUrl={`/auth/${account}/continue`}
-            signUpForceRedirectUrl={`/auth/${account}/continue`}
-            signUpFallbackRedirectUrl={`/auth/${account}/continue`}
+            forceRedirectUrl="/get-started"
+            fallbackRedirectUrl="/get-started"
+            signUpForceRedirectUrl="/get-started"
+            signUpFallbackRedirectUrl="/get-started"
             transferable
           />
         </div>

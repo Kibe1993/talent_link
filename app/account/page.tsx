@@ -42,8 +42,8 @@ export default async function AccountPage() {
         </div>
       </dl>
       <p>
-        {viewer.memberships.includes("candidate") ? <Link href="/candidate/dashboard">{t("nav.candidateDashboard")}</Link> : null}{" "}
-        {viewer.memberships.includes("employer") ? <Link href="/employer/dashboard">{t("nav.employerDashboard")}</Link> : null}
+        {viewer.memberships.includes("candidate") ? <Link href="/profile">{t("nav.candidateDashboard")}</Link> : null}{" "}
+        {viewer.memberships.includes("employer") ? <Link href="/profile">{t("nav.employerDashboard")}</Link> : null}
         {viewer.accountReview ? <span>{t("auth.missingCandidate")}</span> : null}
       </p>
       <div style={{ marginTop: "2rem", borderTop: "1px solid #e5e7eb", paddingTop: "1.5rem" }}>

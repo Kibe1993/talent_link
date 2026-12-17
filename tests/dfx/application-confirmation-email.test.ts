@@ -36,8 +36,8 @@ describe("application confirmation email — DFX", () => {
     it("contains a link to view applications in Talent Link", () => {
       const template = applicationConfirmationTemplate(sampleContext);
 
-      expect(template.html).toContain("/candidate/dashboard");
-      expect(template.text).toContain("/candidate/dashboard");
+      expect(template.html).toContain("/profile");
+      expect(template.text).toContain("/profile");
     });
   });
 

@@ -24,6 +24,7 @@ import { verificationsRepository } from "@/lib/server/repositories/verifications
 import { candidateProfilesRepository, type SearchFilters, type CandidateProfileRow } from "@/lib/server/repositories/candidate-profiles.repository";
 import { employerProfilesRepository } from "@/lib/server/repositories/employer-profiles.repository";
 import { usersRepository } from "@/lib/server/repositories/users.repository";
+import { userRolesRepository } from "@/lib/server/repositories/user-roles.repository";
 
 import { countiesRepository } from "@/lib/server/repositories/counties.repository";
 import { ErrValidation } from "@/lib/server/errors";
@@ -133,6 +134,17 @@ export const getViewer = cache(async (): Promise<ViewerResult> => {
           }
           if (!supabaseUser) {
             log.warn("viewer.identity.pending_sync", { clerkUserId: userId });
+          } else {
+            const dbRoles = await userRolesRepository.findByUserId(supabaseUser.id);
+            const validRoles = dbRoles.filter(
+              (r): r is "candidate" | "employer" => r === "candidate" || r === "employer",
+            );
+            if (validRoles.length > 0) {
+              if (viewer.role === null) {
+                viewer.role = validRoles[0];
+              }
+              viewer.memberships = validRoles;
+            }
           }
         } catch (err) {
           log.warn("viewer.supabase_sync_failed", {

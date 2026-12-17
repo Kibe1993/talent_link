@@ -1,0 +1,98 @@
+import Link from "next/link";
+import { Search } from "lucide-react";
+import shell from "@/components/shell.module.css";
+import styles from "@/app/employer/search/page.module.css";
+import { one } from "@/lib/marketplace/params";
+import { getOptionalViewer, searchTalent } from "@/lib/marketplace/queries";
+import { marketplace } from "@/lib/marketplace/store";
+import { recordSearchEvent } from "@/lib/marketplace/actions";
+import { FilterSidebar, type FilterValues } from "@/components/ui/filter-sidebar";
+import { CandidateCard } from "@/components/ui/candidate-card";
+import { EmptyState } from "@/components/ui/empty-state";
+
+type Viewer = NonNullable<Awaited<ReturnType<typeof getOptionalViewer>>>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+export async function EmployerSearchPanel({
+  viewer,
+  searchParams,
+}: {
+  viewer: Viewer;
+  searchParams: SearchParams;
+}) {
+  const params = await searchParams;
+  const filterValues: FilterValues = {
+    q: one(params.q) ?? "",
+    category: one(params.category) ?? "",
+    field: one(params.field) ?? "",
+    qualification: one(params.qualification) ?? "",
+    county: one(params.county) ?? "",
+    availability: one(params.availability) ?? "",
+  };
+
+  const people = await searchTalent(filterValues);
+  const savedIds = new Set(await marketplace.savedCandidateIdsFor(viewer.id));
+  const hasActiveFilters = Object.values(filterValues).some(Boolean);
+  const listView = one(params.view) === "list";
+
+  if (hasActiveFilters) {
+    const { category, field, qualification, county, availability } = filterValues;
+    await recordSearchEvent(filterValues.q, { category, field, qualification, county, availability }, people.length);
+  }
+
+  return (
+    <div className={styles.layout}>
+      <FilterSidebar values={filterValues} action="/profile?modal=search" />
+      <div className={styles.main}>
+        <div className={styles.header}>
+          <h1 className={shell.title}>Find Talent</h1>
+          <p className={shell.lead}>
+            Search verified candidates across Kenya. Unlock contact details with your access package.
+          </p>
+        </div>
+
+        <div className={styles.resultsToolbar}>
+          <p className={styles.count}>
+            {people.length === 1 ? "1 candidate found" : `${people.length} candidates found`}
+          </p>
+          <div className={styles.viewToggle} aria-label="Results view">
+            <Link href={`/profile?modal=search&${new URLSearchParams({ ...filterValues, view: "grid" })}`} aria-current={!listView ? "page" : undefined} className={!listView ? styles.viewActive : undefined}>Grid</Link>
+            <Link href={`/profile?modal=search&${new URLSearchParams({ ...filterValues, view: "list" })}`} aria-current={listView ? "page" : undefined} className={listView ? styles.viewActive : undefined}>List</Link>
+          </div>
+        </div>
+
+        {people.length === 0 ? (
+          <div className={styles.emptyState}>
+            <EmptyState
+              title={hasActiveFilters ? "No matching candidates" : "No candidates yet"}
+              description={
+                hasActiveFilters
+                  ? "Try adjusting your filters to see more results."
+                  : "Candidate profiles will appear here once published."
+              }
+              icon={<Search size={32} aria-hidden="true" />}
+            />
+            {hasActiveFilters ? (
+              <Link href="/profile?modal=search" className={styles.clearLink}>
+                Clear all filters
+              </Link>
+            ) : null}
+          </div>
+        ) : (
+          <div className={listView ? styles.listGrid : styles.grid}>
+            {people.map((person, index) => (
+              <div key={person.id} className={index % 4 === 3 ? styles.featuredResult : undefined}>
+                {index % 4 === 3 ? <span className={styles.topMatch}>Top Match</span> : null}
+                <CandidateCard
+                  person={person}
+                  href={`/employer/candidates/${person.id}`}
+                  saved={savedIds.has(person.id)}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

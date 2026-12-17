@@ -45,7 +45,7 @@ export default async function CheckoutPage({
           <p>Your payment has been received. Your employer access is ready.</p>
           <div className={styles.successActions}>
             <Link href="/hire" className={styles.primaryAction}>{t("account.hire")}</Link>
-            <Link href="/employer/dashboard" className={styles.secondaryAction}>Go to dashboard</Link>
+            <Link href="/profile" className={styles.secondaryAction}>Go to dashboard</Link>
           </div>
         </section>
       ) : sandbox ? (

@@ -23,7 +23,7 @@ export default async function NewEmployerJobPage() {
           <div className={shell.panel}>
             <p className={shell.note}>
               Could not verify your session. Please refresh the page or{" "}
-              <Link href="/employer/dashboard" className={shell.textLink}>return to dashboard</Link>.
+              <Link href="/profile" className={shell.textLink}>return to dashboard</Link>.
             </p>
           </div>
         ) : (

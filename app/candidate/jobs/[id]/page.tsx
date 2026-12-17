@@ -150,7 +150,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                   <div className={styles.paywallIcon}><Award size={28} aria-hidden="true" /></div>
                   <h3>Pay the registration fee to apply</h3>
                   <p>Candidates pay a one-time registration fee to apply for jobs. Visit your dashboard to complete the payment.</p>
-                  <a className={styles.paywallCta} href="/candidate/dashboard">Go to dashboard</a>
+                  <a className={styles.paywallCta} href="/profile">Go to dashboard</a>
                 </div>
               )}
             </section>

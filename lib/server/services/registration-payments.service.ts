@@ -27,7 +27,7 @@ function resolvePayPalReturnUrl(): string {
 }
 
 function resolvePayPalCancelUrl(): string {
-  return `${serverBaseUrl()}/candidate/dashboard?registration_error=cancelled`;
+  return `${serverBaseUrl()}/profile?registration_error=cancelled`;
 }
 
 export interface BeginRegistrationPaymentInput {

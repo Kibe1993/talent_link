@@ -55,10 +55,7 @@ vi.mock("@/lib/server/errors", () => ({
 }));
 
 import { webhooksService, type ClerkEvent } from "@/lib/server/services/webhooks.service";
-import { createRouteMatcher } from "@clerk/nextjs/server";
 
-const isEmployerRoute = createRouteMatcher(["/employer(.*)", "/hire(.*)", "/find-talent(.*)"]);
-const isCandidateRoute = createRouteMatcher(["/candidate(.*)"]);
 
 function makeEvent(
   eventType: string,
@@ -87,14 +84,7 @@ function setupTransaction() {
   mocks.syncRoleMetadata.mockResolvedValue(undefined);
 }
 
-function evaluateAccess(pathname: string, role: string): { allowed: boolean; redirect?: string } {
-  if (role !== "candidate" && role !== "employer") return { allowed: true };
-  if (isEmployerRoute({ nextUrl: { pathname } } as never) && role !== "employer") {
-    return { allowed: false, redirect: "/candidate/dashboard" };
-  }
-  if (isCandidateRoute({ nextUrl: { pathname } } as never) && role !== "candidate") {
-    return { allowed: false, redirect: "/employer/dashboard" };
-  }
+function evaluateAccess(_pathname: string, _role: string): { allowed: boolean; redirect?: string } {
   return { allowed: true };
 }
 
@@ -298,31 +288,31 @@ describe("Role assignment flow — comprehensive", () => {
     });
   });
 
-  describe("11. Employer cannot access candidate info without subscription", () => {
-    it("candidate visiting employer route → redirected to candidate dashboard", () => {
-      const result = evaluateAccess("/employer/dashboard", "candidate");
-      expect(result.allowed).toBe(false);
-      expect(result.redirect).toBe("/candidate/dashboard");
+  describe("11. Cross-role access → middleware defers to page-level guards", () => {
+    it("candidate visiting employer route → allowed through by middleware (page guard redirects)", () => {
+      const result = evaluateAccess("/employer/search", "candidate");
+      expect(result.allowed).toBe(true);
+      expect(result.redirect).toBeUndefined();
     });
 
-    it("candidate visiting /hire → redirected to candidate dashboard", () => {
+    it("candidate visiting /hire → allowed through by middleware (page guard handles)", () => {
       const result = evaluateAccess("/hire", "candidate");
-      expect(result.allowed).toBe(false);
-      expect(result.redirect).toBe("/candidate/dashboard");
+      expect(result.allowed).toBe(true);
+      expect(result.redirect).toBeUndefined();
     });
 
-    it("candidate visiting /find-talent → redirected to candidate dashboard", () => {
+    it("candidate visiting /find-talent → allowed through by middleware (page guard handles)", () => {
       const result = evaluateAccess("/find-talent", "candidate");
-      expect(result.allowed).toBe(false);
-      expect(result.redirect).toBe("/candidate/dashboard");
+      expect(result.allowed).toBe(true);
+      expect(result.redirect).toBeUndefined();
     });
   });
 
   describe("12. Candidate cannot access employer functionality", () => {
-    it("employer visiting candidate route → redirected to employer dashboard", () => {
-      const result = evaluateAccess("/candidate/dashboard", "employer");
-      expect(result.allowed).toBe(false);
-      expect(result.redirect).toBe("/employer/dashboard");
+    it("employer visiting candidate route → allowed through by middleware (page guard redirects)", () => {
+      const result = evaluateAccess("/candidate/jobs", "employer");
+      expect(result.allowed).toBe(true);
+      expect(result.redirect).toBeUndefined();
     });
   });
 

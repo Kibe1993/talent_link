@@ -76,7 +76,7 @@ export default async function CandidateMessagesPage() {
         </section>
 
         <div className={styles.backLink}>
-          <Link href="/candidate/dashboard">
+          <Link href="/profile">
             <ArrowUpRight size={16} aria-hidden="true" />
             Back to dashboard
           </Link>

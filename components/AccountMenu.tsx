@@ -24,11 +24,7 @@ export function AccountMenu({
     );
   }
 
-  const dashboardHref = viewer.isAdmin
-    ? "/admin"
-    : viewer.role === "employer"
-      ? "/employer/dashboard"
-      : "/candidate/dashboard";
+  const dashboardHref = viewer.isAdmin ? "/admin" : "/profile";
 
   const dashboardLabel = viewer.isAdmin
     ? t("nav.admin")
@@ -60,12 +56,12 @@ function SignedIn({ viewer }: { viewer: Viewer }) {
       <div className={styles.menuGroup}>
         <strong>{viewer.name}</strong>
         {viewer.memberships.includes("candidate") ? (
-          <Link href="/candidate/dashboard">{t("nav.candidateDashboard")}</Link>
+          <Link href="/profile">{t("nav.candidateDashboard")}</Link>
         ) : canJoinCandidate ? (
           <Link href="/auth/candidate">{t("nav.findWork")}</Link>
         ) : null}
         {viewer.memberships.includes("employer") ? (
-          <Link href="/employer/dashboard">{t("nav.employerDashboard")}</Link>
+          <Link href="/profile">{t("nav.employerDashboard")}</Link>
         ) : canJoinEmployer ? (
           <Link href="/auth/employer">{t("nav.hireTalent")}</Link>
         ) : null}

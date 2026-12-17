@@ -34,5 +34,5 @@ export default async function CandidatePayPalReturnPage({
     candidateProfileId: settled.candidate_profile_id,
     paymentId: settled.id,
   });
-  redirect("/candidate/dashboard?published=1");
+  redirect("/profile?published=1");
 }
